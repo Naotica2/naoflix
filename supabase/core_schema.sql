@@ -133,6 +133,22 @@ CREATE TRIGGER trg_enforce_dm_message_update
   FOR EACH ROW
   EXECUTE FUNCTION public.enforce_dm_message_read_only_update();
 
+CREATE OR REPLACE FUNCTION public.handle_dm_message_bump_channel()
+RETURNS trigger AS $$
+BEGIN
+  UPDATE public.dm_channels
+  SET updated_at = NEW.created_at
+  WHERE id = NEW.channel_id;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS trg_dm_message_bump_channel ON public.dm_messages;
+CREATE TRIGGER trg_dm_message_bump_channel
+  AFTER INSERT ON public.dm_messages
+  FOR EACH ROW
+  EXECUTE FUNCTION public.handle_dm_message_bump_channel();
+
 -- 3. Row Level Security
 
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;

@@ -1,1 +1,1 @@
-## welcome to naoflix v2.2.0
+## DONASI KE: https://saweria.co/naotica

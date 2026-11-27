@@ -264,14 +264,16 @@ function FromUrl(props: Props) {
             .catch(handleError);
         }
       } else {
-        const isKomikcast = link.startsWith('komikindo://');
+        const isKomikcast =
+          link.startsWith('komikcast://') ||
+          link.startsWith('komikcast:/') ||
+          link.includes('komikcast');
         const isKomiku =
           link.includes('komiku') &&
           !isKomikcast &&
           !link.includes('komikindo') &&
           !link.includes('bacakomik') &&
           !link.includes('mynimeku') &&
-          !link.includes('voratoon') &&
           !link.includes('softkomik');
         const isBacakomik =
           link.includes('page=manga') ||
@@ -282,10 +284,6 @@ function FromUrl(props: Props) {
           link.includes('bacakomik') ||
           isBacakomik;
         const isLuvyaa = link.startsWith('luvyaa://');
-        const isVoratoon =
-          link.startsWith('voratoon://') ||
-          link.startsWith('voratoon:/') ||
-          link.includes('voratoon');
         const isSoftkomik = link.includes('softkomik');
         const isMynimeku = link.includes('mynimeku');
         const isShinigami = link.startsWith('shinigami://');
@@ -305,12 +303,11 @@ function FromUrl(props: Props) {
           !/\/komik\/[^/?#]+\/chapter/i.test(link) &&
           !link.includes('/chapter/');
         const isShinigamiGoToDetail = isShinigami && link.startsWith('shinigami://detail/');
-        const isKomikcastGoToDetail = isKomikcast && link.startsWith('komikindo://detail/');
+        const isKomikcastGoToDetail =
+          isKomikcast &&
+          (link.startsWith('komikcast://detail') ||
+            (link.includes('/manga/') && !link.includes('/chapter/')));
         const isLuvyaaGoToDetail = isLuvyaa && link.startsWith('luvyaa://detail/');
-        const isVoratoonGoToDetail =
-          isVoratoon &&
-          (link.startsWith('voratoon://detail') ||
-            (link.includes('/series/') && !link.includes('/chapter/')));
         const goToDetail =
           isKomikuGoToDetail ||
           isKomikindoGoToDetail ||
@@ -318,8 +315,7 @@ function FromUrl(props: Props) {
           isMynimekuGoToDetail ||
           isShinigamiGoToDetail ||
           isKomikcastGoToDetail ||
-          isLuvyaaGoToDetail ||
-          isVoratoonGoToDetail;
+          isLuvyaaGoToDetail;
 
         const isNonKomikuTarget = (target: string) =>
           target.includes('komikindo') ||
@@ -332,9 +328,9 @@ function FromUrl(props: Props) {
           target.startsWith('shinigami://') ||
           target.startsWith('komikindo://') ||
           target.startsWith('luvyaa://') ||
-          target.startsWith('voratoon://') ||
-          target.startsWith('voratoon:/') ||
-          target.includes('voratoon');
+          target.startsWith('komikcast://') ||
+          target.startsWith('komikcast:/') ||
+          target.includes('komikcast');
 
         const openComicDetail = (targetLink: string) => {
           const fetchComicsPromise = (

@@ -4,7 +4,7 @@ import { Image, ImageProps, ImageSourcePropType, StyleSheet, UIManager, View } f
 import { DatabaseManager } from '../../utils/DatabaseManager';
 import { generateUrlWithLatestDomain } from '../../utils/domainChanger';
 import { BASE } from '../../utils/scrapers/animeSeries';
-import { BASE as getVoratoonBase } from '../../utils/scrapers/voratoon';
+import { BASE as getKomikcastBase } from '../../utils/scrapers/komikcast';
 
 const hasExpoImageView = (() => {
   try {
@@ -209,8 +209,8 @@ const ImageLoading = (
         computedHeaders['Referer'] = 'https://komikindo.ch/';
       } else if (uri.includes('cdn-nyaa') || uri.includes('luvyaa')) {
         computedHeaders['Referer'] = 'https://v5.luvyaa.co/';
-      } else if (uri.includes('voratoon')) {
-        computedHeaders['Referer'] = getVoratoonBase() + '/';
+      } else if (uri.includes('komikcast') || uri.includes('berkasdrive.com')) {
+        computedHeaders['Referer'] = getKomikcastBase() + '/';
       } else if (uri.includes('movie-box') || uri.includes('tmdb')) {
         computedHeaders['Referer'] = 'https://movie-box.co/';
       } else if (uri.includes('nimegami')) {

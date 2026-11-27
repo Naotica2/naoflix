@@ -23,7 +23,7 @@ import DialogManager from '../../utils/dialogManager';
 import setHistory from '../../utils/historyControl';
 import { getComicsReading } from '../../utils/scrapers/comicsv2';
 import { getKomikuReading } from '../../utils/scrapers/komiku';
-import { BASE as getVoratoonBase } from '../../utils/scrapers/voratoon';
+import { BASE as getKomikcastBase } from '../../utils/scrapers/komikcast';
 import { useLevel } from '../../misc/LevelContext';
 import { EXP_REWARDS } from '../../utils/LevelSystem';
 import { useTimeTracker } from '../../utils/UserTracker';
@@ -235,18 +235,19 @@ export default function ComicsReading(props: Props) {
         }
         activeRnImageCountRef.current += 1;
         const linkStr = props.route.params.link || '';
-        const isVoratoon = url.includes('voratoon') || linkStr.includes('voratoon');
-        const referer = isVoratoon
-          ? `${getVoratoonBase()}/`
-          : url.includes('komikcast') || linkStr.startsWith('komikcast://')
-            ? 'https://komikcast.cc/'
-            : url.includes('komiku') || linkStr.includes('komiku')
-              ? 'https://komiku.id/'
-              : url.includes('komikindo') || linkStr.includes('komikindo')
-                ? 'https://komikindo.ch/'
-                : linkStr.startsWith('http')
-                  ? linkStr
-                  : '';
+        const isKomikcast =
+          url.includes('komikcast') ||
+          linkStr.includes('komikcast') ||
+          url.includes('berkasdrive.com');
+        const referer = isKomikcast
+          ? 'https://komikcast.info/'
+          : url.includes('komiku') || linkStr.includes('komiku')
+            ? 'https://komiku.id/'
+            : url.includes('komikindo') || linkStr.includes('komikindo')
+              ? 'https://komikindo.ch/'
+              : linkStr.startsWith('http')
+                ? linkStr
+                : '';
 
         const task = RNFetchBlob.fetch('GET', url, {
           'User-Agent': deviceUserAgent,
@@ -396,10 +397,9 @@ export default function ComicsReading(props: Props) {
         url.includes('fruatre.my.id') ||
         url.startsWith('shinigami://') ||
         url.startsWith('komikcast://') ||
-        url.startsWith('luvyaa://') ||
-        url.startsWith('voratoon://') ||
-        url.startsWith('voratoon:/') ||
-        url.includes('voratoon.')
+        url.startsWith('komikcast:/') ||
+        url.includes('komikcast.') ||
+        url.startsWith('luvyaa://')
         ? getComicsReading
         : getKomikuReading)(url, abortController.current?.signal)
         .then(res => {
@@ -578,10 +578,10 @@ export default function ComicsReading(props: Props) {
       .join('\n');
 
     const linkStr = props.route.params.link || '';
-    const isVoratoon =
-      linkStr.includes('voratoon') || comicImages.some(u => (u || '').includes('voratoon'));
+    const isKomikcast =
+      linkStr.includes('komikcast') || comicImages.some(u => (u || '').includes('komikcast') || (u || '').includes('berkasdrive.com'));
     const needsReferrer =
-      linkStr.includes('komiku') || linkStr.includes('komikcast') || isVoratoon;
+      linkStr.includes('komiku') || isKomikcast;
     const referrerMeta = needsReferrer
       ? '<meta name="referrer" content="origin" />'
       : '<meta name="referrer" content="no-referrer" />';
@@ -589,11 +589,9 @@ export default function ComicsReading(props: Props) {
     const html = `<head><meta name="viewport" content="width=device-width, initial-scale=1.0" />${referrerMeta}${styles}</head><body>${body}</body>`;
     return {
       html,
-      baseUrl: linkStr.startsWith('komikcast://')
-        ? 'https://komikcast.cc/'
-        : isVoratoon
-          ? `${getVoratoonBase()}/`
-          : linkStr,
+      baseUrl: isKomikcast
+        ? `${getKomikcastBase()}/`
+        : linkStr,
     };
   }, [comicImages, props.route.params.link, styles]);
 
@@ -703,7 +701,6 @@ export default function ComicsReading(props: Props) {
           rawSrc &&
           rawSrc.startsWith('http') &&
           !rawSrc.includes('wsrv.nl') &&
-          !rawSrc.includes('voratoon') &&
           !img.dataset.proxyFallback
         ) {
           img.dataset.proxyFallback = '1';
@@ -726,7 +723,7 @@ export default function ComicsReading(props: Props) {
              img.onerror = () => {
                const rawSrc = img.dataset.src || '';
                const attempt = Number(img.dataset.attempt || '0');
-               if (rawSrc && !rawSrc.includes('voratoon') && attempt < 1) {
+               if (rawSrc && attempt < 1) {
                  img.dataset.attempt = String(attempt + 1);
                  const sep = rawSrc.includes('?') ? '&' : '?';
                  setTimeout(() => {
@@ -743,7 +740,6 @@ export default function ComicsReading(props: Props) {
                  rawSrc &&
                  rawSrc.startsWith('http') &&
                  !rawSrc.includes('wsrv.nl') &&
-                 !rawSrc.includes('voratoon') &&
                  !img.dataset.proxyFallback
                ) {
                  img.dataset.proxyFallback = '1';

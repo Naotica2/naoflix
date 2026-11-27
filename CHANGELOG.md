@@ -1,5 +1,20 @@
 # Changelog NaoFlix
 
+## [v2.2.1] - Komikcast Integration, Luvyaa Adult Content Toggle & Push Notifications
+### Added
+- **Komikcast Comic Source:** Menghadirkan sumber komik baru **Komikcast** menggantikan Voratoon secara penuh. Mendukung rilis komik terbaru, komik populer, manhwa/webtoon, pencarian judul multi-token yang akurat, detail komik, hingga pembaca bab dengan resolusi gambar optimal.
+- **Luvyaa Adult Content Toggle (18+):** Menambahkan opsi sub-toggle *Sembunyikan Komik Dewasa (18+)* pada sumber Luvyaa di Extension Manager. Komik bergenre 18+ (Adult, Mature, Ecchi, Smut, Hentai) otomatis disaring dari Beranda, Katalog, dan Pencarian, serta dilindungi dengan layar sensor dan kunci bab pada halaman detail.
+- **Real-time Push Notifications & DM Auto-Bump:** Mengintegrasikan notifikasi instan OneSignal langsung dari database PostgreSQL (`pg_net`) dan memicu pembaruan posisi obrolan DM ke paling atas saat pesan baru masuk, serta mendaftarkan izin resmi `POST_NOTIFICATIONS` untuk Android 13+.
+
+### Changed
+- **Single Active Comic Source Enforcement:** Memperketat sistem seleksi sumber komik di *Extension Manager* dan preferensi aplikasi agar hanya 1 sumber komik yang boleh aktif dalam satu waktu (sistem radio switch).
+- **Auto-Migration Voratoon to Komikcast:** Pengguna yang sebelumnya mengaktifkan sumber Voratoon akan otomatis dimigrasikan ke sumber Komikcast tanpa perlu mengatur ulang secara manual.
+
+### Removed
+- **Voratoon Source Removal:** Menghapus seluruh modul dan dependensi sumber Voratoon yang sudah tidak berfungsi.
+
+---
+
 ## [v2.2.0] - Community Forum, Offline Downloads & Performance Overhaul
 ### Added
 - **Community Forum:** Menghadirkan tab **Forum** baru untuk berdiskusi seputar anime, film, komik, ulasan, dan ajakan Nonton Bareng. Mendukung unggah hingga 4 gambar atau GIF, *Upvote/Downvote*, polling, rating ulasan, balasan komentar bergambar, penanda *Spoiler/NSFW*, tautan langsung ke judul Anime/Film/Komik di dalam aplikasi, *Bookmark*, lapor & blokir pengguna, serta bonus EXP harian.

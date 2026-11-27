@@ -4,7 +4,7 @@ import * as bacakomik from './bacakomik';
 import * as shinigami from './shinigami';
 import * as komikindo from './komikindo';
 import * as luvyaa from './luvyaa';
-import * as voratoon from './voratoon';
+import * as komikcast from './komikcast';
 import { getSourcePreferences, isSourceActive } from '../sourcePreferences';
 
 export type LatestComicsRelease = comics2.LatestKomikuRelease;
@@ -13,16 +13,16 @@ export type ComicsReading = comics2.KomikuReading;
 export type ComicsSearch = comics2.KomikuSearch & { source: string };
 
 export async function getActiveComicSource(): Promise<
-  'komiku' | 'mynimeku' | 'bacakomik' | 'shinigami' | 'komikindo' | 'luvyaa' | 'voratoon'
+  'komiku' | 'mynimeku' | 'bacakomik' | 'shinigami' | 'komikindo' | 'luvyaa' | 'komikcast'
 > {
   const prefs = await getSourcePreferences();
+  if (isSourceActive(prefs, 'komikcast')) return 'komikcast';
   if (isSourceActive(prefs, 'komiku')) return 'komiku';
   if (isSourceActive(prefs, 'bacakomik')) return 'bacakomik';
   if (isSourceActive(prefs, 'mynimeku')) return 'mynimeku';
   if (isSourceActive(prefs, 'shinigami')) return 'shinigami';
   if (isSourceActive(prefs, 'komikindo')) return 'komikindo';
   if (isSourceActive(prefs, 'luvyaa')) return 'luvyaa';
-  if (isSourceActive(prefs, 'voratoon')) return 'voratoon';
   return 'komiku';
 }
 
@@ -66,12 +66,12 @@ export async function getLatestComicsReleases(
   if (source === 'luvyaa') {
     return await luvyaa.getLatestComicsReleases(page, signal);
   }
-  if (source === 'voratoon') {
-    const res = await voratoon.getLatestComicsReleases(page, signal);
+  if (source === 'komikcast') {
+    const res = await komikcast.getLatestComicsReleases(page, signal);
     return res.map(r => ({
       title: r.title,
       thumbnailUrl: r.img,
-      detailUrl: 'voratoon://detail' + r.link,
+      detailUrl: 'komikcast://detail/' + r.link.replace(/^\/?(?:manga\/)?/, ''),
       type: r.type || 'Manga',
       latestChapter: r.chapter,
       concept: '',
@@ -122,12 +122,12 @@ export async function getPopularComicsReleases(
   if (source === 'luvyaa') {
     return await luvyaa.getPopularComicsReleases(page, signal);
   }
-  if (source === 'voratoon') {
-    const res = await voratoon.getPopularComicsReleases(page, signal);
+  if (source === 'komikcast') {
+    const res = await komikcast.getPopularComicsReleases(page, signal);
     return res.map(r => ({
       title: r.title,
       thumbnailUrl: r.img,
-      detailUrl: 'voratoon://detail' + r.link,
+      detailUrl: 'komikcast://detail/' + r.link.replace(/^\/?(?:manga\/)?/, ''),
       type: r.type || 'Manga',
       latestChapter: r.chapter,
       concept: '',
@@ -168,12 +168,12 @@ export async function getManhwaWebtoonReleases(
   if (source === 'luvyaa') {
     return await luvyaa.getManhwaComicsReleases(page, signal);
   }
-  if (source === 'voratoon') {
-    const res = await voratoon.getManhwaComicsReleases(page, signal);
+  if (source === 'komikcast') {
+    const res = await komikcast.getManhwaComicsReleases(page, signal);
     return res.map(r => ({
       title: r.title,
       thumbnailUrl: r.img,
-      detailUrl: 'voratoon://detail' + r.link,
+      detailUrl: 'komikcast://detail/' + r.link.replace(/^\/?(?:manga\/)?/, ''),
       type: r.type || 'Manhwa',
       latestChapter: r.chapter,
       concept: '',
@@ -225,12 +225,12 @@ export async function getComicsByGenre(
   if (source === 'luvyaa') {
     return await luvyaa.getComicsSearch(genre, page, signal);
   }
-  if (source === 'voratoon') {
-    const res = await voratoon.getComicsSearchWithGenre(genre, page, signal);
+  if (source === 'komikcast') {
+    const res = await komikcast.getComicsSearchWithGenre(genre, page, signal);
     return res.map(r => ({
       title: r.title,
       thumbnailUrl: r.img,
-      detailUrl: 'voratoon://detail' + r.link,
+      detailUrl: 'komikcast://detail/' + r.link.replace(/^\/?(?:manga\/)?/, ''),
       type: r.type || 'Manga',
       latestChapter: r.chapter,
       concept: '',
@@ -262,19 +262,19 @@ export async function getComicsDetailFromUrl(
   if (url.startsWith('luvyaa://')) {
     return await luvyaa.getComicsDetail(url, signal);
   }
-  if (url.startsWith('voratoon://') || url.startsWith('voratoon:/') || url.includes('voratoon.')) {
-    let cleanUrl = url;
-    if (url.startsWith('voratoon://detail')) cleanUrl = url.replace('voratoon://detail', '');
-    else if (url.startsWith('voratoon://')) cleanUrl = url.replace('voratoon://', '');
-    else if (url.startsWith('voratoon:/')) cleanUrl = url.replace('voratoon:/', '');
-    const res = await voratoon.getComicsDetail(cleanUrl, signal);
+  if (
+    url.startsWith('komikcast://') ||
+    url.startsWith('komikcast:/') ||
+    url.includes('komikcast.')
+  ) {
+    const res = await komikcast.getComicsDetail(url, signal);
     if (!res) throw new Error('Not found');
     return {
       title: res.title,
-      indonesianTitle: res.metadata['Title'] || '',
-      type: (res.metadata['Type'] || 'Manga') as any,
-      author: res.metadata['Author'] || '',
-      status: (res.metadata['Status'] || 'Ongoing') as any,
+      indonesianTitle: '',
+      type: (res.metadata.Type || 'Manga') as any,
+      author: res.metadata.Author || '',
+      status: (res.metadata.Status || 'Ongoing') as any,
       minAge: '',
       concept: '',
       readingDirection: '',
@@ -282,11 +282,9 @@ export async function getComicsDetailFromUrl(
       thumbnailUrl: res.img,
       genres: (res as any).genres || [],
       synopsis: res.synopsis,
-      chapters: res.chapters.map(c => ({
+      chapters: (res.chapters || []).map((c: any) => ({
         chapter: c.title,
-        chapterUrl: c.link.startsWith('voratoon://')
-          ? c.link
-          : 'voratoon://' + c.link.replace(/^\/+/, ''),
+        chapterUrl: c.link,
         releaseDate: c.time,
         views: '',
       })),
@@ -332,15 +330,15 @@ export async function getComicsDetailFromUrl(
   if (source === 'luvyaa') {
     return await luvyaa.getComicsDetail(url, signal);
   }
-  if (source === 'voratoon') {
-    const res = await voratoon.getComicsDetail(url, signal);
+  if (source === 'komikcast') {
+    const res = await komikcast.getComicsDetail(url, signal);
     if (!res) throw new Error('Not found');
     return {
       title: res.title,
-      indonesianTitle: res.metadata['Title'] || '',
-      type: (res.metadata['Type'] || 'Manga') as any,
-      author: res.metadata['Author'] || '',
-      status: (res.metadata['Status'] || 'Ongoing') as any,
+      indonesianTitle: '',
+      type: (res.metadata.Type || 'Manga') as any,
+      author: res.metadata.Author || '',
+      status: (res.metadata.Status || 'Ongoing') as any,
       minAge: '',
       concept: '',
       readingDirection: '',
@@ -348,11 +346,9 @@ export async function getComicsDetailFromUrl(
       thumbnailUrl: res.img,
       genres: (res as any).genres || [],
       synopsis: res.synopsis,
-      chapters: res.chapters.map(c => ({
+      chapters: (res.chapters || []).map((c: any) => ({
         chapter: c.title,
-        chapterUrl: c.link.startsWith('voratoon://')
-          ? c.link
-          : 'voratoon://' + c.link.replace(/^\/+/, ''),
+        chapterUrl: c.link,
         releaseDate: c.time,
         views: '',
       })),
@@ -380,8 +376,12 @@ export async function getComicsReading(url: string, signal?: AbortSignal): Promi
   if (url.startsWith('luvyaa://')) {
     return await luvyaa.getComicsReading(url, signal);
   }
-  if (url.startsWith('voratoon://') || url.startsWith('voratoon:/') || url.includes('voratoon.')) {
-    const res = await voratoon.getComicsReading(url, signal);
+  if (
+    url.startsWith('komikcast://') ||
+    url.startsWith('komikcast:/') ||
+    url.includes('komikcast.')
+  ) {
+    const res = await komikcast.getComicsReading(url, signal);
     if (!res) throw new Error('Not found');
     return {
       title: res.title || 'Chapter',
@@ -436,8 +436,8 @@ export async function getComicsReading(url: string, signal?: AbortSignal): Promi
   if (source === 'luvyaa') {
     return await luvyaa.getComicsReading(url, signal);
   }
-  if (source === 'voratoon') {
-    const res = await voratoon.getComicsReading(url, signal);
+  if (source === 'komikcast') {
+    const res = await komikcast.getComicsReading(url, signal);
     if (!res) throw new Error('Not found');
     return {
       title: res.title || 'Chapter',
@@ -492,17 +492,17 @@ export async function comicsSearch(query: string, signal?: AbortSignal): Promise
     const searchRes = await luvyaa.getComicsSearch(query, 1, signal);
     return searchRes.map(r => ({ ...r, source: 'Luvyaa' }));
   }
-  if (source === 'voratoon') {
-    const res = await voratoon.getComicsSearch(query, 1, signal);
+  if (source === 'komikcast') {
+    const res = await komikcast.getComicsSearch(query, 1, signal);
     return res.map(r => ({
       title: r.title,
       thumbnailUrl: r.img,
-      detailUrl: 'voratoon://detail' + r.link,
+      detailUrl: 'komikcast://detail/' + r.link.replace(/^\/?(?:manga\/)?/, ''),
       type: r.type || 'Manga',
       latestChapter: r.chapter,
       concept: '',
       additionalInfo: '',
-      source: 'Voratoon',
+      source: 'Komikcast',
     }));
   }
   const res = await comics2.komikuSearch(query, signal);
@@ -516,7 +516,7 @@ export const ALL_SOURCES = [
   'shinigami',
   'komikindo',
   'luvyaa',
-  'voratoon',
+  'komikcast',
 ];
 
 export const COMICS_GENRES: { name: string; slug: string }[] = [
@@ -559,15 +559,21 @@ export function inferComicDetailUrlSync(rawUrl: string): string | null {
   const url = (rawUrl || '').trim();
   if (!url) return null;
 
-  if (url.startsWith('voratoon://') || url.startsWith('voratoon:/') || url.includes('voratoon')) {
-    if (url.startsWith('voratoon://detail')) return url;
-    const mSeriesChapter = url.match(/\/series\/([^/?#]+)\/chapter(?:\/|$)/i);
-    if (mSeriesChapter?.[1]) {
-      return `voratoon://detail/series/${mSeriesChapter[1]}`;
+  if (
+    url.startsWith('komikcast://') ||
+    url.startsWith('komikcast:/') ||
+    url.includes('komikcast.')
+  ) {
+    if (url.startsWith('komikcast://detail/')) return url;
+    const mChapter =
+      url.match(/komikcast:\/\/chapter\/([^/?#]+)/i) ||
+      url.match(/\/manga\/([^/?#]+)\/chapter(?:\/|$)/i);
+    if (mChapter?.[1]) {
+      return `komikcast://detail/${mChapter[1]}`;
     }
-    const mSeriesRoot = url.match(/\/series\/([^/?#]+)\/?$/i);
-    if (mSeriesRoot?.[1]) {
-      return `voratoon://detail/series/${mSeriesRoot[1]}`;
+    const mRoot = url.match(/\/manga\/([^/?#]+)\/?$/i);
+    if (mRoot?.[1]) {
+      return `komikcast://detail/${mRoot[1]}`;
     }
     return null;
   }
@@ -675,18 +681,18 @@ export async function resolveComicDetailUrl(
     searchers.push(q => luvyaa.getComicsSearch(q, 1, signal));
     directFetcher = () => luvyaa.getLuvyaaDetailUrlFromChapter(cleanUrl, signal);
   } else if (
-    cleanUrl.startsWith('voratoon://') ||
-    cleanUrl.startsWith('voratoon:/') ||
-    cleanUrl.includes('voratoon')
+    cleanUrl.startsWith('komikcast://') ||
+    cleanUrl.startsWith('komikcast:/') ||
+    cleanUrl.includes('komikcast')
   ) {
     searchers.push(async q => {
-      const list = await voratoon.getComicsSearch(q, 1, signal);
+      const list = await komikcast.getComicsSearch(q, 1, signal);
       return list.map(r => ({
         title: r.title,
-        detailUrl: r.link.startsWith('voratoon://') ? r.link : 'voratoon://detail' + r.link,
+        detailUrl: 'komikcast://detail/' + r.link.replace(/^\/?(?:manga\/)?/, ''),
       }));
     });
-    directFetcher = () => voratoon.getVoratoonDetailUrlFromChapter(cleanUrl, signal);
+    directFetcher = () => komikcast.getKomikcastDetailUrlFromChapter(cleanUrl, signal);
   } else if (
     cleanUrl.includes('bacakomik') ||
     cleanUrl.includes('page=chapter') ||

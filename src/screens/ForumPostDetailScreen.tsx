@@ -184,9 +184,9 @@ const ReplyComposerDock = memo(function ReplyComposerDock({
         image_item: uploadedItem,
         is_spoiler: replySpoiler,
         status: 'active',
-        score: 1,
+        score: 0,
         created_at: new Date().toISOString(),
-        my_vote: 1,
+        my_vote: 0,
       };
 
       onCommentCreated(newComment);

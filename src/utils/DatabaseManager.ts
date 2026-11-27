@@ -91,6 +91,8 @@ export class DatabaseManager {
       pausedDownloads:
         (await this.get('pausedDownloads')) ?? defaultDatabaseValue.pausedDownloads,
       language: (await this.get('language')) ?? defaultDatabaseValue.language,
+      luvyaa_hide_adult:
+        (await this.get('luvyaa_hide_adult')) ?? defaultDatabaseValue.luvyaa_hide_adult,
     };
   }
 

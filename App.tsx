@@ -10,7 +10,15 @@ import {
 } from '@react-navigation/native-stack';
 import * as SplashScreen from 'expo-splash-screen';
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Appearance, Linking, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Appearance,
+  Linking,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from 'react-native';
 import { SystemBars } from 'react-native-edge-to-edge';
 import ErrorBoundary from 'react-native-error-boundary';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -68,9 +76,52 @@ import { ONESIGNAL_APP_ID } from '@env';
 
 cleanCbzDir();
 
+function handleNotificationNavigation(data: any) {
+  if (!data || typeof data !== 'object') return;
+
+  const performNav = () => {
+    if (!navigationRef.isReady()) return false;
+
+    if (data.type === 'dm' && data.channelId) {
+      navigationRef.navigate('DMChat', {
+        channelId: String(data.channelId),
+        receiverId: String(data.senderId || ''),
+        username: String(data.senderUsername || 'User'),
+        partnerAvatar: data.senderAvatar ? String(data.senderAvatar) : null,
+      });
+      return true;
+    }
+
+    if (data.type === 'forum_reply' && data.postId) {
+      navigationRef.navigate('ForumPostDetail', {
+        postId: String(data.postId),
+        focusComment: true,
+        rootCommentId: data.commentId ? String(data.commentId) : undefined,
+      });
+      return true;
+    }
+
+    return true;
+  };
+
+  if (!performNav()) {
+    let retries = 0;
+    const interval = setInterval(() => {
+      retries += 1;
+      if (performNav() || retries >= 30) {
+        clearInterval(interval);
+      }
+    }, 150);
+  }
+}
+
 try {
   OneSignal.initialize(ONESIGNAL_APP_ID);
-  OneSignal.Notifications.requestPermission(false);
+  OneSignal.Notifications.requestPermission(true);
+  OneSignal.Notifications.addEventListener('click', (event: any) => {
+    const data = event.notification?.additionalData;
+    handleNotificationNavigation(data);
+  });
 } catch (e) {
   console.warn('OneSignal init failed:', e);
 }
@@ -233,8 +284,16 @@ const screens: Screens = [
     options: undefined,
   },
   { name: 'FromUrl', component: withSuspenseAndSafeArea(FromUrl), options: { headerShown: true } },
-  { name: 'Video', component: withSuspenseAndSafeArea(Video, false), options: { headerShown: false } },
-  { name: 'connectToServer', component: withSuspenseAndSafeArea(Connecting, false), options: undefined },
+  {
+    name: 'Video',
+    component: withSuspenseAndSafeArea(Video, false),
+    options: { headerShown: false },
+  },
+  {
+    name: 'connectToServer',
+    component: withSuspenseAndSafeArea(Connecting, false),
+    options: undefined,
+  },
   { name: 'NeedUpdate', component: withSuspenseAndSafeArea(NeedUpdate), options: undefined },
   {
     name: 'FailedToConnect',
@@ -437,9 +496,7 @@ function App() {
           )}
           <Appbar.Content
             titleStyle={{ fontWeight: 'bold' }}
-            title={
-              typeof props.options.headerTitle === 'string' ? props.options.headerTitle : ''
-            }
+            title={typeof props.options.headerTitle === 'string' ? props.options.headerTitle : ''}
           />
         </Appbar.Header>
       ),
@@ -449,7 +506,13 @@ function App() {
 
   if (authLoading) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center', alignItems: 'center' }}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: '#000',
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}>
         <ActivityIndicator size="large" color="#fff" />
       </View>
     );

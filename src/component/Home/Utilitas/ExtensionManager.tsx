@@ -73,11 +73,11 @@ const INITIAL_SOURCES: SourceConfig[] = [
     isActive: false,
   },
   {
-    id: 'voratoon',
-    name: 'Voratoon',
+    id: 'komikcast',
+    name: 'Komikcast',
     type: 'Comics',
     language: 'ID',
-    descKey: 'utils.extDescVoratoon',
+    descKey: 'utils.extDescKomikcast',
     isDefault: false,
     isActive: false,
   },
@@ -114,19 +114,41 @@ function ExtensionManager() {
   const theme = useTheme();
   const { t } = useLanguage();
   const [sources, setSources] = useState<SourceConfig[]>(INITIAL_SOURCES);
+  const [luvyaaHideAdult, setLuvyaaHideAdult] = useState(false);
 
   useEffect(() => {
-    DatabaseManager.get('extensionPreferences').then((savedStr) => {
+    DatabaseManager.get('luvyaa_hide_adult' as any).then(val => {
+      setLuvyaaHideAdult(val === 'true');
+    });
+
+    DatabaseManager.get('extensionPreferences').then(savedStr => {
       if (savedStr) {
         try {
           const savedPrefs: Partial<SourceConfig>[] = JSON.parse(savedStr);
           const merged = INITIAL_SOURCES.map(initial => {
-            const saved = savedPrefs.find(s => s.id === initial.id);
+            const saved = savedPrefs.find(
+              s => s.id === initial.id || (initial.id === 'komikcast' && s.id === 'voratoon'),
+            );
             if (saved) {
               return { ...initial, isActive: saved.isActive ?? initial.isActive };
             }
             return initial;
           });
+          // Ensure only 1 comic source is active
+          const comicActive = merged.filter(s => s.type === 'Comics' && s.isActive);
+          if (comicActive.length > 1) {
+            let kept = false;
+            merged.forEach(s => {
+              if (s.type === 'Comics' && s.isActive) {
+                if (kept) s.isActive = false;
+                else kept = true;
+              }
+            });
+          }
+          if (!merged.some(s => s.type === 'Comics' && s.isActive)) {
+            const komikuIdx = merged.findIndex(s => s.id === 'komiku');
+            if (komikuIdx >= 0) merged[komikuIdx] = { ...merged[komikuIdx], isActive: true };
+          }
           if (!merged.some(s => s.type === 'Movies' && s.isActive)) {
             const lk21Idx = merged.findIndex(s => s.id === 'lk21');
             if (lk21Idx >= 0) merged[lk21Idx] = { ...merged[lk21Idx], isActive: true };
@@ -157,7 +179,9 @@ function ExtensionManager() {
     const newActive = !targetSource.isActive;
 
     if (!newActive) {
-      const sameTypeActive = sources.filter(s => s.type === targetSource.type && s.id !== id && s.isActive);
+      const sameTypeActive = sources.filter(
+        s => s.type === targetSource.type && s.id !== id && s.isActive,
+      );
       if (sameTypeActive.length === 0) {
         ToastAndroid.show(tSync('utils.extMinOneActive'), ToastAndroid.SHORT);
         return;
@@ -178,24 +202,31 @@ function ExtensionManager() {
     };
 
     if (id === 'luvyaa' && newActive) {
-      DialogManager.alert(
-        tSync('utils.extLuvyaaTitle'),
-        tSync('utils.extLuvyaaDesc'),
-        [
-          { text: tSync('utils.extLuvyaaLater'), onPress: performToggle },
-          { 
-            text: tSync('utils.extLuvyaaLoginNow'), 
-            onPress: () => {
-              performToggle();
-              setWebViewOpen.openWebViewCF(true, 'https://v5.luvyaa.co/login/', true);
-            }
-          }
-        ]
-      );
+      DialogManager.alert(tSync('utils.extLuvyaaTitle'), tSync('utils.extLuvyaaDesc'), [
+        { text: tSync('utils.extLuvyaaLater'), onPress: performToggle },
+        {
+          text: tSync('utils.extLuvyaaLoginNow'),
+          onPress: () => {
+            performToggle();
+            setWebViewOpen.openWebViewCF(true, 'https://v5.luvyaa.co/login/', true);
+          },
+        },
+      ]);
       return;
     }
 
     performToggle();
+  };
+
+  const toggleLuvyaaHideAdult = async () => {
+    const nextVal = !luvyaaHideAdult;
+    setLuvyaaHideAdult(nextVal);
+    await DatabaseManager.set('luvyaa_hide_adult', String(nextVal));
+    invalidateSourceCache();
+    ToastAndroid.show(
+      tSync(nextVal ? 'utils.extLuvyaaAdultHiddenToast' : 'utils.extLuvyaaAdultShownToast'),
+      ToastAndroid.SHORT,
+    );
   };
 
   const animeSources = sources.filter(s => s.type === 'Anime');
@@ -207,24 +238,49 @@ function ExtensionManager() {
       <ScrollView style={styles.scrollView}>
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Avatar.Icon size={36} icon="movie-open" style={{ backgroundColor: theme.colors.primaryContainer }} />
-            <Text style={[styles.sectionTitle, { color: theme.colors.onBackground }]}>{t('utils.extMoviesHeader')}</Text>
+            <Avatar.Icon
+              size={36}
+              icon="movie-open"
+              style={{ backgroundColor: theme.colors.primaryContainer }}
+            />
+            <Text style={[styles.sectionTitle, { color: theme.colors.onBackground }]}>
+              {t('utils.extMoviesHeader')}
+            </Text>
           </View>
           {moviesSources.map(source => (
-            <View key={source.id} style={[styles.sourceItem, { borderBottomColor: theme.colors.outlineVariant }]}>
+            <View
+              key={source.id}
+              style={[styles.sourceItem, { borderBottomColor: theme.colors.outlineVariant }]}>
               <View style={styles.sourceInfo}>
                 <View style={styles.sourceNameRow}>
-                  <Text style={[styles.sourceName, { color: theme.colors.onBackground }]}>{source.name}</Text>
-                  <View style={[styles.langBadge, { backgroundColor: theme.colors.secondaryContainer }]}>
-                    <Text style={[styles.langText, { color: theme.colors.onSecondaryContainer }]}>{source.language}</Text>
+                  <Text style={[styles.sourceName, { color: theme.colors.onBackground }]}>
+                    {source.name}
+                  </Text>
+                  <View
+                    style={[
+                      styles.langBadge,
+                      { backgroundColor: theme.colors.secondaryContainer },
+                    ]}>
+                    <Text style={[styles.langText, { color: theme.colors.onSecondaryContainer }]}>
+                      {source.language}
+                    </Text>
                   </View>
                   {source.isDefault && (
-                    <View style={[styles.defaultBadge, { backgroundColor: theme.colors.tertiaryContainer }]}>
-                      <Text style={[styles.defaultText, { color: theme.colors.onTertiaryContainer }]}>{t('utils.extDefaultBadge')}</Text>
+                    <View
+                      style={[
+                        styles.defaultBadge,
+                        { backgroundColor: theme.colors.tertiaryContainer },
+                      ]}>
+                      <Text
+                        style={[styles.defaultText, { color: theme.colors.onTertiaryContainer }]}>
+                        {t('utils.extDefaultBadge')}
+                      </Text>
                     </View>
                   )}
                 </View>
-                <Text style={[styles.sourceDesc, { color: theme.colors.onSurfaceVariant }]}>{t(source.descKey)}</Text>
+                <Text style={[styles.sourceDesc, { color: theme.colors.onSurfaceVariant }]}>
+                  {t(source.descKey)}
+                </Text>
               </View>
               <Switch
                 value={source.isActive}
@@ -237,24 +293,49 @@ function ExtensionManager() {
 
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Avatar.Icon size={36} icon="film" style={{ backgroundColor: theme.colors.primaryContainer }} />
-            <Text style={[styles.sectionTitle, { color: theme.colors.onBackground }]}>{t('utils.extAnimeHeader')}</Text>
+            <Avatar.Icon
+              size={36}
+              icon="film"
+              style={{ backgroundColor: theme.colors.primaryContainer }}
+            />
+            <Text style={[styles.sectionTitle, { color: theme.colors.onBackground }]}>
+              {t('utils.extAnimeHeader')}
+            </Text>
           </View>
           {animeSources.map(source => (
-            <View key={source.id} style={[styles.sourceItem, { borderBottomColor: theme.colors.outlineVariant }]}>
+            <View
+              key={source.id}
+              style={[styles.sourceItem, { borderBottomColor: theme.colors.outlineVariant }]}>
               <View style={styles.sourceInfo}>
                 <View style={styles.sourceNameRow}>
-                  <Text style={[styles.sourceName, { color: theme.colors.onBackground }]}>{source.name}</Text>
-                  <View style={[styles.langBadge, { backgroundColor: theme.colors.secondaryContainer }]}>
-                    <Text style={[styles.langText, { color: theme.colors.onSecondaryContainer }]}>{source.language}</Text>
+                  <Text style={[styles.sourceName, { color: theme.colors.onBackground }]}>
+                    {source.name}
+                  </Text>
+                  <View
+                    style={[
+                      styles.langBadge,
+                      { backgroundColor: theme.colors.secondaryContainer },
+                    ]}>
+                    <Text style={[styles.langText, { color: theme.colors.onSecondaryContainer }]}>
+                      {source.language}
+                    </Text>
                   </View>
                   {source.isDefault && (
-                    <View style={[styles.defaultBadge, { backgroundColor: theme.colors.tertiaryContainer }]}>
-                      <Text style={[styles.defaultText, { color: theme.colors.onTertiaryContainer }]}>{t('utils.extDefaultBadge')}</Text>
+                    <View
+                      style={[
+                        styles.defaultBadge,
+                        { backgroundColor: theme.colors.tertiaryContainer },
+                      ]}>
+                      <Text
+                        style={[styles.defaultText, { color: theme.colors.onTertiaryContainer }]}>
+                        {t('utils.extDefaultBadge')}
+                      </Text>
                     </View>
                   )}
                 </View>
-                <Text style={[styles.sourceDesc, { color: theme.colors.onSurfaceVariant }]}>{t(source.descKey)}</Text>
+                <Text style={[styles.sourceDesc, { color: theme.colors.onSurfaceVariant }]}>
+                  {t(source.descKey)}
+                </Text>
               </View>
               <Switch
                 value={source.isActive}
@@ -267,31 +348,80 @@ function ExtensionManager() {
 
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Avatar.Icon size={36} icon="book-open-variant" style={{ backgroundColor: theme.colors.primaryContainer }} />
-            <Text style={[styles.sectionTitle, { color: theme.colors.onBackground }]}>{t('utils.extComicsHeader')}</Text>
+            <Avatar.Icon
+              size={36}
+              icon="book-open-variant"
+              style={{ backgroundColor: theme.colors.primaryContainer }}
+            />
+            <Text style={[styles.sectionTitle, { color: theme.colors.onBackground }]}>
+              {t('utils.extComicsHeader')}
+            </Text>
           </View>
           {comicsSources.map(source => (
-            <View key={source.id} style={[styles.sourceItem, { borderBottomColor: theme.colors.outlineVariant }]}>
-              <View style={styles.sourceInfo}>
-                <View style={styles.sourceNameRow}>
-                  <Text style={[styles.sourceName, { color: theme.colors.onBackground }]}>{source.name}</Text>
-                  <View style={[styles.langBadge, { backgroundColor: theme.colors.secondaryContainer }]}>
-                    <Text style={[styles.langText, { color: theme.colors.onSecondaryContainer }]}>{source.language}</Text>
-                  </View>
-                  {source.isDefault && (
-                    <View style={[styles.defaultBadge, { backgroundColor: theme.colors.tertiaryContainer }]}>
-                      <Text style={[styles.defaultText, { color: theme.colors.onTertiaryContainer }]}>{t('utils.extDefaultBadge')}</Text>
+            <React.Fragment key={source.id}>
+              <View style={[styles.sourceItem, { borderBottomColor: theme.colors.outlineVariant }]}>
+                <View style={styles.sourceInfo}>
+                  <View style={styles.sourceNameRow}>
+                    <Text style={[styles.sourceName, { color: theme.colors.onBackground }]}>
+                      {source.name}
+                    </Text>
+                    <View
+                      style={[
+                        styles.langBadge,
+                        { backgroundColor: theme.colors.secondaryContainer },
+                      ]}>
+                      <Text style={[styles.langText, { color: theme.colors.onSecondaryContainer }]}>
+                        {source.language}
+                      </Text>
                     </View>
-                  )}
+                    {source.isDefault && (
+                      <View
+                        style={[
+                          styles.defaultBadge,
+                          { backgroundColor: theme.colors.tertiaryContainer },
+                        ]}>
+                        <Text
+                          style={[styles.defaultText, { color: theme.colors.onTertiaryContainer }]}>
+                          {t('utils.extDefaultBadge')}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={[styles.sourceDesc, { color: theme.colors.onSurfaceVariant }]}>
+                    {t(source.descKey)}
+                  </Text>
                 </View>
-                <Text style={[styles.sourceDesc, { color: theme.colors.onSurfaceVariant }]}>{t(source.descKey)}</Text>
+                <Switch
+                  value={source.isActive}
+                  onValueChange={() => toggleSource(source.id)}
+                  color={theme.colors.primary}
+                />
               </View>
-              <Switch
-                value={source.isActive}
-                onValueChange={() => toggleSource(source.id)}
-                color={theme.colors.primary}
-              />
-            </View>
+              {source.id === 'luvyaa' && (
+                <View
+                  style={[
+                    styles.subSettingContainer,
+                    {
+                      backgroundColor: theme.colors.elevation.level1,
+                      borderColor: theme.colors.outlineVariant,
+                    },
+                  ]}>
+                  <View style={styles.subSettingInfo}>
+                    <Text style={[styles.subSettingTitle, { color: theme.colors.onBackground }]}>
+                      {t('utils.extLuvyaaHideAdultTitle')}
+                    </Text>
+                    <Text style={[styles.subSettingDesc, { color: theme.colors.onSurfaceVariant }]}>
+                      {t('utils.extLuvyaaHideAdultDesc')}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={luvyaaHideAdult}
+                    onValueChange={toggleLuvyaaHideAdult}
+                    color={theme.colors.primary}
+                  />
+                </View>
+              )}
+            </React.Fragment>
           ))}
         </View>
       </ScrollView>
@@ -361,6 +491,28 @@ const styles = StyleSheet.create({
   },
   sourceDesc: {
     fontSize: 13,
+  },
+  subSettingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  subSettingInfo: {
+    flex: 1,
+    marginRight: 10,
+  },
+  subSettingTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  subSettingDesc: {
+    fontSize: 12,
   },
 });
 

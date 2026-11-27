@@ -82,6 +82,40 @@ export default function ComicsDetail(props: Props) {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [showFullSynopsis, setShowFullSynopsis] = useState(false);
+  const [isTemporarilyUnlocked, setIsTemporarilyUnlocked] = useState(false);
+
+  const isLuvyaaHideAdult = useModifiedKeyValueIfFocused(
+    'luvyaa_hide_adult' as any,
+    val => val === 'true',
+    false,
+  );
+
+  const isAdultComic = useMemo(() => {
+    const isLuvyaa =
+      props.route.params.link?.startsWith('luvyaa://') ||
+      props.route.params.link?.includes('luvyaa.co');
+    if (!isLuvyaa) return false;
+
+    if (data.minAge === '18+' || (data as any).isAdult) return true;
+
+    if (Array.isArray(data.genres)) {
+      const adultGenreWords = [
+        'adult',
+        'mature',
+        'smut',
+        'ecchi',
+        'hentai',
+        '18+',
+        'bdsm',
+        'lolicon',
+      ];
+      return data.genres.some(g => adultGenreWords.includes(g.toLowerCase().trim()));
+    }
+    return false;
+  }, [data, props.route.params.link]);
+
+  const shouldBlockAdult = isAdultComic && isLuvyaaHideAdult && !isTemporarilyUnlocked;
+
   const filteredChapters = useMemo(() => {
     if (!searchQuery) return data.chapters;
     return data.chapters.toReversed().filter(chapter => {
@@ -154,28 +188,22 @@ export default function ComicsDetail(props: Props) {
         KomikuAlias,
         MynimekuAlias,
         ShinigamiAlias,
-        'voratoon',
+        'komikcast',
         'komikindo',
         'bacakomik',
         'luvyaa',
-      ].find(alias =>
-        link.includes(alias),
-      );
+      ].find(alias => link.includes(alias));
       const isSameScraper = currentScraper && props.route.params.link.includes(currentScraper);
       if (!isSameScraper && lastReaded?.episode) {
         const lastReadNum = getChapterNum(lastReaded.episode);
-        const matchedChapter = lastReadNum >= 0
-          ? data.chapters.find(item => getChapterNum(item.chapter) === lastReadNum)
-          : data.chapters.find(item =>
-              item.chapter
-                .toLowerCase()
-                .replace('chapter ', '')
-                .trim() ===
-              lastReaded?.episode
-                ?.toLowerCase()
-                .replace('chapter ', '')
-                .trim()
-            );
+        const matchedChapter =
+          lastReadNum >= 0
+            ? data.chapters.find(item => getChapterNum(item.chapter) === lastReadNum)
+            : data.chapters.find(
+                item =>
+                  item.chapter.toLowerCase().replace('chapter ', '').trim() ===
+                  lastReaded?.episode?.toLowerCase().replace('chapter ', '').trim(),
+              );
         if (matchedChapter?.chapterUrl) {
           link = matchedChapter.chapterUrl;
         }
@@ -194,8 +222,112 @@ export default function ComicsDetail(props: Props) {
           : undefined,
       });
     },
-    [data, lastReaded, props.navigation, props.route.params.data.title, props.route.params.link, getChapterNum],
+    [
+      data,
+      lastReaded,
+      props.navigation,
+      props.route.params.data.title,
+      props.route.params.link,
+      getChapterNum,
+    ],
   );
+
+  if (shouldBlockAdult) {
+    return (
+      <View style={[styles.mainContainer, { flex: 1, backgroundColor: theme.colors.background }]}>
+        <View
+          style={{
+            paddingTop: insets.top + 8,
+            paddingHorizontal: 16,
+            flexDirection: 'row',
+            alignItems: 'center',
+          }}>
+          <TouchableOpacity
+            onPress={() => props.navigation.goBack()}
+            style={{
+              padding: 8,
+              borderRadius: 20,
+              backgroundColor:
+                colorScheme === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
+            }}>
+            <Icon name="arrow-left" size={20} color={theme.colors.onBackground} />
+          </TouchableOpacity>
+        </View>
+
+        <View
+          style={{
+            flex: 1,
+            justifyContent: 'center',
+            alignItems: 'center',
+            paddingHorizontal: 28,
+            marginTop: -40,
+          }}>
+          <View
+            style={{
+              width: 80,
+              height: 80,
+              borderRadius: 40,
+              backgroundColor: 'rgba(239, 68, 68, 0.12)',
+              justifyContent: 'center',
+              alignItems: 'center',
+              marginBottom: 20,
+            }}>
+            <Icon name="shield" size={40} color="#ef4444" />
+          </View>
+
+          <Text
+            style={{
+              fontSize: 20,
+              fontWeight: '700',
+              color: theme.colors.onBackground,
+              textAlign: 'center',
+              marginBottom: 8,
+            }}>
+            {t('detail.adultBlockedTitle')}
+          </Text>
+
+          <Text
+            style={{
+              fontSize: 15,
+              fontWeight: '600',
+              color: '#ef4444',
+              textAlign: 'center',
+              marginBottom: 12,
+            }}>
+            {data.title}
+          </Text>
+
+          <Text
+            style={{
+              fontSize: 14,
+              color: theme.colors.onSurfaceVariant,
+              textAlign: 'center',
+              lineHeight: 20,
+              marginBottom: 28,
+            }}>
+            {t('detail.adultBlockedDesc')}
+          </Text>
+
+          <View style={{ width: '100%', gap: 12 }}>
+            <Button
+              mode="contained"
+              onPress={() => props.navigation.goBack()}
+              style={{ borderRadius: 8, backgroundColor: theme.colors.primary }}>
+              {tSync('account.drawerHistory') === 'Riwayat' ? 'Kembali' : 'Go Back'}
+            </Button>
+
+            <Button
+              mode="outlined"
+              textColor="#ef4444"
+              onPress={() => setIsTemporarilyUnlocked(true)}
+              style={{ borderRadius: 8, borderColor: '#ef4444' }}>
+              {t('detail.adultUnlockBtn')}
+            </Button>
+          </View>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="height">
@@ -213,15 +345,31 @@ export default function ComicsDetail(props: Props) {
         renderItem={({ item }) => {
           if (!item) return null;
           const currentChapterNum = getChapterNum(item.chapter);
-          const isLastReaded = lastReadChapterNum >= 0 && currentChapterNum >= 0 && currentChapterNum === lastReadChapterNum;
+          const isLastReaded =
+            lastReadChapterNum >= 0 &&
+            currentChapterNum >= 0 &&
+            currentChapterNum === lastReadChapterNum;
           const isLastReadedByLink = !isLastReaded && lastReaded?.link === item.chapterUrl;
-          const isRead = lastReadChapterNum >= 0 && currentChapterNum >= 0 && currentChapterNum <= lastReadChapterNum;
+          const isRead =
+            lastReadChapterNum >= 0 &&
+            currentChapterNum >= 0 &&
+            currentChapterNum <= lastReadChapterNum;
           return (
             <TouchableOpacity
               style={[styles.chapterItem, isRead ? { opacity: 0.5 } : {}]}
-              onPress={() => readComic(item.chapterUrl, (isLastReaded || isLastReadedByLink) ? lastReaded : undefined)}>
+              onPress={() =>
+                readComic(
+                  item.chapterUrl,
+                  isLastReaded || isLastReadedByLink ? lastReaded : undefined,
+                )
+              }>
               <View style={styles.chapterTitleContainer}>
-                <Text style={[globalStyles.text, styles.chapterText, isRead ? { color: colorScheme === 'dark' ? '#666' : '#999' } : {}]}>
+                <Text
+                  style={[
+                    globalStyles.text,
+                    styles.chapterText,
+                    isRead ? { color: colorScheme === 'dark' ? '#666' : '#999' } : {},
+                  ]}>
                   {item.chapter.includes('Chapter') ? item.chapter : `Chapter ${item.chapter}`}
                 </Text>
               </View>
@@ -284,7 +432,11 @@ export default function ComicsDetail(props: Props) {
                 ]}>
                 <ImageLoading
                   source={{ uri: (data as any).thumbnailUrl }}
-                  style={{ width: '100%', height: '100%', opacity: colorScheme === 'dark' ? 0.4 : 0.8 }}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    opacity: colorScheme === 'dark' ? 0.4 : 0.8,
+                  }}
                   blurRadius={10}
                   resizeMode="cover"
                 />
@@ -305,7 +457,11 @@ export default function ComicsDetail(props: Props) {
             />
             <View style={[styles.mainContainer, styles.mainContent]}>
               <View style={{ flexDirection: 'column', alignItems: 'center' }}>
-                <ImageLoading source={{ uri: data.thumbnailUrl }} style={styles.thumbnail} resizeMode="cover" />
+                <ImageLoading
+                  source={{ uri: data.thumbnailUrl }}
+                  style={styles.thumbnail}
+                  resizeMode="cover"
+                />
                 <Surface
                   elevation={0}
                   style={{
@@ -349,7 +505,11 @@ export default function ComicsDetail(props: Props) {
                         style={{
                           borderRadius: 4,
                           backgroundColor:
-                            z === 'Ecchi' ? 'rgba(255, 0, 0, 0.5)' : (colorScheme === 'dark' ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)'),
+                            z === 'Ecchi'
+                              ? 'rgba(255, 0, 0, 0.5)'
+                              : colorScheme === 'dark'
+                                ? 'rgba(255, 255, 255, 0.08)'
+                                : 'rgba(0, 0, 0, 0.05)',
                         }}>
                         <Text style={styles.genre} key={z}>
                           {z}
@@ -360,7 +520,8 @@ export default function ComicsDetail(props: Props) {
                 </View>
               </View>
             </View>
-            <View style={{ flexDirection: 'column', flex: 1, marginTop: 10, paddingHorizontal: 16 }}>
+            <View
+              style={{ flexDirection: 'column', flex: 1, marginTop: 10, paddingHorizontal: 16 }}>
               <View style={styles.secondaryInfoContainer}>
                 <View style={styles.additionalInfo}>
                   {'indonesianTitle' in data ? (
@@ -395,15 +556,18 @@ export default function ComicsDetail(props: Props) {
                 </View>
 
                 <View style={styles.synopsisContainer}>
-                  <Text style={[globalStyles.text, styles.synopsisTitle]}>{t('detail.synopsis')}</Text>
-                  <Text 
-                    style={[globalStyles.text, styles.synopsisText]} 
-                    numberOfLines={showFullSynopsis ? undefined : 3}
-                  >
+                  <Text style={[globalStyles.text, styles.synopsisTitle]}>
+                    {t('detail.synopsis')}
+                  </Text>
+                  <Text
+                    style={[globalStyles.text, styles.synopsisText]}
+                    numberOfLines={showFullSynopsis ? undefined : 3}>
                     {cleanSynopsis(data.synopsis)}
                   </Text>
                   {data.synopsis !== '' && cleanSynopsis(data.synopsis).length > 150 && (
-                    <TouchableOpacity onPress={() => setShowFullSynopsis(!showFullSynopsis)} style={{ marginTop: 4 }}>
+                    <TouchableOpacity
+                      onPress={() => setShowFullSynopsis(!showFullSynopsis)}
+                      style={{ marginTop: 4 }}>
                       <Text style={{ color: '#3b82f6', fontSize: 13, fontWeight: 'bold' }}>
                         {showFullSynopsis ? t('detail.showLess') : t('detail.showMore')}
                       </Text>
@@ -459,7 +623,9 @@ export default function ComicsDetail(props: Props) {
                   />
                 </View>
                 <View style={styles.listChapterTextContainer}>
-                  <Text style={[globalStyles.text, styles.listChapterText]}>{t('detail.chapters')}</Text>
+                  <Text style={[globalStyles.text, styles.listChapterText]}>
+                    {t('detail.chapters')}
+                  </Text>
                 </View>
                 <View style={styles.chapterButtonsContainer}>
                   {lastReaded && lastReaded.episode && (
@@ -528,8 +694,6 @@ export default function ComicsDetail(props: Props) {
 }
 
 function useStyles() {
-  const theme = useTheme();
-  const globalStyles = useGlobalStyles();
   const colorScheme = useColorScheme();
   const dimensions = useWindowDimensions();
   return useMemo(
@@ -691,13 +855,6 @@ function useStyles() {
           height: 1,
         },
       }),
-    [
-      colorScheme,
-      dimensions.width,
-      globalStyles.text.color,
-      theme.colors.onPrimaryContainer,
-      theme.colors.onSecondaryContainer,
-      theme.colors.secondaryContainer,
-    ],
+    [colorScheme, dimensions.width],
   );
 }

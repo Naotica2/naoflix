@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { Session, User } from '@supabase/supabase-js';
+import { OneSignal } from 'react-native-onesignal';
 import { supabase } from '../config/supabaseClient';
 import { initPresence, clearActivity } from '../utils/presenceSystem';
 import { clearDmInboxCache } from '../utils/dmCache';
@@ -143,6 +144,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (session?.user) {
         const result = await fetchProfile(session.user.id);
         initPresence(session.user.id);
+        try {
+          OneSignal.login(session.user.id);
+        } catch {}
         if (isMounted) {
           clearTimeout(safetyTimeout);
           setIsLoading(false);
@@ -171,10 +175,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (newSession?.user) {
         const result = await fetchProfile(newSession.user.id);
         initPresence(newSession.user.id);
+        try {
+          OneSignal.login(newSession.user.id);
+        } catch {}
         if (result === 'error') {
           scheduleRetry(newSession.user.id);
         }
       } else {
+        try {
+          OneSignal.logout();
+        } catch {}
         setProfile(null);
         setProfileStatus('idle');
       }
@@ -190,6 +200,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async () => {
     if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
     retryCountRef.current = 0;
+    try {
+      OneSignal.logout();
+    } catch {}
     await clearActivity();
     await supabase.auth.signOut();
     clearDmInboxCache();

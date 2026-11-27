@@ -1,15 +1,158 @@
 import * as cheerio from 'cheerio';
 import { LatestComicsRelease, ComicsDetail, ComicsReading } from './comicsv2';
+import { DatabaseManager } from '../DatabaseManager';
+import { isLuvyaaHideAdultSync } from '../sourcePreferences';
 
 const BASE_URL = 'https://v5.luvyaa.co';
+
+export const LUVYAA_ADULT_GENRES = new Set([
+  'adult',
+  'mature',
+  'smut',
+  'ecchi',
+  'hentai',
+  '18+',
+  'bdsm',
+  'lolicon',
+]);
+
+const INITIAL_ADULT_SLUGS = [
+  'intimate-tutoring',
+  'cleaning-service',
+  'wireless-onahole',
+  'my-ideal-type-is-my-friends-mom',
+  'isekai-dragondick-knight-commander',
+  'set-it',
+  'exploration-of-a-male-best-friend',
+  'please-shove-it-into-the-basket',
+  'kikaku-hazure-no-eiyuu-ni-sodate-rareta-joushiki-hazure-no-mahou-kenshi',
+  'ero-the-princess-submits',
+  'lust-geass',
+  'slave-code',
+  'succubus-48',
+  'i-love-you-very-much-yamangga-mojing',
+  'taming-a-female-bully',
+  'shinju-no-nectar',
+  'bijin-de-okane-mochi-no-kanojo-ga-hoshii-to-ittara-wake-ari-joshi-ga-yattekita-ken',
+  'girl-friend-partner',
+  'dating-sim-short-stories-the-cheat-key-of-the-dating-sim',
+  'romance-anthology-heat-warning',
+  'suuhaigata-yamikei-idol-midori-kun',
+  'romance-saga-succubus-story',
+  '12-nights',
+  '12-years-apart',
+  '4000-bai-no-otoko',
+  '404-not-found',
+];
+
+const adultSlugsCache = new Set<string>(INITIAL_ADULT_SLUGS);
+let adultSlugsLoaded = false;
+let adultSlugsSyncing = false;
+
+export async function ensureAdultSlugsLoaded() {
+  if (adultSlugsLoaded) return;
+  try {
+    const raw = await DatabaseManager.get('luvyaa_adult_slugs' as any);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        parsed.forEach(s => typeof s === 'string' && adultSlugsCache.add(s.toLowerCase()));
+      }
+    }
+  } catch {
+    // ignore
+  }
+  adultSlugsLoaded = true;
+}
+
+export async function addAdultSlug(slug: string) {
+  if (!slug) return;
+  const clean = slug.toLowerCase().trim();
+  if (!adultSlugsCache.has(clean)) {
+    adultSlugsCache.add(clean);
+    try {
+      await DatabaseManager.set('luvyaa_adult_slugs', JSON.stringify(Array.from(adultSlugsCache)));
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export function isLuvyaaAdultComic(slug: string, title?: string, genres?: string[]): boolean {
+  const cleanSlug = slug.toLowerCase().trim();
+  if (adultSlugsCache.has(cleanSlug)) return true;
+
+  if (Array.isArray(genres) && genres.length > 0) {
+    if (genres.some(g => LUVYAA_ADULT_GENRES.has(g.toLowerCase().trim()))) {
+      return true;
+    }
+  }
+
+  if (title) {
+    const normalizedTitle = title.toLowerCase();
+    if (
+      /\b(18\+|hentai|onahole|uncensored|r-18|dragondick|succubus|dorei|eromanga)\b/i.test(
+        normalizedTitle,
+      ) ||
+      /(?:\[18\+\]|\(18\+\))/i.test(normalizedTitle) ||
+      /\b(adult manhwa)\b/i.test(normalizedTitle)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function triggerBackgroundAdultSync() {
+  if (adultSlugsSyncing) return;
+  adultSlugsSyncing = true;
+  (async () => {
+    try {
+      await ensureAdultSlugsLoaded();
+      const res = await fetch(`${BASE_URL}/manga/?order=update&genre%5B%5D=50`, {
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Linux; Android 13; SM-S901B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/112.0.0.0 Mobile Safari/537.36',
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        },
+      });
+      if (res.ok) {
+        const text = await res.text();
+        const $ = cheerio.load(text);
+        let newCount = 0;
+        $('.bsx a').each((_i, el) => {
+          const href = $(el).attr('href') || '';
+          const s = href.replace(/\/$/, '').split('/').pop() || '';
+          if (s && !adultSlugsCache.has(s.toLowerCase())) {
+            adultSlugsCache.add(s.toLowerCase());
+            newCount++;
+          }
+        });
+        if (newCount > 0) {
+          await DatabaseManager.set(
+            'luvyaa_adult_slugs',
+            JSON.stringify(Array.from(adultSlugsCache)),
+          );
+        }
+      }
+    } catch {
+      // Non-blocking background sync
+    } finally {
+      adultSlugsSyncing = false;
+    }
+  })();
+}
 
 async function fetchPage(url: string, signal?: AbortSignal) {
   try {
     const res = await fetch(url, {
       signal,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Linux; Android 13; SM-S901B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/112.0.0.0 Mobile Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+        'User-Agent':
+          'Mozilla/5.0 (Linux; Android 13; SM-S901B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/112.0.0.0 Mobile Safari/537.36',
+        Accept:
+          'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
         'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
       },
     });
@@ -22,11 +165,11 @@ async function fetchPage(url: string, signal?: AbortSignal) {
   } catch (error: any) {
     const msg = error?.message || String(error) || '';
     if (
-      msg === 'Network request failed' || 
-      msg === 'Network Error' || 
-      msg === 'CF' || 
-      msg.includes('HTTP 4') || 
-      msg.includes('HTTP 5') || 
+      msg === 'Network request failed' ||
+      msg === 'Network Error' ||
+      msg === 'CF' ||
+      msg.includes('HTTP 4') ||
+      msg.includes('HTTP 5') ||
       msg.includes('Failed to fetch') ||
       msg.toLowerCase().includes('network')
     ) {
@@ -39,15 +182,22 @@ async function fetchPage(url: string, signal?: AbortSignal) {
 }
 
 function cleanTitle(s: string): string {
-  return s.replace(/^Komik\s+/i, '').replace(/\s+/g, ' ').trim();
+  return s
+    .replace(/^Komik\s+/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
-function capitalize(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
-function extractFromBsx($: cheerio.CheerioAPI, elements: cheerio.Cheerio<cheerio.Element>): LatestComicsRelease[] {
+function extractFromBsx(
+  $: cheerio.CheerioAPI,
+  elements: cheerio.Cheerio<cheerio.Element>,
+): LatestComicsRelease[] {
   const results: LatestComicsRelease[] = [];
+  const hideAdult = isLuvyaaHideAdultSync();
+  if (hideAdult) {
+    ensureAdultSlugsLoaded();
+    triggerBackgroundAdultSync();
+  }
 
   elements.each((i, el) => {
     const $el = $(el);
@@ -55,9 +205,13 @@ function extractFromBsx($: cheerio.CheerioAPI, elements: cheerio.Cheerio<cheerio
     const href = a.attr('href') || '';
     const titleRaw = a.attr('title') || $el.find('.tt').text().trim() || '';
     const title = cleanTitle(titleRaw);
-    
+
     let slug = href.replace(/\/$/, '').split('/').pop() || '';
     const detailUrl = `luvyaa://detail/${slug}`;
+
+    if (hideAdult && isLuvyaaAdultComic(slug, title)) {
+      return;
+    }
 
     let image =
       $el.find('img').attr('data-lazy-src') ||
@@ -124,39 +278,49 @@ export async function getManhwaComicsReleases(
   return extractFromBsx($, $('.bsx'));
 }
 
-export async function getComicsDetail(
-  link: string,
-  signal?: AbortSignal,
-): Promise<ComicsDetail> {
+export async function getComicsDetail(link: string, signal?: AbortSignal): Promise<ComicsDetail> {
   const slug = link.replace('luvyaa://detail/', '');
   const url = `${BASE_URL}/${slug}/`;
   const html = await fetchPage(url, signal);
   const $ = cheerio.load(html);
 
-  const rawTitle = $('h1.entry-title').text() || $('.ts-breadcrumb li[itemprop="itemListElement"]:last-child span[itemprop="name"]').text();
+  const rawTitle =
+    $('h1.entry-title').text() ||
+    $('.ts-breadcrumb li[itemprop="itemListElement"]:last-child span[itemprop="name"]').text();
   const title = cleanTitle(rawTitle);
-  
+
   let image = $('.thumb img').attr('src') || '';
   if (image.includes('?resize')) image = image.split('?')[0];
 
   const synopsis = $('div[itemprop="description"]').text().trim();
-  
+
   const genres: string[] = [];
   $('.mgen a').each((i, el) => {
     genres.push($(el).text().trim());
   });
 
+  const isAdult =
+    genres.some(g => LUVYAA_ADULT_GENRES.has(g.toLowerCase().trim())) ||
+    isLuvyaaAdultComic(slug, title, genres);
+  if (isAdult && slug) {
+    addAdultSlug(slug);
+  }
+
   let status = $('.status-text').text().trim() || $('.imptdt:contains("Status") i').text().trim();
-  const typeStr = $('.imptdt:contains("Type") a').text().trim() || $('.imptdt:contains("Type") i').text().trim();
+  const typeStr =
+    $('.imptdt:contains("Type") a').text().trim() || $('.imptdt:contains("Type") i').text().trim();
   let type: 'Manga' | 'Manhwa' | 'Manhua' = 'Manga';
   if (typeStr.includes('Manga')) type = 'Manga';
   else if (typeStr.includes('Manhwa')) type = 'Manhwa';
   else if (typeStr.includes('Manhua')) type = 'Manhua';
 
-  const author = $('.meta-label:contains("Author")').next().text().trim() || $('.fmed:contains("Author") span').text().trim();
-  
-  const chapters: { chapter: string; chapterUrl: string; releaseDate: string; views: string }[] = [];
-  
+  const author =
+    $('.meta-label:contains("Author")').next().text().trim() ||
+    $('.fmed:contains("Author") span').text().trim();
+
+  const chapters: { chapter: string; chapterUrl: string; releaseDate: string; views: string }[] =
+    [];
+
   $('#chapterlist li').each((i, el) => {
     const $a = $(el).find('a');
     const chapterUrlStr = $a.attr('href') || '';
@@ -180,7 +344,7 @@ export async function getComicsDetail(
     type,
     author,
     status: status === 'Ongoing' ? 'Ongoing' : 'End',
-    minAge: '',
+    minAge: isAdult ? '18+' : '',
     concept: 'Data tidak tersedia',
     readingDirection: type === 'Manga' ? 'Right to Left' : 'Top to Bottom',
     headerImageUrl: image,
@@ -191,10 +355,7 @@ export async function getComicsDetail(
   };
 }
 
-export async function getComicsReading(
-  link: string,
-  signal?: AbortSignal,
-): Promise<ComicsReading> {
+export async function getComicsReading(link: string, signal?: AbortSignal): Promise<ComicsReading> {
   const slug = link.replace('luvyaa://chapter/', '');
   const url = `${BASE_URL}/${slug}/`;
   const html = await fetchPage(url, signal);
@@ -209,12 +370,13 @@ export async function getComicsReading(
     chapter = chapMatch[1].replace(/^ch\.?\s*/i, 'Chapter ').trim();
     title = title.replace(chapMatch[0], '').trim() || title;
   } else {
-    const slugMatch = slug.match(/(?:chapter|ch)[-_]?(\d+(?:[-.]\d+)?)/i) || slug.match(/-(\d+(?:[-.]\d+)?)$/);
+    const slugMatch =
+      slug.match(/(?:chapter|ch)[-_]?(\d+(?:[-.]\d+)?)/i) || slug.match(/-(\d+(?:[-.]\d+)?)$/);
     if (slugMatch?.[1]) {
       chapter = `Chapter ${slugMatch[1].replace('-', '.')}`;
     }
   }
-  
+
   let images: string[] = [];
   let nextChapterUrl = '';
   let prevChapterUrl = '';
@@ -241,8 +403,8 @@ export async function getComicsReading(
       images.push(src);
     });
   }
-  
-  images = images.filter(Boolean).map(url => url.trim());
+
+  images = images.filter(Boolean).map(imgUrl => imgUrl.trim());
 
   if (!nextChapterUrl || nextChapterUrl === '#/next/') {
     nextChapterUrl = $('.nextprev a[rel="next"]').attr('href') || '';
