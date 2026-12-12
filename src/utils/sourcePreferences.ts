@@ -1,9 +1,47 @@
 import { DatabaseManager } from './DatabaseManager';
 
+export type AnimeSourceId = 'otakudesu' | 'nimegami' | 'animelovers';
+export type ComicSourceId =
+  | 'komiku'
+  | 'mynimeku'
+  | 'bacakomik'
+  | 'shinigami'
+  | 'komikindo'
+  | 'luvyaa'
+  | 'komikcast';
+
+export const ANIME_SOURCE_LABELS: Record<AnimeSourceId, string> = {
+  otakudesu: 'Otakudesu',
+  nimegami: 'Nimegami',
+  animelovers: 'Anime Lovers v3',
+};
+
+export const COMIC_SOURCE_LABELS: Record<ComicSourceId, string> = {
+  komiku: 'Komiku',
+  mynimeku: 'MyNimeku',
+  bacakomik: 'Bacakomik',
+  shinigami: 'Shinigami',
+  komikindo: 'Komikindo',
+  luvyaa: 'Luvyaa',
+  komikcast: 'Komikcast',
+};
+
 export interface SourcePreference {
   id: string;
   isActive: boolean;
 }
+
+const COMIC_SOURCE_IDS = [
+  'komiku',
+  'mynimeku',
+  'bacakomik',
+  'shinigami',
+  'komikindo',
+  'luvyaa',
+  'komikcast',
+];
+
+const ANIME_SOURCE_IDS: AnimeSourceId[] = ['otakudesu', 'nimegami', 'animelovers'];
 
 const DEFAULT_PREFS: SourcePreference[] = [
   { id: 'komiku', isActive: true },
@@ -15,8 +53,31 @@ const DEFAULT_PREFS: SourcePreference[] = [
   { id: 'komikcast', isActive: false },
   { id: 'otakudesu', isActive: true },
   { id: 'nimegami', isActive: false },
+  { id: 'animelovers', isActive: false },
   { id: 'lk21', isActive: true },
 ];
+
+function enforceSingleActiveGroup(
+  prefs: SourcePreference[],
+  groupIds: readonly string[],
+  fallbackId: string,
+) {
+  let activeFound = false;
+  for (const pref of prefs) {
+    if (!groupIds.includes(pref.id)) continue;
+    if (pref.isActive) {
+      if (activeFound) {
+        pref.isActive = false;
+      } else {
+        activeFound = true;
+      }
+    }
+  }
+  if (!activeFound) {
+    const idx = prefs.findIndex(p => p.id === fallbackId);
+    if (idx >= 0) prefs[idx] = { ...prefs[idx], isActive: true };
+  }
+}
 
 let cachedPrefs: SourcePreference[] | null = null;
 let sourceVersion = 0;
@@ -40,38 +101,9 @@ export async function getSourcePreferences(): Promise<SourcePreference[]> {
         return found ? { ...def, isActive: found.isActive } : def;
       });
 
-      // Strict enforcement: only 1 comic source can be active at a time
-      const comicIds = [
-        'komiku',
-        'mynimeku',
-        'bacakomik',
-        'shinigami',
-        'komikindo',
-        'luvyaa',
-        'komikcast',
-      ];
-      let activeComicFound = false;
-      for (const pref of merged) {
-        if (comicIds.includes(pref.id)) {
-          if (pref.isActive) {
-            if (activeComicFound) {
-              pref.isActive = false;
-            } else {
-              activeComicFound = true;
-            }
-          }
-        }
-      }
-      if (!activeComicFound) {
-        const komikuIdx = merged.findIndex(p => p.id === 'komiku');
-        if (komikuIdx >= 0) merged[komikuIdx].isActive = true;
-      }
-
-      // Strict enforcement: only 1 anime source can be active at a time
-      if (!merged.some(p => (p.id === 'otakudesu' || p.id === 'nimegami') && p.isActive)) {
-        const idx = merged.findIndex(p => p.id === 'otakudesu');
-        if (idx >= 0) merged[idx] = { ...merged[idx], isActive: true };
-      }
+      // Strict enforcement: only 1 source can be active per category
+      enforceSingleActiveGroup(merged, COMIC_SOURCE_IDS, 'komiku');
+      enforceSingleActiveGroup(merged, ANIME_SOURCE_IDS, 'otakudesu');
       cachedPrefs = merged;
     } catch {
       cachedPrefs = DEFAULT_PREFS;
@@ -92,9 +124,11 @@ export function invalidateSourceCache() {
   sourceVersion += 1;
 }
 
-export async function getActiveAnimeSource(): Promise<'otakudesu' | 'nimegami'> {
+export async function getActiveAnimeSource(): Promise<AnimeSourceId> {
   const prefs = await getSourcePreferences();
-  if (isSourceActive(prefs, 'nimegami')) return 'nimegami';
+  for (const id of ANIME_SOURCE_IDS) {
+    if (isSourceActive(prefs, id)) return id;
+  }
   return 'otakudesu';
 }
 

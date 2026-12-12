@@ -7,10 +7,21 @@ import {
   LatestComicsRelease,
 } from './comicsv2';
 
-const SHINIGAMI_API = 'https://api.shngm.io';
-const SHINIGAMI_ORIGIN = 'https://g.shinigami.asia';
+const SHINIGAMI_API = 'https://api.shinigami.io';
+const SHINIGAMI_ORIGIN = 'https://s1.shinigami.mx';
+const PAGE_LIMIT = 24;
 
-async function apiGet(path: string, signal?: AbortSignal): Promise<any> {
+interface ApiResponse {
+  data: any;
+  meta?: {
+    has_next?: boolean;
+    next_cursor?: string;
+    limit?: number;
+    offset?: number;
+  };
+}
+
+async function apiRequest(path: string, signal?: AbortSignal): Promise<ApiResponse | null> {
   try {
     const res = await fetch(`${SHINIGAMI_API}${path}`, {
       headers: {
@@ -24,24 +35,20 @@ async function apiGet(path: string, signal?: AbortSignal): Promise<any> {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     if (json.retcode !== 0) throw new Error(json.message || 'API error');
-    return json.data || null;
+    return { data: json.data || null, meta: json.meta };
   } catch (error) {
     console.error(`[Shinigami] Error fetching ${path}:`, error);
     return null;
   }
 }
 
-export async function getLatestComicsReleases(
-  page: number = 1,
-  signal?: AbortSignal,
-): Promise<LatestComicsRelease[]> {
-  const data = await apiGet(
-    `/v1/manga/list?type=project&page=${page}&page_size=24&is_update=true&sort=latest&sort_order=desc`,
-    signal,
-  );
-  if (!Array.isArray(data)) return [];
+async function apiGet(path: string, signal?: AbortSignal): Promise<any> {
+  const res = await apiRequest(path, signal);
+  return res?.data ?? null;
+}
 
-  return data.map((item: any) => ({
+function mapMangaItem(item: any): LatestComicsRelease {
+  return {
     title: item.title || '',
     detailUrl: `shinigami://detail/${item.manga_id || ''}`,
     type: (item.taxonomy?.Format?.[0]?.name || 'Manhwa') as 'Manga' | 'Manhwa' | 'Manhua',
@@ -50,51 +57,49 @@ export async function getLatestComicsReleases(
     concept: '',
     shortDescription: item.description ? item.description.substring(0, 80) : '',
     additionalInfo: item.country_id || '',
-  }));
+  };
+}
+
+export async function getLatestComicsReleases(
+  page: number = 1,
+  signal?: AbortSignal,
+): Promise<LatestComicsRelease[]> {
+  const offset = Math.max(0, (page - 1) * PAGE_LIMIT);
+  const data = await apiGet(
+    `/v1/manga/list?type=project&limit=${PAGE_LIMIT}&offset=${offset}&is_update=true&sort=latest&sort_order=desc`,
+    signal,
+  );
+  if (!Array.isArray(data)) return [];
+
+  return data.map(mapMangaItem);
 }
 
 export async function getPopularComicsReleases(
   page: number = 1,
   signal?: AbortSignal,
 ): Promise<LatestComicsRelease[]> {
+  const cursor = page > 1 ? `&cursor=${(page - 1) * PAGE_LIMIT}` : '';
   const data = await apiGet(
-    `/v1/manga/top?filter=daily&page=${page}&page_size=24`,
+    `/v1/manga/top?filter=daily&limit=${PAGE_LIMIT}${cursor}`,
     signal,
   );
   if (!Array.isArray(data)) return [];
 
-  return data.map((item: any) => ({
-    title: item.title || '',
-    detailUrl: `shinigami://detail/${item.manga_id || ''}`,
-    type: (item.taxonomy?.Format?.[0]?.name || 'Manhwa') as 'Manga' | 'Manhwa' | 'Manhua',
-    latestChapter: item.latest_chapter_number?.toString() || '',
-    thumbnailUrl: item.cover_portrait_url || item.cover_image_url || '',
-    concept: '',
-    shortDescription: item.description ? item.description.substring(0, 80) : '',
-    additionalInfo: item.country_id || '',
-  }));
+  return data.map(mapMangaItem);
 }
 
 export async function getManhwaComicsReleases(
   page: number = 1,
   signal?: AbortSignal,
 ): Promise<LatestComicsRelease[]> {
+  const offset = Math.max(0, (page - 1) * PAGE_LIMIT);
   const data = await apiGet(
-    `/v1/manga/list?format=manhwa&page=${page}&page_size=24&sort=latest&sort_order=desc`,
+    `/v1/manga/list?format=manhwa&limit=${PAGE_LIMIT}&offset=${offset}&sort=latest&sort_order=desc`,
     signal,
   );
   if (!Array.isArray(data)) return [];
 
-  return data.map((item: any) => ({
-    title: item.title || '',
-    detailUrl: `shinigami://detail/${item.manga_id || ''}`,
-    type: (item.taxonomy?.Format?.[0]?.name || 'Manhwa') as 'Manga' | 'Manhwa' | 'Manhua',
-    latestChapter: item.latest_chapter_number?.toString() || '',
-    thumbnailUrl: item.cover_portrait_url || item.cover_image_url || '',
-    concept: '',
-    shortDescription: item.description ? item.description.substring(0, 80) : '',
-    additionalInfo: item.country_id || '',
-  }));
+  return data.map(mapMangaItem);
 }
 
 export async function getComicsSearch(
@@ -102,21 +107,16 @@ export async function getComicsSearch(
   page: number = 1,
   signal?: AbortSignal,
 ): Promise<ComicsSearch[]> {
+  const offset = Math.max(0, (page - 1) * PAGE_LIMIT);
   const data = await apiGet(
-    `/v1/manga/list?q=${encodeURIComponent(query)}&page=${page}&page_size=24&sort=latest&sort_order=desc`,
+    `/v1/manga/list?q=${encodeURIComponent(query)}&limit=${PAGE_LIMIT}&offset=${offset}&sort=latest&sort_order=desc`,
     signal,
   );
   if (!Array.isArray(data)) return [];
 
   return data.map((item: any) => ({
-    title: item.title || '',
-    detailUrl: `shinigami://detail/${item.manga_id || ''}`,
-    type: (item.taxonomy?.Format?.[0]?.name || 'Manhwa') as 'Manga' | 'Manhwa' | 'Manhua',
-    latestChapter: item.latest_chapter_number?.toString() || '',
-    thumbnailUrl: item.cover_portrait_url || item.cover_image_url || '',
-    concept: '',
+    ...mapMangaItem(item),
     shortDescription: '',
-    additionalInfo: item.country_id || '',
     source: 'Shinigami',
   }));
 }
@@ -159,18 +159,24 @@ async function fetchAllChapters(
   signal?: AbortSignal,
 ): Promise<{ chapter: string; chapterUrl: string; releaseDate: string; views: string }[]> {
   const allChapters: any[] = [];
-  let page = 1;
+  const seenCursors = new Set<string>();
+  let cursor: string | undefined;
 
   while (true) {
     if (signal?.aborted) break;
-    const data = await apiGet(
-      `/v1/chapter/${mangaId}/list?page=${page}&page_size=50&sort_by=chapter_number&sort_order=asc`,
+    const cursorParam = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+    const res = await apiRequest(
+      `/v1/chapter/${mangaId}/list?limit=2000&sort_by=chapter_number&sort_order=asc${cursorParam}`,
       signal,
     );
+    const data = res?.data;
     if (!Array.isArray(data) || data.length === 0) break;
     allChapters.push(...data);
-    if (data.length < 50) break;
-    page++;
+
+    const nextCursor = res?.meta?.has_next ? res?.meta?.next_cursor : undefined;
+    if (!nextCursor || seenCursors.has(nextCursor)) break;
+    seenCursors.add(nextCursor);
+    cursor = nextCursor;
     await new Promise(resolve => setTimeout(resolve, 150));
   }
 
@@ -188,22 +194,14 @@ export async function getComicsByGenre(
   signal?: AbortSignal,
 ): Promise<LatestComicsRelease[]> {
   const genreSlug = genre.toLowerCase().replace(/\s+/g, '-');
+  const offset = Math.max(0, (page - 1) * PAGE_LIMIT);
   const data = await apiGet(
-    `/v1/manga/list?page=${page}&page_size=24&genre=${encodeURIComponent(genreSlug)}&sort=latest&sort_order=desc`,
+    `/v1/manga/list?limit=${PAGE_LIMIT}&offset=${offset}&genre=${encodeURIComponent(genreSlug)}&sort=latest&sort_order=desc`,
     signal,
   );
   if (!Array.isArray(data)) return [];
 
-  return data.map((item: any) => ({
-    title: item.title || '',
-    detailUrl: `shinigami://detail/${item.manga_id || ''}`,
-    type: (item.taxonomy?.Format?.[0]?.name || 'Manhwa') as 'Manga' | 'Manhwa' | 'Manhua',
-    latestChapter: item.latest_chapter_number?.toString() || '',
-    thumbnailUrl: item.cover_portrait_url || item.cover_image_url || '',
-    concept: '',
-    shortDescription: item.description ? item.description.substring(0, 80) : '',
-    additionalInfo: item.country_id || '',
-  }));
+  return data.map(mapMangaItem);
 }
 
 export async function getComicsReading(

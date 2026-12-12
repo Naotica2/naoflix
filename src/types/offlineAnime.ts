@@ -4,7 +4,7 @@ export interface OfflineAnimeItem {
   id: string; // unique id (e.g., slug_episode or url hash)
   animeTitle: string;
   episodeTitle: string;
-  source: 'otakudesu' | 'nimegami' | string;
+  source: 'otakudesu' | 'nimegami' | 'animelovers' | string;
   sourceUrl?: string;
   thumbnailUrl: string;
   filePath: string; // local MP4 path in DocumentDir

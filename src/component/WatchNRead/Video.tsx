@@ -129,15 +129,27 @@ function Video(props: Props) {
   );
   const isPreparingDownloadRef = useRef(false);
   const downloadAbortRef = useRef<AbortController | null>(null);
+  const activeDownloadsSigRef = useRef<string>('');
+  const offlineItemsSigRef = useRef<string>('');
   const isDark = colorScheme === 'dark';
   const isHost = !props.route.params.roomId;
   const isNobarGuest = !!roomId && !isHost;
 
   useEffect(() => {
+    // Progress fires very frequently during downloads. Avoid re-rendering this
+    // heavy screen when the active-download signature has not meaningfully
+    // changed (e.g. while simply watching, with no downloads in progress).
     const unsubProgress = offlineDownloadManager.subscribeProgress(activeMap => {
-      setActiveDownloads(Array.from(activeMap.values()));
+      const next = Array.from(activeMap.values());
+      const sig = next.map(d => `${d.id}:${d.status}:${d.progressPercent}`).join('|');
+      if (sig === activeDownloadsSigRef.current) return;
+      activeDownloadsSigRef.current = sig;
+      setActiveDownloads(next);
     });
     const unsubList = offlineDownloadManager.subscribeList(list => {
+      const sig = list.map(i => i.id).join('|');
+      if (sig === offlineItemsSigRef.current) return;
+      offlineItemsSigRef.current = sig;
       setOfflineItems([...list]);
     });
     return () => {
@@ -575,6 +587,8 @@ function Video(props: Props) {
           videoUrl.includes('r2.cloudflarestorage') ||
           videoUrl.includes('r2.dev') ||
           videoUrl.includes('pixeldrain.com/api/file/') ||
+          videoUrl.includes('animeverse.id') ||
+          videoUrl.includes('animekita.org') ||
           videoUrl.includes('googlevideo.com') ||
           videoUrl.includes('googleusercontent.com') ||
           videoUrl.includes('is_hls=1') ||
@@ -684,9 +698,14 @@ function Video(props: Props) {
     try {
       const isHls = 'isHls' in data ? data.isHls : false;
       const downloadLink = 'downloadLink' in data ? data.downloadLink : undefined;
-      const sourcePlatform = currentLink.current.includes('nimegami')
-        ? 'nimegami'
-        : 'otakudesu';
+      const sourcePlatform =
+        currentLink.current.startsWith('animelovers://') ||
+        currentLink.current.startsWith('al-stream::') ||
+        currentLink.current.includes('animekita.org')
+          ? 'animelovers'
+          : currentLink.current.includes('nimegami')
+            ? 'nimegami'
+            : 'otakudesu';
 
       const isDirectPlayable =
         data.streamingType === 'raw' &&
@@ -695,6 +714,8 @@ function Video(props: Props) {
         !data.streamingLink.includes('iframe') &&
         !data.streamingLink.toLowerCase().includes('.m3u8') &&
         (data.streamingLink.includes('.mp4') ||
+          data.streamingLink.includes('animeverse.id') ||
+          data.streamingLink.includes('animekita.org') ||
           data.streamingLink.includes('workers-anime.berkasdrive.com/download/') ||
           data.streamingLink.includes('stream-stor') ||
           data.streamingLink.includes('dlgan') ||
@@ -721,6 +742,25 @@ function Video(props: Props) {
           fallbackRaw,
           signal,
         );
+      } else if (sourcePlatform === 'animelovers') {
+        const currentRes = (data.resolution || '').toLowerCase();
+        const optForRes = (data.downloadOptions || []).find(
+          d => d.resolution.toLowerCase() === currentRes && d.url,
+        );
+        if (isDirectPlayable) {
+          source = data.streamingLink;
+        } else if (optForRes?.url) {
+          source = optForRes.url;
+        } else if (
+          downloadLink &&
+          downloadLink.trim().length > 0 &&
+          !downloadLink.includes('iframe') &&
+          !downloadLink.startsWith('javascript:')
+        ) {
+          source = downloadLink;
+        } else {
+          source = data.downloadOptions?.[0]?.url || data.streamingLink;
+        }
       } else {
         if (isDirectPlayable) {
           source = data.streamingLink;
@@ -1256,7 +1296,7 @@ function Video(props: Props) {
                     'drive.google.com', 'mega.nz', 's.id', 'akirabox.com', 'gofile.io',
                     'vikingfile.com', 'filedon.co', 'desustream.net', 'odcloud.net', 'vidhide',
                     'odvidhide.com', 'mp4upload.com', 'berkasdrive.com', 'desudrive.com',
-                    'nimegami.id', 'blogger.com'
+                    'nimegami.id', 'blogger.com', 'animeverse.id', 'animekita.org'
                   ];
                   if (TRUSTED_DOMAINS.some(d => url.includes(d))) {
                     return true;
@@ -1274,7 +1314,7 @@ function Video(props: Props) {
                     'pixeldrain', 'acefile', 'terabox', '1024terabox', 'drive.google',
                     'mega.nz', 's.id', 'akirabox', 'gofile', 'vikingfile', 'filedon',
                     'desustream', 'odcloud', 'vidhide', 'odvidhide', 'mp4upload',
-                    'berkasdrive', 'desudrive', 'nimegami', 'blogger'
+                    'berkasdrive', 'desudrive', 'nimegami', 'blogger', 'animeverse', 'animekita'
                   ];
 
                   if (ALLOWED_IFRAME_DOMAINS.some(d => url.includes(d))) return true;

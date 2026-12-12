@@ -1,4 +1,5 @@
 const MDLight = {
+  dark: false,
   colors: {
     primary: 'rgb(59, 130, 246)',
     onPrimary: 'rgb(255, 255, 255)',
@@ -43,6 +44,7 @@ const MDLight = {
   },
 };
 const MDDark = {
+  dark: true,
   colors: {
     primary: 'rgb(96, 165, 250)',
     onPrimary: 'rgb(30, 58, 138)',

@@ -299,7 +299,7 @@ export interface KomikuSearch {
   additionalInfo: string;
 }
 export async function komikuSearch(query: string, signal?: AbortSignal): Promise<KomikuSearch[]> {
-  const response = await fetch(`${API_URL}/?post_type=manga&s=${query}`, {
+  const response = await fetch(`${API_URL}/?post_type=manga&s=${encodeURIComponent(query)}`, {
     headers: { 'User-Agent': deviceUserAgent },
     signal,
   });

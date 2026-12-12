@@ -3,7 +3,7 @@ import { LatestComicsRelease, ComicsDetail, ComicsReading } from './comicsv2';
 import { DatabaseManager } from '../DatabaseManager';
 import { isLuvyaaHideAdultSync } from '../sourcePreferences';
 
-const BASE_URL = 'https://v5.luvyaa.co';
+const BASE_URL = 'https://v6.luvyaa.co';
 
 export const LUVYAA_ADULT_GENRES = new Set([
   'adult',
@@ -144,6 +144,19 @@ export function triggerBackgroundAdultSync() {
   })();
 }
 
+async function fetchViaWebView(url: string, signal?: AbortSignal): Promise<string> {
+  const { isWebViewFetchAvailable, webViewFetchHtml } = require('../webViewFetcher');
+  if (!isWebViewFetchAvailable || !isWebViewFetchAvailable()) {
+    throw new Error('WebView fetcher not ready');
+  }
+  if (signal?.aborted) throw new Error('canceled');
+  const html = await webViewFetchHtml(url, 22000);
+  if (!html || html.includes('Just a moment...')) {
+    throw new Error('CF');
+  }
+  return html;
+}
+
 async function fetchPage(url: string, signal?: AbortSignal) {
   try {
     const res = await fetch(url, {
@@ -163,19 +176,29 @@ async function fetchPage(url: string, signal?: AbortSignal) {
     }
     return text;
   } catch (error: any) {
+    if (signal?.aborted) throw new Error('canceled');
     const msg = error?.message || String(error) || '';
-    if (
+    const isBlocked =
       msg === 'Network request failed' ||
       msg === 'Network Error' ||
       msg === 'CF' ||
       msg.includes('HTTP 4') ||
       msg.includes('HTTP 5') ||
       msg.includes('Failed to fetch') ||
-      msg.toLowerCase().includes('network')
-    ) {
-      const { setWebViewOpen } = require('../CFBypass');
-      if (setWebViewOpen) setWebViewOpen.openWebViewCF(true, url);
-      throw new Error('Silahkan selesaikan captcha');
+      msg.toLowerCase().includes('network');
+
+    if (isBlocked) {
+      // Luvyaa is behind Cloudflare. A plain fetch() can never pass the
+      // challenge, so fall back to a headless WebView that executes JS and
+      // reuses any cookies the user already solved through the CFBypass modal.
+      try {
+        return await fetchViaWebView(url, signal);
+      } catch (webViewErr: any) {
+        if (webViewErr?.message === 'canceled') throw webViewErr;
+        const { setWebViewOpen } = require('../CFBypass');
+        if (setWebViewOpen) setWebViewOpen.openWebViewCF(true, url);
+        throw new Error('Silahkan selesaikan captcha');
+      }
     }
     throw error;
   }

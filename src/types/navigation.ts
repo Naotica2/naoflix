@@ -120,6 +120,7 @@ type RootStackNavigator = {
       | 'FilmList'
       | 'DonghuaList';
     genre?: string;
+    genreName?: string;
   };
   GenreSelectionScreen: {
     type: 'anime' | 'comics';

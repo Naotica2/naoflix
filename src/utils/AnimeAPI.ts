@@ -11,6 +11,7 @@ import { tSync } from '../misc/LanguageContext';
 import { setWebViewOpen } from './CFBypass';
 import deviceUserAgent from './deviceUserAgent';
 import * as animeindo from './scrapers/animeindo';
+import * as animelovers from './scrapers/animelovers';
 import * as nimegami from './scrapers/nimegami';
 import {
   BASE,
@@ -76,6 +77,9 @@ class AnimeAPI {
     if (source === 'nimegami') {
       return await withTimeout(nimegami.home(signal).catch(() => ({ newAnime: [], jadwalAnime: {} })), 8000, { newAnime: [], jadwalAnime: {} });
     }
+    if (source === 'animelovers') {
+      return await withTimeout(animelovers.home(signal).catch(() => ({ newAnime: [], jadwalAnime: {} })), 8000, { newAnime: [], jadwalAnime: {} });
+    }
     return await withTimeout(animeindo.home(signal).catch(() => ({ newAnime: [], jadwalAnime: {} })), 8000, { newAnime: [], jadwalAnime: {} });
   }
 
@@ -86,6 +90,9 @@ class AnimeAPI {
     const source = await getActiveAnimeSource();
     if (source === 'nimegami') {
       return await withTimeout(nimegami.latestAnime(page || 1, signal).catch(() => []), 8000, []);
+    }
+    if (source === 'animelovers') {
+      return await withTimeout(animelovers.latestAnime(page || 1, signal).catch(() => []), 8000, []);
     }
     return await withTimeout(animeindo.latestAnime(page || 1, signal).catch(() => []), 8000, []);
   }
@@ -99,6 +106,9 @@ class AnimeAPI {
     if (source === 'nimegami') {
       return await withTimeout(nimegami.getAnimeByGenre(genre, page, signal).catch(() => []), 8000, []);
     }
+    if (source === 'animelovers') {
+      return await withTimeout(animelovers.getAnimeByGenre(genre, page, signal).catch(() => []), 8000, []);
+    }
     return await withTimeout(animeindo.getAnimeByGenre(genre, page, signal).catch(() => []), 8000, []);
   }
 
@@ -108,6 +118,9 @@ class AnimeAPI {
       const genres = await nimegami.getAllGenres(signal).catch(() => []);
       if (genres.length > 0) return genres;
     }
+    if (source === 'animelovers') {
+      return await animelovers.getAllGenres();
+    }
     return await animeindo.getOtakudesuGenres(signal);
   }
 
@@ -116,6 +129,9 @@ class AnimeAPI {
     if (source === 'nimegami') {
       return await withTimeout(nimegami.search(query, signal).catch(() => ({ result: [] })), 8000, { result: [] });
     }
+    if (source === 'animelovers') {
+      return await withTimeout(animelovers.search(query, signal).catch(() => ({ result: [] })), 8000, { result: [] });
+    }
     return await withTimeout(animeindo.search(query, signal).catch(() => ({ result: [] })), 8000, { result: [] });
   }
 
@@ -123,6 +139,9 @@ class AnimeAPI {
     const source = await getActiveAnimeSource();
     if (source === 'nimegami') {
       return await withTimeout(nimegami.searchMovies(page, signal).catch(() => ({ result: [] })), 8000, { result: [] });
+    }
+    if (source === 'animelovers') {
+      return await withTimeout(animelovers.searchMovies(page, signal).catch(() => ({ result: [] })), 8000, { result: [] });
     }
     return await withTimeout(animeindo.searchMovies(page, signal).catch(() => ({ result: [] })), 8000, { result: [] });
   }
@@ -134,6 +153,19 @@ class AnimeAPI {
     detailOnly?: boolean,
     signal?: AbortSignal,
   ): Promise<fromUrlJSON | 'Unsupported'> {
+    if (
+      link.startsWith('animelovers://') ||
+      link.startsWith('al-detail-') ||
+      link.startsWith('al-stream::') ||
+      link.includes('animekita.org') ||
+      link.includes('animeverse.id')
+    ) {
+      if (!detailOnly && (link.startsWith('animelovers://ep/') || link.startsWith('al-stream::'))) {
+        return await animelovers.streaming(link, signal, resolution);
+      }
+      return await animelovers.detail(link, signal);
+    }
+
     if (link.startsWith('nimegami://') || link.includes('nimegami.id')) {
       if (
         !detailOnly &&
@@ -207,6 +239,9 @@ class AnimeAPI {
     if (source === 'nimegami') {
       return await withTimeout(nimegami.listAnime(signal, streamingCallback).catch(() => []), 8000, []);
     }
+    if (source === 'animelovers') {
+      return await withTimeout(animelovers.listAnime(signal, streamingCallback).catch(() => []), 8000, []);
+    }
     return await withTimeout(animeindo.animeList(signal, streamingCallback).catch(() => []), 8000, []);
   }
 
@@ -216,6 +251,9 @@ class AnimeAPI {
     reqResolutionWithNonceAction: string,
     signal?: AbortSignal,
   ): Promise<string | undefined> {
+    if (requestData.startsWith('animelovers::')) {
+      return await animelovers.getResolution(requestData);
+    }
     if (requestData.startsWith('nimegami::') || requestData.startsWith('nimegami_rsc::')) {
       return await nimegami.getResolution(requestData, signal);
     }
@@ -254,6 +292,8 @@ class AnimeAPI {
     let raw: Record<string, any[]> = {};
     if (source === 'nimegami') {
       raw = await withTimeout(nimegami.jadwalAnime(signal).catch(() => ({})), 10000, {});
+    } else if (source === 'animelovers') {
+      raw = await withTimeout(animelovers.jadwalAnime(signal).catch(() => ({})), 10000, {});
     } else {
       raw = await withTimeout(animeindo.jadwalAnime(signal).catch(() => ({})), 10000, {});
     }

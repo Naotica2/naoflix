@@ -7,30 +7,90 @@ import { parse as parseHTML } from 'node-html-parser';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getRemoteConfig } from '../remoteConfig';
 import { setWebViewOpen } from '../CFBypass';
+import {
+  extractConciseTitle,
+  getAnimeSearchAliases,
+  normalizeCompareKey,
+  normalizeSearchText,
+} from '../animeSearchAliases';
 
 export const __ALIAS = 'lk21';
 
 // Default URLs, overridden by Github Remote Config when available
-let BASE = 'https://tv12.lk21official.cc';
-let DRAMAMU = 'https://tv7.nontondrama.my';
+let BASE = 'https://tv13.lk21official.cc';
+let DRAMAMU = 'https://tv1.nontondrama.vip';
 let SEARCH_API = 'https://gudangvape.com';
-const COVER_PREFIX = 'https://cover.showcdnx.com/wp-content/uploads/';
+const COVER_PREFIX = 'https://poster.assetsy.de/wp-content/uploads/';
+
+const BASE_FALLBACKS = ['https://tv13.lk21official.cc', 'https://lk21.de'];
+const DRAMAMU_FALLBACKS = ['https://tv1.nontondrama.vip', 'https://dramamu.lk21.de'];
+
+function normalizeBaseUrl(rawUrl: string): string {
+  return rawUrl.trim().replace(/\/+$/, '');
+}
+
+function normalizeSearchApiUrl(rawUrl: string): string {
+  return rawUrl.trim().replace(/\/search\.php\/?$/i, '').replace(/\/+$/, '');
+}
+
+function extractOrigin(rawUrl: string): string | null {
+  try {
+    return new URL(rawUrl).origin;
+  } catch {
+    return null;
+  }
+}
+
+function isLegacyBrokenBase(url: string): boolean {
+  const lower = url.toLowerCase();
+  return /^https?:\/\/tv([1-9]|1[0-2])\.lk21official\.cc\/?$/.test(lower) || lower.includes('lk21official.info');
+}
+
+function isLegacyBrokenDramamu(url: string): boolean {
+  return url.toLowerCase().includes('tv7.nontondrama.my');
+}
+
+function rewriteKnownRedirectUrl(rawUrl: string): string {
+  if (isLegacyBrokenDramamu(rawUrl)) {
+    return rawUrl.replace(/https?:\/\/tv7\.nontondrama\.my/i, DRAMAMU);
+  }
+  if (isLegacyBrokenBase(rawUrl)) {
+    return rawUrl.replace(/https?:\/\/[^/]+/i, BASE);
+  }
+  return rawUrl;
+}
 
 async function fetchRemoteConfig() {
   const config = getRemoteConfig();
-  if (config.lk21_base_url) BASE = config.lk21_base_url;
-  if (config.lk21_dramamu_url) DRAMAMU = config.lk21_dramamu_url;
-  if (config.lk21_search_api) SEARCH_API = config.lk21_search_api;
+  if (config.lk21_base_url) {
+    const cleanBase = normalizeBaseUrl(config.lk21_base_url);
+    if (cleanBase && !isLegacyBrokenBase(cleanBase)) {
+      BASE = cleanBase;
+    }
+  }
+  if (config.lk21_dramamu_url) {
+    const cleanDramamu = normalizeBaseUrl(config.lk21_dramamu_url);
+    if (cleanDramamu && !isLegacyBrokenDramamu(cleanDramamu)) {
+      DRAMAMU = cleanDramamu;
+    }
+  }
+  if (config.lk21_search_api) {
+    const cleanSearch = normalizeSearchApiUrl(config.lk21_search_api);
+    if (cleanSearch) {
+      SEARCH_API = cleanSearch;
+    }
+  }
 }
 
 const UA =
   'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Mobile Safari/537.36';
 
-function getHeaders() {
+function getHeaders(referer?: string) {
   return {
     'User-Agent': UA,
+    Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
     'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8',
-    Referer: `${BASE}/`,
+    Referer: referer || `${BASE}/`,
   };
 }
 
@@ -62,8 +122,16 @@ export async function clearSeasonCache(subjectId?: string): Promise<void> {
   }
 }
 
-async function fetchText(url: string, signal?: AbortSignal): Promise<string> {
-  const res = await fetch(url, { headers: getHeaders(), signal });
+async function fetchTextWithMeta(
+  url: string,
+  signal?: AbortSignal,
+  referer?: string,
+): Promise<{ text: string; finalUrl: string }> {
+  const origin = extractOrigin(url);
+  const res = await fetch(url, {
+    headers: getHeaders(referer || (origin ? `${origin}/` : undefined)),
+    signal,
+  });
   if (res.status === 403 || res.status === 503) {
     setWebViewOpen.openWebViewCF(true, url);
     throw new Error('Silahkan selesaikan captcha');
@@ -74,46 +142,101 @@ async function fetchText(url: string, signal?: AbortSignal): Promise<string> {
     setWebViewOpen.openWebViewCF(true, url);
     throw new Error('Silahkan selesaikan captcha');
   }
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return { text, finalUrl: res.url || url };
+}
+
+async function fetchText(url: string, signal?: AbortSignal): Promise<string> {
+  const { text } = await fetchTextWithMeta(url, signal);
   return text;
 }
 
-async function fetchJSON(url: string, signal?: AbortSignal): Promise<any> {
-  const res = await fetch(url, {
-    headers: {
-      ...getHeaders(),
-      Accept: 'application/json, text/javascript, */*; q=0.01',
-      'X-Requested-With': 'XMLHttpRequest',
-    },
-    signal,
-  });
-  if (res.status === 403 || res.status === 503) {
-    setWebViewOpen.openWebViewCF(true, url);
-    throw new Error('Silahkan selesaikan captcha');
+async function fetchSiteText(
+  path: string,
+  kind: 'base' | 'dramamu',
+  signal?: AbortSignal,
+): Promise<{ text: string; finalUrl: string }> {
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  const initialCandidates =
+    kind === 'base' ? [BASE, ...BASE_FALLBACKS] : [DRAMAMU, ...DRAMAMU_FALLBACKS];
+  const candidates = Array.from(new Set(initialCandidates.map(normalizeBaseUrl).filter(Boolean)));
+
+  let lastError: any;
+  for (const candidate of candidates) {
+    try {
+      const targetUrl = `${candidate}${cleanPath}`;
+      const result = await fetchTextWithMeta(targetUrl, signal, `${candidate}/`);
+      const finalOrigin = extractOrigin(result.finalUrl);
+      if (finalOrigin) {
+        if (kind === 'base' && !finalOrigin.includes('nontondrama')) {
+          BASE = finalOrigin;
+        } else if (kind === 'dramamu' && finalOrigin.includes('nontondrama')) {
+          DRAMAMU = finalOrigin;
+        }
+      }
+      return result;
+    } catch (err: any) {
+      if (err?.name === 'AbortError' || String(err?.message).includes('captcha')) {
+        throw err;
+      }
+      lastError = err;
+    }
   }
-  return res.json();
+  throw lastError || new Error(`Failed to fetch ${cleanPath}`);
+}
+
+function extractSlugFromHref(href: string): string {
+  const trimmed = href.trim();
+  if (!trimmed) return '';
+  const nontondramaMatch = trimmed.match(/nontondrama\?page=([^&#]+)/i);
+  if (nontondramaMatch?.[1]) {
+    return decodeURIComponent(nontondramaMatch[1]).replace(/^\/+|\/+$/g, '');
+  }
+  return trimmed
+    .replace(/^https?:\/\/[^/]+/i, '')
+    .replace(/^\/+|\/+$/g, '');
+}
+
+function extractSynopsis(root: any): string {
+  return (
+    root.querySelector('.synopsis')?.text?.trim() ||
+    root.querySelector('blockquote')?.text?.trim() ||
+    root.querySelector('.content-post p')?.text?.trim() ||
+    root.querySelector('[itemprop="description"]')?.text?.trim() ||
+    root.querySelector('meta[name="description"]')?.getAttribute('content')?.trim() ||
+    ''
+  );
 }
 
 function parseArticle(el: any): FilmSearchItem {
   const aEl = el.querySelector('a[itemprop="url"], a');
   const imgEl = el.querySelector('img');
-  const rawPoster = imgEl?.getAttribute('src') || imgEl?.getAttribute('data-src') || '';
+  const sourceEl = el.querySelector('picture source[type="image/jpeg"], picture source');
+  const rawPoster =
+    imgEl?.getAttribute('src') ||
+    imgEl?.getAttribute('data-src') ||
+    sourceEl?.getAttribute('srcset')?.split(',')[0]?.trim().split(' ')[0] ||
+    '';
   const poster = rawPoster.startsWith('http')
     ? rawPoster
     : rawPoster
-      ? COVER_PREFIX + rawPoster
+      ? COVER_PREFIX + rawPoster.replace(/^\/+/, '')
       : '';
 
   const href = aEl?.getAttribute('href') || '';
-  const slug = href.replace(/^\//, '').replace(/\/$/, '');
+  const slug = extractSlugFromHref(href);
   const episodeText = el.querySelector('.episode strong')?.text?.trim() || '';
   const seasonText = (el.querySelector('.duration:not([itemprop])')?.text?.trim() || '').replace('S.', '');
+  const isNontondramaHref = href.toLowerCase().includes('nontondrama');
 
   return {
     id: slug,
     title: el.querySelector('.poster-title')?.text?.trim() || '',
     poster: poster,
-    type: episodeText || seasonText ? 'TV' : 'Movie',
-    quality: el.querySelector('.quality')?.text?.trim() || '',
+    type: episodeText || seasonText || isNontondramaHref ? 'TV' : 'Movie',
+    quality: el.querySelector('.quality, .label')?.text?.trim() || '',
     rating: el.querySelector('.poster .rating [itemprop="ratingValue"]')?.text?.trim() ||
       (el.querySelector('.poster .rating')?.text?.match(/\d+(\.\d+)?/) || [''])[0] || '',
     year: el.querySelector('.year')?.text?.trim() || '',
@@ -128,48 +251,255 @@ function normaliseSearchPoster(raw: string | undefined): string {
   return COVER_PREFIX + raw;
 }
 
+const FILM_SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_FILM_SEARCH_CACHE = 24;
+const filmSearchCache = new Map<
+  string,
+  { value: { items: FilmSearchItem[]; totalCount: number; hasMore: boolean }; createdAt: number }
+>();
+
+const LK21_LOW_PRIORITY_RE = /\b(live on stage|behind the scenes|making of|the phenomenon|recap)\b/i;
+
+function parseLk21TitleParts(rawTitle: string): { mainTitle: string; parenAliases: string[] } {
+  const withoutTrailingMeta = rawTitle
+    .replace(/\s*-\s*Series\s*$/i, '')
+    .replace(/\s*\(\d{4}\)\s*$/g, '')
+    .trim();
+
+  const parenAliases: string[] = [];
+  const matches = withoutTrailingMeta.match(/\(([^)]+)\)/g) || [];
+  for (const m of matches) {
+    const inner = m.slice(1, -1).trim();
+    if (!inner || /^\d{4}$/.test(inner)) continue;
+    parenAliases.push(inner);
+  }
+
+  const mainTitle = withoutTrailingMeta.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  return { mainTitle, parenAliases };
+}
+
+function scoreLk21Title(rawTitle: string, referenceQueries: string[]): number {
+  const { mainTitle, parenAliases } = parseLk21TitleParts(rawTitle);
+  const mainKey = normalizeCompareKey(mainTitle);
+  const mainCompact = mainKey.replace(/\s+/g, '');
+  const mainWords = mainKey ? mainKey.split(' ') : [];
+  const fullKey = normalizeCompareKey([mainTitle, ...parenAliases].join(' '));
+  const fullWordsSet = new Set(fullKey ? fullKey.split(' ') : []);
+
+  let best = 0;
+  for (const ref of referenceQueries) {
+    const refKey = normalizeCompareKey(ref);
+    if (!refKey) continue;
+    const refCompact = refKey.replace(/\s+/g, '');
+    const refWords = refKey.split(' ').filter(Boolean);
+
+    if (mainKey === refKey || (refCompact.length >= 4 && mainCompact === refCompact)) {
+      best = Math.max(best, 120);
+      continue;
+    }
+
+    let matchedParen = false;
+    for (const alias of parenAliases) {
+      const aKey = normalizeCompareKey(alias);
+      if (!aKey) continue;
+      if (aKey === refKey) {
+        best = Math.max(best, 105);
+        matchedParen = true;
+      } else if (aKey.startsWith(`${refKey} `)) {
+        best = Math.max(best, 65);
+        matchedParen = true;
+      }
+    }
+    if (matchedParen && best >= 105) continue;
+
+    if (mainKey.startsWith(`${refKey} `)) {
+      const extraPenalty = Math.min(18, Math.max(0, mainWords.length - refWords.length) * 3);
+      best = Math.max(best, 82 - extraPenalty);
+      continue;
+    }
+
+    if (mainKey.includes(refKey)) {
+      const extraPenalty = Math.min(18, Math.max(0, mainWords.length - refWords.length) * 3);
+      best = Math.max(best, 52 - extraPenalty);
+      continue;
+    }
+
+    if (refWords.length > 0 && fullWordsSet.size > 0) {
+      let hits = 0;
+      for (const w of refWords) {
+        if (fullWordsSet.has(w)) hits += 1;
+      }
+      const cov = hits / refWords.length;
+      if (cov > 0) {
+        best = Math.max(best, Math.round(cov * 40));
+      }
+    }
+  }
+
+  const userAskedLowPri = referenceQueries.some(r => LK21_LOW_PRIORITY_RE.test(r));
+  if (!userAskedLowPri && LK21_LOW_PRIORITY_RE.test(rawTitle)) {
+    best -= 22;
+  }
+
+  return best;
+}
+
+function rankLk21Items(
+  items: FilmSearchItem[],
+  referenceQueries: string[],
+): { ranked: FilmSearchItem[]; topScore: number } {
+  if (items.length === 0) return { ranked: [], topScore: 0 };
+
+  const scored = items.map((item, idx) => ({
+    item,
+    score: scoreLk21Title(item.title, referenceQueries),
+    idx,
+  }));
+  scored.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.idx - b.idx));
+  return {
+    ranked: scored.map(s => s.item),
+    topScore: scored[0]?.score ?? 0,
+  };
+}
+
+async function fetchLk21SearchRaw(
+  keyword: string,
+  page: number,
+  signal?: AbortSignal,
+): Promise<{ items: FilmSearchItem[]; hasMore: boolean }> {
+  const url = `${SEARCH_API}/search.php?s=${encodeURIComponent(keyword)}&page=${page}`;
+  const res = await fetch(url, { headers: getHeaders(), signal });
+  if (!res.ok) throw new Error(`lk21 search returned ${res.status}`);
+  const json = await res.json();
+
+  const items: FilmSearchItem[] = [];
+  const dataList = json.data || json.items || [];
+
+  for (const item of dataList) {
+    if (!item.title) continue;
+    items.push({
+      id: item.slug || item.id,
+      title: item.title,
+      poster: normaliseSearchPoster(item.poster),
+      type: item.type === 'series' || item.season ? 'TV' : 'Movie',
+      quality: item.quality || '',
+      rating: String(item.rating || ''),
+      year: String(item.year || ''),
+      genres: [], // JSON doesn't provide genres in search
+      source: 'lk21',
+    });
+  }
+
+  const totalPages = Number(json.totalPages || json.total_pages || 1);
+  return { items, hasMore: page < totalPages };
+}
+
 /**
- * Search films/series on LK21.
+ * Search films/series on LK21 with client-side exact-title re-ranking and targeted fallback.
  */
 export async function searchFilm(
   keyword: string,
   page: number = 1,
   signal?: AbortSignal,
 ): Promise<{ items: FilmSearchItem[]; totalCount: number; hasMore: boolean }> {
+  const cleaned = normalizeSearchText(keyword);
+  if (!cleaned) return { items: [], totalCount: 0, hasMore: false };
+
+  const cacheKey = page <= 1 ? `p1::${cleaned.toLowerCase()}` : '';
+  if (cacheKey) {
+    const cached = filmSearchCache.get(cacheKey);
+    if (cached) {
+      if (Date.now() - cached.createdAt <= FILM_SEARCH_CACHE_TTL_MS) {
+        filmSearchCache.delete(cacheKey);
+        filmSearchCache.set(cacheKey, cached);
+        return cached.value;
+      }
+      filmSearchCache.delete(cacheKey);
+    }
+  }
+
   await fetchRemoteConfig();
-  const url = `${SEARCH_API}/search.php?s=${encodeURIComponent(keyword)}&page=${page}`;
 
   try {
-    const res = await fetch(url, { headers: getHeaders(), signal });
-    if (!res.ok) throw new Error(`lk21 search returned ${res.status}`);
-    const json = await res.json();
-    
-    const items: FilmSearchItem[] = [];
-    const dataList = json.data || json.items || [];
-    
-    for (const item of dataList) {
-      if (!item.title) continue;
-      items.push({
-        id: item.slug || item.id,
-        title: item.title,
-        poster: normaliseSearchPoster(item.poster),
-        type: item.type === 'series' || item.season ? 'TV' : 'Movie',
-        quality: item.quality || '',
-        rating: String(item.rating || ''),
-        year: String(item.year || ''),
-        genres: [], // JSON doesn't provide genres in search
-        source: 'lk21',
-      });
+    const primary = await fetchLk21SearchRaw(cleaned, page, signal);
+    let combinedItems = primary.items;
+    let hasMore = primary.hasMore;
+    const referenceQueries = [cleaned];
+
+    let { ranked, topScore } = rankLk21Items(combinedItems, referenceQueries);
+
+    if (page <= 1 && !signal?.aborted && (ranked.length === 0 || topScore < 50)) {
+      const tried = new Set<string>([cleaned.toLowerCase()]);
+      const stripped = cleaned.replace(/'/g, '').replace(/\s+/g, ' ').trim();
+      const concise = extractConciseTitle(cleaned);
+
+      for (const localCand of [stripped, concise]) {
+        if (!localCand || signal?.aborted) break;
+        if (tried.has(localCand.toLowerCase())) continue;
+        tried.add(localCand.toLowerCase());
+
+        const alt = await fetchLk21SearchRaw(localCand, 1, signal).catch(() => ({
+          items: [] as FilmSearchItem[],
+          hasMore: false,
+        }));
+        if (alt.items.length > 0) {
+          referenceQueries.push(localCand);
+          combinedItems = [...combinedItems, ...alt.items];
+          hasMore = hasMore || alt.hasMore;
+          ({ ranked, topScore } = rankLk21Items(combinedItems, referenceQueries));
+          if (topScore >= 80) break;
+        }
+      }
+
+      if (!signal?.aborted && (ranked.length === 0 || topScore < 50)) {
+        const aliasInfo = await getAnimeSearchAliases(cleaned, signal, 'ANIME');
+        const aliasRef = [aliasInfo.romaji, aliasInfo.english].filter(
+          (t): t is string => Boolean(t),
+        );
+        for (const cand of aliasInfo.candidates) {
+          if (signal?.aborted || tried.has(cand.toLowerCase())) continue;
+          tried.add(cand.toLowerCase());
+          const alt = await fetchLk21SearchRaw(cand, 1, signal).catch(() => ({
+            items: [] as FilmSearchItem[],
+            hasMore: false,
+          }));
+          if (alt.items.length > 0) {
+            referenceQueries.push(cand, ...aliasRef);
+            combinedItems = [...combinedItems, ...alt.items];
+            ({ ranked, topScore } = rankLk21Items(combinedItems, referenceQueries));
+          }
+          break; // Cap external film alias lookup at 1 LK21 call
+        }
+      }
     }
 
-    const totalPages = Number(json.totalPages || json.total_pages || 1);
-    const hasMore = page < totalPages;
+    // Deduplicate preserving highest-ranked occurrence
+    const seenIds = new Set<string>();
+    const deduped: FilmSearchItem[] = [];
+    for (const item of ranked) {
+      const key = `${item.id}::${item.title}`.toLowerCase();
+      if (seenIds.has(key)) continue;
+      seenIds.add(key);
+      deduped.push(item);
+    }
 
-    return {
-      items,
-      totalCount: items.length,
+    const result = {
+      items: deduped,
+      totalCount: deduped.length,
       hasMore,
     };
+
+    if (cacheKey && deduped.length > 0 && !signal?.aborted) {
+      if (filmSearchCache.has(cacheKey)) {
+        filmSearchCache.delete(cacheKey);
+      } else if (filmSearchCache.size >= MAX_FILM_SEARCH_CACHE) {
+        const oldest = filmSearchCache.keys().next().value;
+        if (oldest !== undefined) filmSearchCache.delete(oldest);
+      }
+      filmSearchCache.set(cacheKey, { value: result, createdAt: Date.now() });
+    }
+
+    return result;
   } catch (e) {
     console.error('lk21 search error:', e);
     return { items: [], totalCount: 0, hasMore: false };
@@ -184,14 +514,8 @@ export async function getTrending(
   signal?: AbortSignal,
 ): Promise<FilmSearchItem[]> {
   await fetchRemoteConfig();
-  let url: string;
-  if (page <= 0) {
-    url = `${BASE}/`;
-  } else {
-    url = `${BASE}/latest/page/${page + 1}`;
-  }
-
-  const html = await fetchText(url, signal);
+  const path = page <= 0 ? '/' : `/latest/page/${page + 1}`;
+  const { text: html } = await fetchSiteText(path, 'base', signal);
   const root = parseHTML(html);
 
   const items: FilmSearchItem[] = [];
@@ -237,12 +561,30 @@ export async function getPlayStreams(
   signal?: AbortSignal,
 ): Promise<FilmStream[]> {
   await fetchRemoteConfig();
-  let url: string;
+  const cleanPath = extractSlugFromHref(detailPath) || detailPath.replace(/^\/+/, '');
 
   if (season != null && episode != null) {
-    url = `${DRAMAMU}/${detailPath}`;
-    const detailHtml = await fetchText(url, signal);
-    const detailRoot = parseHTML(detailHtml);
+    let { text: detailHtml, finalUrl: seriesUrl } = await fetchSiteText(
+      `/${cleanPath}`,
+      'dramamu',
+      signal,
+    );
+    let detailRoot = parseHTML(detailHtml);
+
+    // Fallback to main BASE -> #openNow if dramamu direct URL redirected or missed #season-data
+    if (!detailRoot.querySelector('#season-data')) {
+      const baseRes = await fetchSiteText(`/${cleanPath}`, 'base', signal);
+      const baseRoot = parseHTML(baseRes.text);
+      const openNow = baseRoot.querySelector('#openNow');
+      const redirectUrl = openNow?.getAttribute('href') || '';
+      if (redirectUrl) {
+        const target = rewriteKnownRedirectUrl(redirectUrl);
+        const redirectRes = await fetchTextWithMeta(target, signal, baseRes.finalUrl);
+        detailHtml = redirectRes.text;
+        seriesUrl = redirectRes.finalUrl;
+        detailRoot = parseHTML(detailHtml);
+      }
+    }
 
     const seasonDataEl = detailRoot.querySelector('#season-data');
     if (seasonDataEl) {
@@ -254,46 +596,111 @@ export async function getPlayStreams(
           (e: any) => e.episode_no === episode || e.episode_no === String(episode),
         );
         if (targetEp?.slug) {
-          const epHtml = await fetchText(`${DRAMAMU}/${targetEp.slug}`, signal);
-          return await parsePlayerUrls(epHtml, `${DRAMAMU}/${targetEp.slug}`, signal);
+          const epPath = String(targetEp.slug).replace(/^\/+/, '');
+          const seriesOrigin = extractOrigin(seriesUrl);
+          if (seriesOrigin && !isLegacyBrokenDramamu(seriesOrigin)) {
+            const epUrl = `${seriesOrigin}/${epPath}`;
+            const epRes = await fetchTextWithMeta(epUrl, signal, seriesUrl);
+            return await parsePlayerUrls(epRes.text, epRes.finalUrl, signal);
+          }
+          const epRes = await fetchSiteText(`/${epPath}`, 'dramamu', signal);
+          return await parsePlayerUrls(epRes.text, epRes.finalUrl, signal);
         }
       } catch {}
     }
 
-    return await parsePlayerUrls(detailHtml, url, signal);
+    return await parsePlayerUrls(detailHtml, seriesUrl, signal);
   }
 
-  url = `${BASE}/${detailPath}`;
-  const html = await fetchText(url, signal);
+  const { text: html, finalUrl: url } = await fetchSiteText(`/${cleanPath}`, 'base', signal);
 
-  // Check if this is a redirect page (series at tv12 redirects to dramamu)
+  // Check if this is a redirect page (series redirects to dramamu)
   const root = parseHTML(html);
   const openNow = root.querySelector('#openNow');
   if (openNow) {
     const redirectUrl = openNow.getAttribute('href') || '';
     if (redirectUrl) {
-      const redirectHtml = await fetchText(redirectUrl, signal);
-      return await parsePlayerUrls(redirectHtml, redirectUrl, signal);
+      const target = rewriteKnownRedirectUrl(redirectUrl);
+      const redirectRes = await fetchTextWithMeta(target, signal, url);
+      return await parsePlayerUrls(redirectRes.text, redirectRes.finalUrl, signal);
     }
   }
 
   return await parsePlayerUrls(html, url, signal);
 }
 
+function normalizeEmbedUrl(rawUrl: string): string {
+  const cleaned = rawUrl.trim().replace(/&amp;/g, '&');
+  if (cleaned.startsWith('//')) return `https:${cleaned}`;
+  return cleaned;
+}
+
+async function postVideonodeApi(
+  origin: string,
+  host: string,
+  id: string,
+  refererUrl: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  try {
+    const res = await fetch(`${origin}/api.php`, {
+      method: 'POST',
+      headers: {
+        ...getHeaders(refererUrl),
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Origin: origin,
+        Referer: refererUrl,
+      },
+      body: `host=${encodeURIComponent(host)}&id=${encodeURIComponent(id)}`,
+      signal,
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    if (json?.embedUrl && typeof json.embedUrl === 'string') {
+      return normalizeEmbedUrl(json.embedUrl);
+    }
+  } catch {}
+  return null;
+}
+
 /**
  * Resolve a videonode.de wrapper URL to its real inner player URL.
- * videonode.de pages contain an ad overlay + a nested iframe with the actual player.
- * We fetch the videonode HTML and extract the real iframe src from .embed-container.
+ * New videonode pages leave `<iframe id="video-iframe" src="">` empty and load `embedUrl` via POST /api.php.
  */
 async function resolveVideonodeUrl(videonodeUrl: string, signal?: AbortSignal): Promise<string> {
+  const origin = extractOrigin(videonodeUrl) || 'https://videonode.de';
+
+  const pathMatch = videonodeUrl.match(/\/iframe\d*\/([^/]+)\/([^/?#]+)/i);
+  if (pathMatch?.[1] && pathMatch?.[2]) {
+    const directEmbed = await postVideonodeApi(
+      origin,
+      pathMatch[1],
+      pathMatch[2],
+      videonodeUrl,
+      signal,
+    );
+    if (directEmbed) return directEmbed;
+  }
+
   try {
     const html = await fetchText(videonodeUrl, signal);
-    // Extract iframe src from: <div class="embed-container"><iframe src="https://playcdn.de/...">
     const iframeMatch = html.match(
       /class=["']embed-container["'][^>]*>\s*<iframe[^>]+src=["']([^"']+)["']/i,
     );
-    if (iframeMatch?.[1]) {
-      return iframeMatch[1].replace(/&amp;/g, '&');
+    if (iframeMatch?.[1] && iframeMatch[1].trim() !== '') {
+      return normalizeEmbedUrl(iframeMatch[1]);
+    }
+    const hostMatch = html.match(/var\s+host\s*=\s*["']([^"']+)["']/);
+    const idMatch = html.match(/var\s+id\s*=\s*["']([^"']+)["']/);
+    if (hostMatch?.[1] && idMatch?.[1]) {
+      const apiEmbed = await postVideonodeApi(
+        origin,
+        hostMatch[1],
+        idMatch[1],
+        videonodeUrl,
+        signal,
+      );
+      if (apiEmbed) return apiEmbed;
     }
   } catch {}
   return videonodeUrl;
@@ -303,6 +710,8 @@ async function parsePlayerUrls(html: string, sourceUrl: string, signal?: AbortSi
   const root = parseHTML(html);
   const streams: FilmStream[] = [];
   const resolvePromises: { stream: FilmStream; videonodeUrl: string }[] = [];
+  const sourceOrigin = extractOrigin(sourceUrl) || BASE;
+  const defaultReferer = `${sourceOrigin}/`;
 
   const mainPlayer = root.querySelector('#main-player');
   const src = mainPlayer?.getAttribute('src');
@@ -310,7 +719,7 @@ async function parsePlayerUrls(html: string, sourceUrl: string, signal?: AbortSi
     const stream: FilmStream = {
       id: 'server-0',
       url: src,
-      headers: { Referer: sourceUrl },
+      headers: { Referer: defaultReferer },
       resolutions: 'Default',
       codecName: 'Default',
     };
@@ -329,7 +738,7 @@ async function parsePlayerUrls(html: string, sourceUrl: string, signal?: AbortSi
         const stream: FilmStream = {
           id: `${server}-${streams.length}`,
           url: playerUrl,
-          headers: { Referer: sourceUrl },
+          headers: { Referer: defaultReferer },
           resolutions: server,
           codecName: server,
         };
@@ -349,10 +758,9 @@ async function parsePlayerUrls(html: string, sourceUrl: string, signal?: AbortSi
     for (let i = 0; i < resolvePromises.length; i++) {
       const result = resolved[i];
       if (result.status === 'fulfilled' && result.value !== resolvePromises[i].videonodeUrl) {
+        const wrapperOrigin = extractOrigin(resolvePromises[i].videonodeUrl) || 'https://videonode.de';
         resolvePromises[i].stream.url = result.value;
-        if (result.value.includes('playcdn')) {
-          resolvePromises[i].stream.headers = { Referer: 'https://videonode.de/' };
-        }
+        resolvePromises[i].stream.headers = { Referer: `${wrapperOrigin}/` };
       }
     }
   }
@@ -386,8 +794,8 @@ export async function getSeasonInfo(
     }
   } catch {}
 
-  let seriesUrl = `${BASE}/${detailPath}`;
-  let html = await fetchText(seriesUrl, signal);
+  const cleanPath = extractSlugFromHref(detailPath) || detailPath.replace(/^\/+/, '');
+  let { text: html, finalUrl } = await fetchSiteText(`/${cleanPath}`, 'base', signal);
   let root = parseHTML(html);
 
   // Series on main domain redirect to dramamu/nontondrama via #openNow
@@ -395,9 +803,19 @@ export async function getSeasonInfo(
   if (openNow) {
     const redirectUrl = openNow.getAttribute('href') || '';
     if (redirectUrl) {
-      html = await fetchText(redirectUrl, signal);
+      const target = rewriteKnownRedirectUrl(redirectUrl);
+      const redirectRes = await fetchTextWithMeta(target, signal, finalUrl);
+      html = redirectRes.text;
       root = parseHTML(html);
     }
+  }
+
+  // Fallback directly to DRAMAMU if BASE didn't carry #season-data
+  if (!root.querySelector('#season-data')) {
+    try {
+      const dramamuRes = await fetchSiteText(`/${cleanPath}`, 'dramamu', signal);
+      root = parseHTML(dramamuRes.text);
+    } catch {}
   }
 
   const seasons: FilmSeason[] = [];
@@ -446,24 +864,23 @@ export async function getFilmDetails(
   signal?: AbortSignal,
 ): Promise<{ description: string }> {
   await fetchRemoteConfig();
-  const url = `${BASE}/${detailPath}`;
+  const cleanPath = extractSlugFromHref(detailPath) || detailPath.replace(/^\/+/, '');
   try {
-    const html = await fetchText(url, signal);
+    const { text: html, finalUrl } = await fetchSiteText(`/${cleanPath}`, 'base', signal);
     const root = parseHTML(html);
 
     const openNow = root.querySelector('#openNow');
     if (openNow) {
       const redirectUrl = openNow.getAttribute('href') || '';
       if (redirectUrl) {
-        const redirectHtml = await fetchText(redirectUrl, signal);
-        const redirectRoot = parseHTML(redirectHtml);
-        const desc = redirectRoot.querySelector('blockquote')?.text?.trim() || redirectRoot.querySelector('.content-post p')?.text?.trim() || redirectRoot.querySelector('[itemprop="description"]')?.text?.trim() || '';
-        return { description: desc };
+        const target = rewriteKnownRedirectUrl(redirectUrl);
+        const redirectRes = await fetchTextWithMeta(target, signal, finalUrl);
+        const redirectRoot = parseHTML(redirectRes.text);
+        return { description: extractSynopsis(redirectRoot) };
       }
     }
 
-    const desc = root.querySelector('blockquote')?.text?.trim() || root.querySelector('.content-post p')?.text?.trim() || root.querySelector('[itemprop="description"]')?.text?.trim() || '';
-    return { description: desc };
+    return { description: extractSynopsis(root) };
   } catch {
     return { description: '' };
   }

@@ -890,13 +890,35 @@ class OfflineDownloadManager {
         return false;
       }
 
-      if ((item.source || '').toLowerCase() === 'otakudesu') {
+      const sourceLower = (item.source || '').toLowerCase();
+      if (sourceLower === 'otakudesu') {
         const fresh = await resolveBestOtakudesuDownload(
           res.downloadOptions || [],
           item.resolution || '360p',
           item.sourceUrl,
           res.streamingLink || '',
         );
+        if (fresh) {
+          item.streamUrl = fresh;
+          item.resolvedUrl = undefined;
+          return true;
+        }
+        return false;
+      }
+
+      if (sourceLower === 'animelovers') {
+        const opts = res.downloadOptions || [];
+        const matchingResOpts = opts.filter(
+          d => d.resolution.toLowerCase() === (item.resolution || '').toLowerCase() && d.url,
+        );
+        const altOpt = matchingResOpts.find(
+          d => d.url !== item.streamUrl && d.url !== item.resolvedUrl,
+        );
+        const fresh =
+          altOpt?.url ||
+          (res as any).downloadLink ||
+          matchingResOpts[0]?.url ||
+          res.streamingLink;
         if (fresh) {
           item.streamUrl = fresh;
           item.resolvedUrl = undefined;

@@ -1,7 +1,7 @@
 import { useFocusEffect } from '@react-navigation/core';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Linking, View, ToastAndroid } from 'react-native';
+import { AppState, Linking, useWindowDimensions, View, ToastAndroid } from 'react-native';
 import { SystemBars } from 'react-native-edge-to-edge';
 import {
   Appbar,
@@ -83,7 +83,6 @@ export default function ComicsReading(props: Props) {
   const historyTimeout = useRef<NodeJS.Timeout | null>(null);
   const fullscreenDebounce = useRef<NodeJS.Timeout | null>(null);
   const lastFullscreenToggleTime = useRef(0);
-
 
   useEffect(() => {
     if (fullscreenDebounce.current) clearTimeout(fullscreenDebounce.current);
@@ -174,7 +173,10 @@ export default function ComicsReading(props: Props) {
     if (looksOnlyLikeSeriesTitle) {
       const fromTitle = rawTitle.match(/(?:Chapter|Ch\.?)\s*\d+(?:[.,]\d+)?/i);
       if (fromTitle) {
-        return fromTitle[0].replace(/^ch\.?\s*/i, 'Chapter ').replace(',', '.').trim();
+        return fromTitle[0]
+          .replace(/^ch\.?\s*/i, 'Chapter ')
+          .replace(',', '.')
+          .trim();
       }
       const fromLink =
         link.match(/\/chapter\/(?:chapter[-_]?)?(\d+(?:[-.]\d+)?)/i) ||
@@ -221,7 +223,6 @@ export default function ComicsReading(props: Props) {
     theme.colors.elevation.level2,
   ]);
 
-
   const fetchImageViaRN = useCallback(
     (id: string, url: string) => {
       const signal = imageFetchOnRNAbortController.current?.signal;
@@ -241,13 +242,17 @@ export default function ComicsReading(props: Props) {
           url.includes('berkasdrive.com');
         const referer = isKomikcast
           ? 'https://komikcast.info/'
-          : url.includes('komiku') || linkStr.includes('komiku')
-            ? 'https://komiku.id/'
-            : url.includes('komikindo') || linkStr.includes('komikindo')
-              ? 'https://komikindo.ch/'
-              : linkStr.startsWith('http')
-                ? linkStr
-                : '';
+          : url.includes('shinigami') || url.includes('shngm') || linkStr.startsWith('shinigami://')
+            ? 'https://s1.shinigami.mx/'
+            : url.includes('luvyaa') || linkStr.startsWith('luvyaa://')
+              ? 'https://v6.luvyaa.co/'
+              : url.includes('komiku') || linkStr.includes('komiku')
+                ? 'https://komiku.id/'
+                : url.includes('komikindo') || linkStr.includes('komikindo')
+                  ? 'https://komikindo.ch/'
+                  : linkStr.startsWith('http')
+                    ? linkStr
+                    : '';
 
         const task = RNFetchBlob.fetch('GET', url, {
           'User-Agent': deviceUserAgent,
@@ -453,6 +458,25 @@ export default function ComicsReading(props: Props) {
     }
   }, [props.route.params.link, addExp]);
 
+  const { width: windowWidth } = useWindowDimensions();
+  const isCompactWidth = windowWidth < 380;
+
+  const barLabelStyle = useMemo(
+    () => ({ fontSize: isCompactWidth ? 11 : 12, marginVertical: 0, marginHorizontal: 0 }),
+    [isCompactWidth],
+  );
+  const barButtonStyle = useMemo(
+    () => ({ marginVertical: 0, marginHorizontal: 0, minWidth: 0 }),
+    [],
+  );
+  const barButtonContentStyle = useMemo(
+    () => ({ paddingHorizontal: isCompactWidth ? 2 : 6, height: isCompactWidth ? 32 : 36 }),
+    [isCompactWidth],
+  );
+  const barIconButtonStyle = useMemo(
+    () => ({ margin: 0, marginVertical: 0, marginHorizontal: isCompactWidth ? -2 : 0 }),
+    [isCompactWidth],
+  );
 
   const bgColor = theme.dark ? '#121212' : '#ffffff';
   const shimmerBase = theme.dark ? '#333333' : '#e0e0e0';
@@ -474,7 +498,7 @@ export default function ComicsReading(props: Props) {
       }
       
       .img-wrapper {
-        min-height: 50vh;
+        min-height: 40vh;
         width: 100%;
         position: relative;
         background-color: ${shimmerBase};
@@ -482,6 +506,8 @@ export default function ComicsReading(props: Props) {
         display: flex;
         justify-content: center;
         align-items: center;
+        content-visibility: auto;
+        contain-intrinsic-size: auto 640px;
       }
 
       .img-wrapper::before {
@@ -558,7 +584,15 @@ export default function ComicsReading(props: Props) {
       .img-wrapper.is-error img { display: none; }
     </style>
   `,
-    [bgColor, shimmerBase, shimmerHighlight, theme.dark, imageLoadFailedText, errorTextColor, errorIconUrl],
+    [
+      bgColor,
+      shimmerBase,
+      shimmerHighlight,
+      theme.dark,
+      imageLoadFailedText,
+      errorTextColor,
+      errorIconUrl,
+    ],
   );
 
   const htmlSource = useMemo(() => {
@@ -571,6 +605,8 @@ export default function ComicsReading(props: Props) {
              <img 
                 data-src="${safeLink}" 
                 id="${index}"
+                decoding="async"
+                draggable="false"
              />
           </div>
         `;
@@ -579,9 +615,11 @@ export default function ComicsReading(props: Props) {
 
     const linkStr = props.route.params.link || '';
     const isKomikcast =
-      linkStr.includes('komikcast') || comicImages.some(u => (u || '').includes('komikcast') || (u || '').includes('berkasdrive.com'));
-    const needsReferrer =
-      linkStr.includes('komiku') || isKomikcast;
+      linkStr.includes('komikcast') ||
+      comicImages.some(
+        u => (u || '').includes('komikcast') || (u || '').includes('berkasdrive.com'),
+      );
+    const needsReferrer = linkStr.includes('komiku') || isKomikcast;
     const referrerMeta = needsReferrer
       ? '<meta name="referrer" content="origin" />'
       : '<meta name="referrer" content="no-referrer" />';
@@ -589,9 +627,7 @@ export default function ComicsReading(props: Props) {
     const html = `<head><meta name="viewport" content="width=device-width, initial-scale=1.0" />${referrerMeta}${styles}</head><body>${body}</body>`;
     return {
       html,
-      baseUrl: isKomikcast
-        ? `${getKomikcastBase()}/`
-        : linkStr,
+      baseUrl: isKomikcast ? `${getKomikcastBase()}/` : linkStr,
     };
   }, [comicImages, props.route.params.link, styles]);
 
@@ -822,7 +858,6 @@ export default function ComicsReading(props: Props) {
     `;
   }, [props.route.params.historyData]);
 
-
   return (
     <View style={{ flex: 1 }}>
       <Portal>
@@ -892,86 +927,108 @@ export default function ComicsReading(props: Props) {
           left: 0,
           right: 0,
           backgroundColor: theme.colors.elevation.level2,
-          paddingVertical: 12,
-          borderTopLeftRadius: 16,
-          borderTopRightRadius: 16,
-          elevation: 8,
+          paddingTop: 4,
+          paddingBottom: 6,
+          paddingHorizontal: isCompactWidth ? 4 : 8,
+          borderTopLeftRadius: 12,
+          borderTopRightRadius: 12,
+          elevation: 6,
           shadowColor: '#000',
-          shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: 0.1,
-          shadowRadius: 4,
-          justifyContent: 'space-around',
+          shadowOffset: { width: 0, height: -1 },
+          shadowOpacity: 0.08,
+          shadowRadius: 3,
           display: isFullscreen ? 'none' : 'flex',
         }}>
+        <ProgressBar
+          style={{
+            height: 2,
+            borderRadius: 2,
+            backgroundColor: theme.colors.surfaceVariant,
+            marginBottom: 4,
+          }}
+          color={theme.colors.primary}
+          progress={currentlyVisibleImageId / Math.max(1, comicImages.length - 1)}
+        />
+
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 12,
+            justifyContent: 'space-between',
           }}>
-            <Button
-              mode={isAutoScrolling ? 'contained-tonal' : 'text'}
-              icon={isAutoScrolling ? 'pause' : 'play'}
-              onPress={toggleAutoScroll}
-              compact>
-              {isAutoScrolling ? t('reader.stop') : t('reader.autoScroll')}
-            </Button>
-
-            <View style={{ width: 16 }} />
-
-            <IconButton
-              icon="minus"
-              size={20}
-              onPress={() => changeSpeed(-0.2)}
-              disabled={scrollSpeed <= 0.2}
-            />
-            <Text variant="labelLarge" style={{ marginHorizontal: 4 }}>
-              {scrollSpeed.toFixed(1)}x
-            </Text>
-            <IconButton
-              icon="plus"
-              size={20}
-              onPress={() => changeSpeed(0.2)}
-              disabled={scrollSpeed >= 10}
-            />
-          </View>
-
-          <View
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-around',
-            }}>
-            {data.prevChapter && (
+          {/* Prev chapter */}
+          <View style={{ flexShrink: 0 }}>
+            {data.prevChapter ? (
               <Button
-                icon="arrow-left"
+                mode="text"
+                compact
+                icon="chevron-left"
+                labelStyle={barLabelStyle}
+                contentStyle={barButtonContentStyle}
+                style={barButtonStyle}
                 onPress={() => {
                   moveChapter(data.prevChapter!);
                 }}>
                 {t('reader.prev')}
               </Button>
+            ) : (
+              <View style={{ width: 8 }} />
             )}
-            {data.nextChapter && (
+          </View>
+
+          {/* Auto-scroll + speed (center) */}
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 1,
+            }}>
+            <IconButton
+              icon={isAutoScrolling ? 'pause' : 'play'}
+              mode={isAutoScrolling ? 'contained-tonal' : 'contained'}
+              size={isCompactWidth ? 16 : 18}
+              style={barIconButtonStyle}
+              onPress={toggleAutoScroll}
+            />
+            <IconButton
+              icon="minus"
+              size={isCompactWidth ? 14 : 16}
+              style={barIconButtonStyle}
+              onPress={() => changeSpeed(-0.2)}
+              disabled={scrollSpeed <= 0.2}
+            />
+            <Text style={[barLabelStyle, { marginHorizontal: 1 }]}>{scrollSpeed.toFixed(1)}x</Text>
+            <IconButton
+              icon="plus"
+              size={isCompactWidth ? 14 : 16}
+              style={barIconButtonStyle}
+              onPress={() => changeSpeed(0.2)}
+              disabled={scrollSpeed >= 10}
+            />
+          </View>
+
+          {/* Next chapter */}
+          <View style={{ flexShrink: 0 }}>
+            {data.nextChapter ? (
               <Button
-                icon="arrow-right"
+                mode="text"
+                compact
+                icon="chevron-right"
+                labelStyle={barLabelStyle}
+                contentStyle={[barButtonContentStyle, { flexDirection: 'row-reverse' }]}
+                style={barButtonStyle}
                 onPress={() => {
                   moveChapter(data.nextChapter!);
-                }}
-                contentStyle={{ flexDirection: 'row-reverse' }}>
+                }}>
                 {t('reader.next')}
               </Button>
+            ) : (
+              <View style={{ width: 8 }} />
             )}
           </View>
         </View>
-
-        <ProgressBar
-          style={{
-            height: 4,
-            backgroundColor: theme.colors.surfaceVariant,
-          }}
-          color={theme.colors.primary}
-          progress={currentlyVisibleImageId / Math.max(1, comicImages.length - 1)}
-        />
+      </View>
     </View>
   );
 }

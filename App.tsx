@@ -53,11 +53,12 @@ import { LevelProvider } from './src/misc/LevelContext';
 import { navigationRef, replaceAllWith } from './src/misc/NavigationService';
 import { EpisodeBaruHome, NewAnimeList } from './src/types/anime';
 import { RootStackNavigator } from './src/types/navigation';
-import { cleanCbzDir } from './src/utils/cbzCleaner.ts';
+import { cleanCbzDir } from './src/utils/cbzCleaner';
 import { CFBypassIsOpenContext, setWebViewOpen } from './src/utils/CFBypass';
 import { DatabaseManager } from './src/utils/DatabaseManager';
 import DialogManager from './src/utils/dialogManager';
 import ChatForum from './src/component/misc/ChatForum';
+import HeadlessWebViewHost from './src/component/misc/HeadlessWebViewHost';
 
 import { LatestComicsRelease } from './src/utils/scrapers/comicsv2';
 import { LatestNovel } from './src/utils/scrapers/meionovel';
@@ -147,7 +148,7 @@ const CombinedDarkTheme = {
     ...MDDark.colors,
   },
 };
-const CbzReader = lazy(() => import('./src/component/WatchNRead/CbzReader.tsx'));
+const CbzReader = lazy(() => import('./src/component/WatchNRead/CbzReader'));
 const AniDetail = lazy(() => import('./src/component/EpisodeDetail/AniDetail'));
 const Home = lazy(() => import('./src/component/Home/Home'));
 const Video = lazy(() => import('./src/component/WatchNRead/Video'));
@@ -582,6 +583,7 @@ function App() {
                         )}
                       </NavigationContainer>
                       <ChatForum />
+                      <HeadlessWebViewHost />
                     </PaperProvider>
                   </NovelListContext>
                 </ComicsListContext>

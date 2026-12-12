@@ -5,6 +5,7 @@ import * as shinigami from './shinigami';
 import * as komikindo from './komikindo';
 import * as luvyaa from './luvyaa';
 import * as komikcast from './komikcast';
+import { normalizeSearchText, runBilingualMediaSearch } from '../animeSearchAliases';
 import { getSourcePreferences, isSourceActive } from '../sourcePreferences';
 
 export type LatestComicsRelease = comics2.LatestKomikuRelease;
@@ -452,8 +453,24 @@ export async function getComicsReading(url: string, signal?: AbortSignal): Promi
   return await comics2.getKomikuReading(url, signal);
 }
 
-export async function comicsSearch(query: string, signal?: AbortSignal): Promise<ComicsSearch[]> {
-  const source = await getActiveComicSource();
+export type ActiveComicSource =
+  | 'komiku'
+  | 'mynimeku'
+  | 'bacakomik'
+  | 'shinigami'
+  | 'komikindo'
+  | 'luvyaa'
+  | 'komikcast';
+
+const COMIC_SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_COMIC_SEARCH_CACHE = 36;
+const comicSearchCache = new Map<string, { items: ComicsSearch[]; createdAt: number }>();
+
+async function runRawComicSearch(
+  source: ActiveComicSource,
+  query: string,
+  signal?: AbortSignal,
+): Promise<ComicsSearch[]> {
   if (source === 'mynimeku') {
     const res = await mynimeku.mynimekuSearch(query, signal);
     return res.map(r => ({
@@ -507,6 +524,53 @@ export async function comicsSearch(query: string, signal?: AbortSignal): Promise
   }
   const res = await comics2.komikuSearch(query, signal);
   return res.map(r => ({ ...r, source: 'Komiku' }));
+}
+
+export async function comicsSearchForSource(
+  source: ActiveComicSource,
+  query: string,
+  signal?: AbortSignal,
+): Promise<ComicsSearch[]> {
+  const cleaned = normalizeSearchText(query);
+  if (!cleaned) return [];
+
+  const cacheKey = `${source}::${cleaned.toLowerCase()}`;
+  const cached = comicSearchCache.get(cacheKey);
+  if (cached) {
+    if (Date.now() - cached.createdAt <= COMIC_SEARCH_CACHE_TTL_MS) {
+      comicSearchCache.delete(cacheKey);
+      comicSearchCache.set(cacheKey, cached);
+      return cached.items;
+    }
+    comicSearchCache.delete(cacheKey);
+  }
+
+  const results = await runBilingualMediaSearch<ComicsSearch>(
+    cleaned,
+    (kw, sig) => runRawComicSearch(source, kw, sig),
+    signal,
+    {
+      mediaType: 'MANGA',
+      getItemKey: item => item.detailUrl || item.title,
+      maxFallbacks: 2,
+    },
+  );
+
+  if (results.length > 0 && !signal?.aborted) {
+    if (comicSearchCache.has(cacheKey)) {
+      comicSearchCache.delete(cacheKey);
+    } else if (comicSearchCache.size >= MAX_COMIC_SEARCH_CACHE) {
+      const oldest = comicSearchCache.keys().next().value;
+      if (oldest !== undefined) comicSearchCache.delete(oldest);
+    }
+    comicSearchCache.set(cacheKey, { items: results, createdAt: Date.now() });
+  }
+  return results;
+}
+
+export async function comicsSearch(query: string, signal?: AbortSignal): Promise<ComicsSearch[]> {
+  const source = await getActiveComicSource();
+  return comicsSearchForSource(source, query, signal);
 }
 
 export const ALL_SOURCES = [

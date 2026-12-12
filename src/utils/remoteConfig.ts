@@ -11,9 +11,9 @@ export interface RemoteConfig {
 }
 
 const DEFAULT_CONFIG: RemoteConfig = {
-  lk21_base_url: 'https://tv12.lk21official.cc',
-  lk21_dramamu_url: 'https://tv7.nontondrama.my',
-  lk21_search_api: 'https://gudangvape.com/search.php',
+  lk21_base_url: 'https://tv13.lk21official.cc',
+  lk21_dramamu_url: 'https://tv1.nontondrama.vip',
+  lk21_search_api: 'https://gudangvape.com',
   anichin_domain: 'https://anichin.cafe',
 };
 

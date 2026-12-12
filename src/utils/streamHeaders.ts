@@ -40,6 +40,9 @@ export function getStreamHeaders(streamUrl?: string): Record<string, string> | u
     headers.Referer = 'https://odvidhide.com/';
     return headers;
   }
+  if (url.includes('animeverse.id') || url.includes('animekita.org')) {
+    return headers;
+  }
 
   return headers;
 }

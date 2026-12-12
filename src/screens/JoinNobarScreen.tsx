@@ -84,10 +84,18 @@ export default function JoinNobarScreen({ route, navigation }: Props) {
 
         if (hostMetadata.type === 'anime') {
           try {
+            const linkStr = String(hostMetadata.link || '');
+            const isDirectSource =
+              linkStr.startsWith('animelovers://') ||
+              linkStr.startsWith('al-') ||
+              linkStr.includes('animekita.org') ||
+              linkStr.startsWith('nimegami://') ||
+              linkStr.includes('nimegami.id');
             if (
-              hostMetadata.link?.includes('otakudesu') ||
-              hostMetadata.link?.includes('anime-indo') ||
-              hostMetadata.link?.startsWith('sanka://')
+              !isDirectSource &&
+              (linkStr.includes('otakudesu') ||
+                linkStr.includes('anime-indo') ||
+                linkStr.startsWith('sanka://'))
             ) {
               await domainPromise;
             }

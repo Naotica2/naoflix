@@ -12,6 +12,7 @@ import {
 } from '../../types/anime';
 import deviceUserAgent from '../deviceUserAgent';
 import cleanSynopsis from '../cleanSynopsis';
+import { runBilingualAnimeSearch } from '../animeSearchAliases';
 import { DatabaseManager } from '../DatabaseManager';
 import {
   extractFiledonVideoUrl,
@@ -510,21 +511,28 @@ export async function search(query: string, signal?: AbortSignal): Promise<Searc
   if (cached) return cached;
 
   try {
-    const url = `${BASE_URL}/anime/?q=${encodeURIComponent(q)}`;
-    const html = await fetchHtml(url, signal);
-    const cards = parseCards(html);
-
-    const result: SearchAnimeList[] = cards.map(c => ({
-      title: c.title,
-      genres: c.genre ? c.genre.split(/\s+/).filter(Boolean) : [],
-      status: c.status || 'Ongoing',
-      animeUrl: c.link,
-      thumbnailUrl: c.thumbnail,
-      rating: c.rating || 'N/A',
-    }));
+    const result = await runBilingualAnimeSearch(
+      q,
+      async (kw, sig) => {
+        const url = `${BASE_URL}/anime/?q=${encodeURIComponent(kw)}`;
+        const html = await fetchHtml(url, sig);
+        const cards = parseCards(html);
+        return cards.map(c => ({
+          title: c.title,
+          genres: c.genre ? c.genre.split(/\s+/).filter(Boolean) : [],
+          status: c.status || 'Ongoing',
+          animeUrl: c.link,
+          thumbnailUrl: c.thumbnail,
+          rating: c.rating || 'N/A',
+        }));
+      },
+      signal,
+    );
 
     const output: SearchAnime = { result };
-    setCache(cacheKey, output, CACHE_TTL_SHORT);
+    if (result.length > 0) {
+      setCache(cacheKey, output, CACHE_TTL_SHORT);
+    }
     return output;
   } catch {
     return { result: [] };

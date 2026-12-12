@@ -121,6 +121,7 @@ export function formatSourceLabel(source?: string): string {
   const s = (source || '').trim().toLowerCase();
   if (s === 'nimegami') return 'Nimegami';
   if (s === 'otakudesu') return 'Otakudesu';
+  if (s === 'animelovers') return 'Anime Lovers';
   if (!s) return tSync('offline.sourceLocal');
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

@@ -82,7 +82,29 @@ export function getCanonicalAnimeContentId(
     }
   }
 
-  // 2. If Nimegami streaming or detail link
+  // 2. If Anime Lovers v3 streaming or detail link
+  if (
+    link &&
+    (link.startsWith('animelovers://') ||
+      link.startsWith('al-detail-') ||
+      link.startsWith('al-stream::'))
+  ) {
+    let slug = '';
+    if (link.startsWith('animelovers://ep/')) {
+      slug = link.slice('animelovers://ep/'.length).split('/')[0];
+    } else if (link.startsWith('animelovers://detail/')) {
+      slug = link.slice('animelovers://detail/'.length).split('/')[0];
+    } else if (link.startsWith('al-detail-')) {
+      slug = link.slice('al-detail-'.length);
+    } else if (link.startsWith('al-stream::')) {
+      slug = link.split('::')[2] || '';
+    }
+    if (slug) {
+      return `animelovers://detail/${slug}`;
+    }
+  }
+
+  // 3. If Nimegami streaming or detail link
   if (link && (link.includes('nimegami.id') || link.startsWith('nimegami://'))) {
     const slugMatch = link.match(/nimegami\.id\/([a-zA-Z0-9_-]+)/) || link.match(/nimegami:\/\/(?:detail|stream|ep)\/([a-zA-Z0-9_-]+)/);
     if (slugMatch && slugMatch[1]) {
@@ -144,6 +166,12 @@ export async function syncHistoryToCloud(
     return;
   }
   if (historyData.link?.startsWith('film://')) source = 'lk21';
+  else if (
+    historyData.link?.startsWith('animelovers://') ||
+    historyData.link?.startsWith('al-') ||
+    hostname.includes('animekita') ||
+    hostname.includes('animeverse')
+  ) source = 'animelovers';
   else if (historyData.link?.startsWith('nimegami://') || hostname.includes('nimegami')) source = 'nimegami';
   else if (hostname.includes('otakudesu')) source = 'otakudesu';
   else if (hostname.includes('samehadaku')) source = 'samehadaku';

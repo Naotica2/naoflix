@@ -11,6 +11,7 @@ import {
 import deviceUserAgent from '../deviceUserAgent';
 import { setWebViewOpen } from '../CFBypass';
 import cleanSynopsis from '../cleanSynopsis';
+import { runBilingualAnimeSearch } from '../animeSearchAliases';
 import getStreamHeaders from '../streamHeaders';
 
 export const __ALIAS = 'otakudesu';
@@ -522,35 +523,6 @@ export async function latestAnime(
 }
 
 
-async function translateToRomaji(query: string): Promise<string | null> {
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 2500);
-    const graphql = `
-    query ($search: String) {
-      Media(search: $search, type: ANIME, sort: SEARCH_MATCH) {
-        title {
-          romaji
-        }
-      }
-    }`;
-    const res = await fetch('https://graphql.anilist.co', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query: graphql, variables: { search: query } }),
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
-    const anilistJson = await res.json();
-    if (anilistJson?.data?.Media?.title?.romaji) {
-      return anilistJson.data.Media.title.romaji;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
 function parseSearchResults(html: string): SearchAnime['result'] {
   const $ = cheerio.load(html);
   const results: SearchAnime['result'] = [];
@@ -592,38 +564,18 @@ function parseSearchResults(html: string): SearchAnime['result'] {
 }
 
 export async function search(query: string, signal?: AbortSignal): Promise<SearchAnime> {
-  const addedUrls = new Set<string>();
-  const allResults: SearchAnime['result'] = [];
-
-  const addResults = (items: SearchAnime['result'], prepend = false) => {
-    for (const item of items) {
-      if (addedUrls.has(item.animeUrl)) continue;
-      addedUrls.add(item.animeUrl);
-      if (prepend) allResults.unshift(item);
-      else allResults.push(item);
-    }
-  };
-
-  const [mainHtml, romajiTitle] = await Promise.all([
-    fetchPage(`${BASE()}/?s=${encodeURIComponent(query)}&post_type=anime`, signal).catch(() => ''),
-    translateToRomaji(query),
-  ]);
-
-  const mainResults = parseSearchResults(mainHtml);
-  addResults(mainResults);
-
-  if (romajiTitle && romajiTitle.toLowerCase() !== query.toLowerCase()) {
-    try {
-      const romajiHtml = await fetchPage(
-        `${BASE()}/?s=${encodeURIComponent(romajiTitle)}&post_type=anime`,
-        signal,
-      );
-      const romajiResults = parseSearchResults(romajiHtml);
-      addResults(romajiResults, true);
-    } catch {}
-  }
-
-  return { result: allResults };
+  const result = await runBilingualAnimeSearch(
+    query,
+    async (kw, sig) => {
+      const html = await fetchPage(
+        `${BASE()}/?s=${encodeURIComponent(kw)}&post_type=anime`,
+        sig,
+      ).catch(() => '');
+      return html ? parseSearchResults(html) : [];
+    },
+    signal,
+  );
+  return { result };
 }
 
 export async function searchMovies(page: number = 1, signal?: AbortSignal): Promise<SearchAnime> {

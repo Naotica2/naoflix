@@ -525,12 +525,21 @@ const NovelsPopularContainer = ({ navigation }: { navigation: Props['navigation'
   );
 };
 
-const AnimeGenreContainer = ({ navigation, genre }: { navigation: Props['navigation']; genre: string }) => {
+const AnimeGenreContainer = ({
+  navigation,
+  genre,
+  genreName: routeGenreName,
+}: {
+  navigation: Props['navigation'];
+  genre: string;
+  genreName?: string;
+}) => {
   const [data, setData] = useState<NewAnimeList[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const pageRef = useRef(1);
 
-  const genreName = genre.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+  const genreName =
+    routeGenreName || genre.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
 
   useEffect(() => {
     pageRef.current = 1;
@@ -564,12 +573,21 @@ const AnimeGenreContainer = ({ navigation, genre }: { navigation: Props['navigat
   );
 };
 
-const ComicsGenreContainer = ({ navigation, genre }: { navigation: Props['navigation']; genre: string }) => {
+const ComicsGenreContainer = ({
+  navigation,
+  genre,
+  genreName: routeGenreName,
+}: {
+  navigation: Props['navigation'];
+  genre: string;
+  genreName?: string;
+}) => {
   const [data, setData] = useState<LatestComicsRelease[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const pageRef = useRef(1);
 
-  const genreName = genre.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+  const genreName =
+    routeGenreName || genre.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
 
   useEffect(() => {
     pageRef.current = 1;
@@ -675,12 +693,12 @@ const DonghuaContainer = ({ navigation }: { navigation: Props['navigation'] }) =
 };
 
 function SeeMore(props: Props) {
-  const { type, genre } = props.route.params;
+  const { type, genre, genreName } = props.route.params;
   switch (type) {
     case 'AnimeGenre':
-      return <AnimeGenreContainer navigation={props.navigation} genre={genre || ''} />;
+      return <AnimeGenreContainer navigation={props.navigation} genre={genre || ''} genreName={genreName} />;
     case 'ComicsGenre':
-      return <ComicsGenreContainer navigation={props.navigation} genre={genre || ''} />;
+      return <ComicsGenreContainer navigation={props.navigation} genre={genre || ''} genreName={genreName} />;
     case 'MovieList':
       return <MovieContainer navigation={props.navigation} />;
     case 'ComicsList':

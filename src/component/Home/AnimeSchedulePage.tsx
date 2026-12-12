@@ -14,7 +14,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AnimeAPI from '../../utils/AnimeAPI';
-import { getActiveAnimeSource, getSourceVersion } from '../../utils/sourcePreferences';
+import {
+  ANIME_SOURCE_LABELS,
+  AnimeSourceId,
+  getActiveAnimeSource,
+  getSourceVersion,
+} from '../../utils/sourcePreferences';
 import ImageLoading from '../misc/ImageLoading';
 import { LinearGradient } from 'expo-linear-gradient';
 import { TranslationKey, useLanguage } from '../../misc/LanguageContext';
@@ -205,7 +210,7 @@ export function AnimeSchedulePage() {
   const [currentTimeStr, setCurrentTimeStr] = useState('');
   const [currentHourMinute, setCurrentHourMinute] = useState('00:00');
   const [loading, setLoading] = useState(true);
-  const [activeSource, setActiveSource] = useState<'otakudesu' | 'nimegami'>('otakudesu');
+  const [activeSource, setActiveSource] = useState<AnimeSourceId>('otakudesu');
   const loadedVersionRef = useRef(-1);
   const hasLoadedRef = useRef(false);
   const [jadwalRaw, setJadwalRaw] = useState<
@@ -332,10 +337,7 @@ export function AnimeSchedulePage() {
     [activeDay.isToday, activeDay.isPast, currentHourMinute, navigation],
   );
 
-  const sourceDisplayName =
-    activeSource === 'nimegami'
-      ? 'Nimegami'
-      : 'Otakudesu';
+  const sourceDisplayName = ANIME_SOURCE_LABELS[activeSource];
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: isDark ? '#09090b' : '#f8fafc' }]}>

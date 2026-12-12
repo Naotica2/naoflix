@@ -100,6 +100,15 @@ const INITIAL_SOURCES: SourceConfig[] = [
     isActive: false,
   },
   {
+    id: 'animelovers',
+    name: 'Anime Lovers v3',
+    type: 'Anime',
+    language: 'ID',
+    descKey: 'utils.extDescAnimelovers',
+    isDefault: false,
+    isActive: false,
+  },
+  {
     id: 'lk21',
     name: 'LK21',
     type: 'Movies',
@@ -134,29 +143,26 @@ function ExtensionManager() {
             }
             return initial;
           });
-          // Ensure only 1 comic source is active
-          const comicActive = merged.filter(s => s.type === 'Comics' && s.isActive);
-          if (comicActive.length > 1) {
-            let kept = false;
-            merged.forEach(s => {
-              if (s.type === 'Comics' && s.isActive) {
-                if (kept) s.isActive = false;
-                else kept = true;
-              }
-            });
-          }
-          if (!merged.some(s => s.type === 'Comics' && s.isActive)) {
-            const komikuIdx = merged.findIndex(s => s.id === 'komiku');
-            if (komikuIdx >= 0) merged[komikuIdx] = { ...merged[komikuIdx], isActive: true };
-          }
-          if (!merged.some(s => s.type === 'Movies' && s.isActive)) {
-            const lk21Idx = merged.findIndex(s => s.id === 'lk21');
-            if (lk21Idx >= 0) merged[lk21Idx] = { ...merged[lk21Idx], isActive: true };
-          }
-          if (!merged.some(s => s.type === 'Anime' && s.isActive)) {
-            const otakuIdx = merged.findIndex(s => s.id === 'otakudesu');
-            if (otakuIdx >= 0) merged[otakuIdx] = { ...merged[otakuIdx], isActive: true };
-          }
+          const enforceSingleActive = (type: SourceConfig['type'], fallbackId: string) => {
+            const activeForType = merged.filter(s => s.type === type && s.isActive);
+            if (activeForType.length > 1) {
+              let kept = false;
+              merged.forEach(s => {
+                if (s.type === type && s.isActive) {
+                  if (kept) s.isActive = false;
+                  else kept = true;
+                }
+              });
+            }
+            if (!merged.some(s => s.type === type && s.isActive)) {
+              const fallbackIdx = merged.findIndex(s => s.id === fallbackId);
+              if (fallbackIdx >= 0) merged[fallbackIdx] = { ...merged[fallbackIdx], isActive: true };
+            }
+          };
+
+          enforceSingleActive('Comics', 'komiku');
+          enforceSingleActive('Movies', 'lk21');
+          enforceSingleActive('Anime', 'otakudesu');
           setSources(merged);
         } catch (e) {
           console.error('Failed to parse saved preferences', e);
@@ -208,7 +214,7 @@ function ExtensionManager() {
           text: tSync('utils.extLuvyaaLoginNow'),
           onPress: () => {
             performToggle();
-            setWebViewOpen.openWebViewCF(true, 'https://v5.luvyaa.co/login/', true);
+            setWebViewOpen.openWebViewCF(true, 'https://v6.luvyaa.co/login/', true);
           },
         },
       ]);

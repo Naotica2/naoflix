@@ -49,8 +49,16 @@ type Props = NativeStackScreenProps<RootStackNavigator, 'FilmPlayer'>;
 // Script to inject into WebView to block popups, ads, and clickjack overlays
 const AD_BLOCK_SCRIPT = `
   (function() {
-    // Block window.open (pop-ups / pop-unders)
-    window.open = function() { return null; };
+    // Block window.open (pop-ups / pop-unders) while preserving native toString for player anti-tamper checks
+    (function() {
+      var blockedOpen = function() { return null; };
+      try {
+        Object.defineProperty(blockedOpen, 'toString', {
+          value: function() { return 'function open() { [native code] }'; }
+        });
+      } catch(e) {}
+      window.open = blockedOpen;
+    })();
 
     // Block target="_blank" links
     document.addEventListener('click', function(e) {
@@ -100,7 +108,7 @@ const AD_BLOCK_SCRIPT = `
     }
 
     // Prevent adding ad iframes — only keep known player iframes
-    var PLAYER_DOMAINS = ['videonode', 'playcdn', 'emturbovid', 'abyssplayer', 'gn1r5n', 'hydrax', 'turbovip', 'cast'];
+    var PLAYER_DOMAINS = ['videonode', 'playcdn', 'emturbovid', 'abyssplayer', 'abyss.to', 'iamcdn', 'mfw09', 'byse', 'gn1r5n', 'hydrax', 'turbovip', 'cast'];
     var origCreateElement = document.createElement.bind(document);
     document.createElement = function(tag) {
       var el = origCreateElement(tag);
@@ -626,7 +634,7 @@ function FilmPlayer(props: Props) {
       </body>
       </html>
     `,
-    baseUrl: selectedStream?.headers?.Referer || 'https://tv2.lk21official.info/'
+    baseUrl: selectedStream?.headers?.Referer || 'https://tv13.lk21official.cc/'
   }), [selectedStream?.url, selectedStream?.headers?.Referer, season, episode]);
 
   return (
@@ -708,8 +716,16 @@ function FilmPlayer(props: Props) {
               injectedJavaScript={`${AD_BLOCK_SCRIPT}\n${NOBAR_WEBVIEW_BRIDGE_SCRIPT}\ntrue;`}
               injectedJavaScriptBeforeContentLoaded={`
                 (function() {
-                  // Block popups immediately
-                  window.open = function() { return null; };
+                  // Block popups immediately while preserving native toString signature
+                  (function() {
+                    var blockedOpen = function() { return null; };
+                    try {
+                      Object.defineProperty(blockedOpen, 'toString', {
+                        value: function() { return 'function open() { [native code] }'; }
+                      });
+                    } catch(e) {}
+                    window.open = blockedOpen;
+                  })();
 
                   // Kill devtools detection before it fires
                   // videonode/playcdn use a debugger-based timing trap
@@ -778,20 +794,27 @@ function FilmPlayer(props: Props) {
               onShouldStartLoadWithRequest={(request) => {
                 const url = request.url.toLowerCase();
                 const mainUrl = selectedStream?.url.toLowerCase() || '';
+                const baseRefUrl = (selectedStream?.headers?.Referer || 'https://tv13.lk21official.cc/').toLowerCase();
 
                 // Block non-web URLs (intent://, market://, etc.) to prevent Android logo error screen
                 if (!url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('about:')) {
                   return false;
                 }
 
-                // Always allow the main URL
-                if (url === mainUrl) return true;
-                if (url === 'https://tv2.lk21official.info/' || url === 'about:blank') return true;
+                const normalizedUrl = url.replace(/\/$/, '');
+                const normalizedMainUrl = mainUrl.replace(/\/$/, '');
+                const normalizedBaseUrl = baseRefUrl.replace(/\/$/, '');
+
+                // Always allow the main stream URL, our synthetic WebView baseUrl, and about:blank
+                if (url === mainUrl || normalizedUrl === normalizedMainUrl || normalizedUrl === normalizedBaseUrl || url === 'about:blank') {
+                  return true;
+                }
 
                 // Allow known player/CDN domains
                 const ALLOWED_DOMAINS = [
-                  'playcdn.de', 'videonode.de', 'emturbovid.com', 'abyssplayer.com',
-                  'gn1r5n.org', 'p2p-cdn', 'hlsjs', 'jwplayer', 'cloudflare', 'cdn-cgi',
+                  'playcdn.de', 'videonode.de', 'emturbovid.com', 'abyssplayer.com', 'abyss.to',
+                  'iamcdn.net', 'mfw09.org', 'byse', 'gn1r5n.org', 'p2p-cdn', 'hlsjs', 'jwplayer',
+                  'cloudflare', 'cdn-cgi',
                 ];
                 if (ALLOWED_DOMAINS.some(d => url.includes(d))) return true;
 
@@ -808,28 +831,18 @@ function FilmPlayer(props: Props) {
                   return false;
                 }
 
-                const normalizedUrl = url.replace(/\/$/, '');
-                const normalizedMainUrl = mainUrl.replace(/\/$/, '');
-
                 if (request.isTopFrame) {
-                  // Only allow the initial injected HTML to load in the top frame
-                  if (normalizedUrl === normalizedMainUrl || url === 'https://tv2.lk21official.info' || url === 'about:blank') {
-                    return true;
-                  }
                   // Block any other top-frame navigation (ads trying to hijack the page)
                   return false;
                 } else {
                   // If it's an iframe navigation (not XHR/fetch, but actual frame navigation)
                   // We only allow known domains to prevent ads from hijacking the iframe
                   const ALLOWED_IFRAME_DOMAINS = [
-                    'playcdn.de', 'videonode.de', 'emturbovid.com', 'abyssplayer.com',
-                    'gn1r5n.org', 'p2p-cdn', 'hlsjs', 'jwplayer', 'cloudflare', 'cdn-cgi',
-                    'google.com/recaptcha'
+                    'playcdn.de', 'videonode.de', 'emturbovid.com', 'abyssplayer.com', 'abyss.to',
+                    'iamcdn.net', 'mfw09.org', 'byse', 'gn1r5n.org', 'p2p-cdn', 'hlsjs', 'jwplayer',
+                    'cloudflare', 'cdn-cgi', 'google.com/recaptcha',
                   ];
-                  
-                  // Allow if it matches the main stream URL
-                  if (normalizedUrl === normalizedMainUrl) return true;
-                  
+
                   // Allow if it is in the whitelist
                   if (ALLOWED_IFRAME_DOMAINS.some(d => url.includes(d))) return true;
 

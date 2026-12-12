@@ -208,13 +208,18 @@ const ImageLoading = (
       } else if (uri.includes('komikindo')) {
         computedHeaders['Referer'] = 'https://komikindo.ch/';
       } else if (uri.includes('cdn-nyaa') || uri.includes('luvyaa')) {
-        computedHeaders['Referer'] = 'https://v5.luvyaa.co/';
+        computedHeaders['Referer'] = 'https://v6.luvyaa.co/';
       } else if (uri.includes('komikcast') || uri.includes('berkasdrive.com')) {
         computedHeaders['Referer'] = getKomikcastBase() + '/';
+      } else if (uri.includes('shinigami') || uri.includes('shngm')) {
+        computedHeaders['Referer'] = 'https://s1.shinigami.mx/';
       } else if (uri.includes('movie-box') || uri.includes('tmdb')) {
         computedHeaders['Referer'] = 'https://movie-box.co/';
       } else if (uri.includes('nimegami')) {
         computedHeaders['Referer'] = 'https://nimegami.id/';
+      } else if (uri.includes('animekita') || uri.includes('animeverse')) {
+        computedHeaders['User-Agent'] =
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
       } else if (
         uri.includes('otakudesu') ||
         uri.includes('oploverz') ||

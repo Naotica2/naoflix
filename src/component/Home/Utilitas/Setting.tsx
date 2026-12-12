@@ -89,6 +89,10 @@ function Setting(_props: Props) {
   const languageDropdown = useRef<IDropdownRef>(null);
 
   const appTheme = useKeyValueIfFocused('colorScheme');
+  // Fall back to 'auto' so the dropdown always reflects the effective scheme
+  // (matching the DB default in defaultDatabaseValue.json) instead of showing
+  // an empty placeholder when the key has not been written yet.
+  const appThemeValue = appTheme === 'light' || appTheme === 'dark' ? appTheme : 'auto';
   const appThemeDropdown = useRef<IDropdownRef>(null);
 
   const audioMixingMode = useKeyValueIfFocused('audioMixingMode');
@@ -521,7 +525,7 @@ function Setting(_props: Props) {
               DatabaseManager.set('colorScheme', item.value);
             }}
             ref={appThemeDropdown}
-            value={appTheme}
+            value={appThemeValue}
             labelField="label"
             valueField="value"
             maxHeight={300}
@@ -680,7 +684,7 @@ function Setting(_props: Props) {
     ],
     [
       _props.navigation,
-      appTheme,
+      appThemeValue,
       audioMixingMode,
       backupData,
       batteryTimeInfoSwitch,
