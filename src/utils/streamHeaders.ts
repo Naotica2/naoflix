@@ -20,8 +20,12 @@ export function getStreamHeaders(streamUrl?: string): Record<string, string> | u
     headers.Referer = 'https://desustream.net/';
     return headers;
   }
-  if (url.includes('otakudesu.blog') || url.includes('otakudesu.cloud')) {
-    headers.Referer = 'https://otakudesu.blog/';
+  if (
+    url.includes('otakudesu.show') ||
+    url.includes('otakudesu.blog') ||
+    url.includes('otakudesu.cloud')
+  ) {
+    headers.Referer = 'https://otakudesu.show/';
     return headers;
   }
   if (url.includes('pixeldrain.com')) {

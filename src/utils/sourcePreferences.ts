@@ -2,13 +2,7 @@ import { DatabaseManager } from './DatabaseManager';
 
 export type AnimeSourceId = 'otakudesu' | 'nimegami' | 'animelovers';
 export type ComicSourceId =
-  | 'komiku'
-  | 'mynimeku'
-  | 'bacakomik'
-  | 'shinigami'
-  | 'komikindo'
-  | 'luvyaa'
-  | 'komikcast';
+  'komiku' | 'mynimeku' | 'bacakomik' | 'shinigami' | 'komikindo' | 'luvyaa' | 'komikcast';
 
 export const ANIME_SOURCE_LABELS: Record<AnimeSourceId, string> = {
   otakudesu: 'Otakudesu',

@@ -1,7 +1,6 @@
 import MaterialIcons from '@react-native-vector-icons/material-icons';
 import React, { memo, useEffect, useMemo, useState } from 'react';
 import {
-  Dimensions,
   Linking,
   Modal,
   Share,
@@ -54,12 +53,12 @@ interface Props {
 }
 
 const CATEGORY_META: Record<ForumCategory, { labelKey: string; color: string }> = {
-  general: { labelKey: 'forumFeed.catGeneral', color: '#64748b' },
-  anime: { labelKey: 'forumFeed.catAnime', color: '#3b82f6' },
-  film: { labelKey: 'forumFeed.catFilm', color: '#10b981' },
-  comics: { labelKey: 'forumFeed.catComics', color: '#f59e0b' },
-  review: { labelKey: 'forumFeed.catReview', color: '#eab308' },
-  nobar: { labelKey: 'forumFeed.catNobar', color: '#6366f1' },
+  general: { labelKey: 'forumFeed.catGeneral', color: '#8B93A3' },
+  anime: { labelKey: 'forumFeed.catAnime', color: '#2F6BFF' },
+  film: { labelKey: 'forumFeed.catFilm', color: '#F5A524' },
+  comics: { labelKey: 'forumFeed.catComics', color: '#10B981' },
+  review: { labelKey: 'forumFeed.catReview', color: '#EAB308' },
+  nobar: { labelKey: 'forumFeed.catNobar', color: '#F472B6' },
 };
 
 function PostCard({
@@ -68,7 +67,6 @@ function PostCard({
   blurNsfw = true,
   isDetail = false,
   isDark: isDarkProp,
-  isTablet: isTabletProp,
   navigation,
   onPressPost,
   onVotePost,
@@ -83,7 +81,6 @@ function PostCard({
   const { t, language } = useLanguage();
   const systemIsDark = useColorScheme() === 'dark';
   const isDark = isDarkProp ?? systemIsDark;
-  const isTablet = isTabletProp ?? Dimensions.get('window').width >= 720;
 
   const externalLink = post.external_link || '';
   const postResetKey = `${post.id}:${externalLink}`;
@@ -180,18 +177,15 @@ function PostCard({
       width: '100%' as const,
       maxWidth: 680,
       alignSelf: 'center' as const,
-      backgroundColor: isDark ? '#0f0f12' : '#ffffff',
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderTopWidth: isTablet ? StyleSheet.hairlineWidth : 0,
-      borderLeftWidth: isTablet ? StyleSheet.hairlineWidth : 0,
-      borderRightWidth: isTablet ? StyleSheet.hairlineWidth : 0,
-      borderRadius: isTablet ? 12 : 0,
-      borderColor: isDark ? '#1e1e24' : '#e4e4e7',
-      paddingHorizontal: 14,
-      paddingVertical: 13,
-      marginBottom: isTablet ? 10 : 0,
+      backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+      borderWidth: 0,
+      borderRadius: isDetail ? 0 : 14,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      marginBottom: isDetail ? 0 : 10,
+      marginHorizontal: isDetail ? 0 : 12,
     }),
-    [isDark, isTablet],
+    [isDark, isDetail],
   );
 
   const handleShare = async () => {
@@ -216,7 +210,7 @@ function PostCard({
           activeOpacity={0.9}
           disabled={hideMediaContent}
           onPress={() => onOpenLightbox(imgs, 0)}
-          style={[styles.singleImgWrap, { backgroundColor: isDark ? '#16161b' : '#f4f4f5' }]}>
+          style={[styles.singleImgWrap, { backgroundColor: isDark ? '#0E1014' : '#EEF0F4' }]}>
           <ForumImage
             uri={isDetail ? item.url : item.thumbUrl || item.url}
             recyclingKey={item.url}
@@ -237,7 +231,7 @@ function PostCard({
               activeOpacity={0.9}
               disabled={hideMediaContent}
               onPress={() => onOpenLightbox(imgs, idx)}
-              style={[styles.twoImgCell, { backgroundColor: isDark ? '#16161b' : '#f4f4f5' }]}>
+              style={[styles.twoImgCell, { backgroundColor: isDark ? '#0E1014' : '#EEF0F4' }]}>
               <ForumImage
                 uri={item.thumbUrl || item.url}
                 recyclingKey={item.url}
@@ -258,7 +252,7 @@ function PostCard({
             activeOpacity={0.9}
             disabled={hideMediaContent}
             onPress={() => onOpenLightbox(imgs, 0)}
-            style={[styles.threeLeftCell, { backgroundColor: isDark ? '#16161b' : '#f4f4f5' }]}>
+            style={[styles.threeLeftCell, { backgroundColor: isDark ? '#0E1014' : '#EEF0F4' }]}>
             <ForumImage
               uri={imgs[0].thumbUrl || imgs[0].url}
               recyclingKey={imgs[0].url}
@@ -275,7 +269,7 @@ function PostCard({
                 onPress={() => onOpenLightbox(imgs, idx)}
                 style={[
                   styles.threeRightCell,
-                  { backgroundColor: isDark ? '#16161b' : '#f4f4f5' },
+                  { backgroundColor: isDark ? '#0E1014' : '#EEF0F4' },
                 ]}>
                 <ForumImage
                   uri={imgs[idx].thumbUrl || imgs[idx].url}
@@ -299,7 +293,7 @@ function PostCard({
             activeOpacity={0.9}
             disabled={hideMediaContent}
             onPress={() => onOpenLightbox(imgs, idx)}
-            style={[styles.fourCell, { backgroundColor: isDark ? '#16161b' : '#f4f4f5' }]}>
+            style={[styles.fourCell, { backgroundColor: isDark ? '#0E1014' : '#EEF0F4' }]}>
             <ForumImage
               uri={item.thumbUrl || item.url}
               recyclingKey={item.url}
@@ -352,7 +346,7 @@ function PostCard({
       <View style={styles.authorRow}>
         <TouchableOpacity
           activeOpacity={0.75}
-          onPress={() => navigation.navigate('UserProfile', { userId: post.author_id })}
+          onPress={() => navigation.push('UserProfile', { userId: post.author_id })}
           style={styles.authorLeft}>
           {post.author_avatar_url ? (
             <ForumImage
@@ -365,23 +359,23 @@ function PostCard({
               style={[
                 styles.avatar,
                 {
-                  backgroundColor: isDark ? '#1e293b' : '#dbeafe',
+                  backgroundColor: isDark ? '#22252E' : '#EEF0F4',
                   alignItems: 'center',
                   justifyContent: 'center',
                 },
               ]}>
-              <Text style={{ fontSize: 11, fontWeight: '700', color: '#3b82f6' }}>
+              <Text style={{ fontSize: 11, fontWeight: '600', color: '#2F6BFF' }}>
                 {(post.author_display_name || post.author_username || '?')[0].toUpperCase()}
               </Text>
             </View>
           )}
           <Text
-            style={[styles.authorName, { color: isDark ? '#e4e4e7' : '#18181b' }]}
+            style={[styles.authorName, { color: isDark ? '#F5F7FA' : '#08090C' }]}
             numberOfLines={1}>
             {post.author_display_name || post.author_username}
           </Text>
           <Text style={[styles.levelInline, { color: levelColor }]}>Lv.{post.author_level}</Text>
-          <Text style={{ color: isDark ? '#52525b' : '#a1a1aa', fontSize: 11 }}>
+          <Text style={{ color: isDark ? '#7F8796' : '#6B7280', fontSize: 11 }}>
             {' \u00b7 '}
             {relTime}
           </Text>
@@ -389,18 +383,18 @@ function PostCard({
 
         <View style={styles.authorRight}>
           {post.is_pinned && (
-            <MaterialIcons name="push-pin" size={14} color="#3b82f6" style={{ marginRight: 4 }} />
+            <MaterialIcons name="push-pin" size={14} color="#2F6BFF" style={{ marginRight: 4 }} />
           )}
           <View
             style={[
               styles.categoryFlair,
               {
                 backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#f4f4f5',
-                borderColor: isDark ? '#27272f' : '#e4e4e7',
+                borderColor: isDark ? '#22252E' : '#DEE2E8',
               },
             ]}>
             <View style={[styles.categoryDot, { backgroundColor: catInfo.color }]} />
-            <Text style={[styles.categoryFlairText, { color: isDark ? '#cbd5e1' : '#3f3f46' }]}>
+            <Text style={[styles.categoryFlairText, { color: isDark ? '#A7AEBB' : '#4F5663' }]}>
               {t(catInfo.labelKey as any)}
             </Text>
           </View>
@@ -409,7 +403,7 @@ function PostCard({
             onPress={() => setMenuOpen(true)}
             hitSlop={10}
             style={{ paddingLeft: 6, paddingVertical: 2 }}>
-            <MaterialIcons name="more-horiz" size={19} color={isDark ? '#71717a' : '#71717a'} />
+            <MaterialIcons name="more-horiz" size={19} color={isDark ? '#7F8796' : '#4F5663'} />
           </TouchableOpacity>
         </View>
       </View>
@@ -418,7 +412,7 @@ function PostCard({
         <Text
           style={[
             styles.postTitle,
-            { color: isDark ? '#f4f4f5' : '#09090b', fontSize: isDetail ? 18 : 15.5 },
+            { color: isDark ? '#F5F7FA' : '#08090C', fontSize: isDetail ? 18 : 15.5 },
           ]}
           numberOfLines={isDetail ? undefined : 3}>
           {post.title}
@@ -456,7 +450,7 @@ function PostCard({
                   styles.warnPill,
                   {
                     borderColor: 'rgba(234,179,8,0.35)',
-                    backgroundColor: isDark ? '#1a160c' : '#fefce8',
+                    backgroundColor: isDark ? '#0E1014' : '#fefce8',
                   },
                 ]}>
                 <MaterialIcons name="star" size={11} color="#eab308" />
@@ -475,12 +469,12 @@ function PostCard({
             style={[
               styles.textSpoilerBox,
               {
-                backgroundColor: isDark ? '#18181c' : '#f4f4f5',
-                borderColor: isDark ? '#27272f' : '#e4e4e7',
+                backgroundColor: isDark ? '#0E1014' : '#EEF0F4',
+                borderColor: isDark ? '#22252E' : '#DEE2E8',
               },
             ]}>
             <MaterialIcons name="visibility" size={15} color="#eab308" />
-            <Text style={{ fontSize: 12.5, color: isDark ? '#cbd5e1' : '#3f3f46', flex: 1 }}>
+            <Text style={{ fontSize: 12.5, color: isDark ? '#A7AEBB' : '#4F5663', flex: 1 }}>
               {t('forumFeed.spoilerRevealHint')}
             </Text>
           </TouchableOpacity>
@@ -489,7 +483,7 @@ function PostCard({
             text={post.body}
             isDark={isDark}
             numberOfLines={isDetail ? undefined : 3}
-            style={[styles.bodyText, { color: isDark ? '#a1a1aa' : '#52525b' }]}
+            style={[styles.bodyText, { color: isDark ? '#A7AEBB' : '#4F5663' }]}
           />
         )
       ) : null}
@@ -502,8 +496,8 @@ function PostCard({
             style={[
               styles.externalMediaCard,
               {
-                backgroundColor: isDark ? '#16161b' : '#f4f4f5',
-                borderColor: isDark ? '#27272f' : '#e4e4e7',
+                backgroundColor: isDark ? '#0E1014' : '#EEF0F4',
+                borderColor: isDark ? '#22252E' : '#DEE2E8',
               },
             ]}>
             <TouchableOpacity
@@ -557,24 +551,24 @@ function PostCard({
             style={[
               styles.externalLinkCard,
               {
-                backgroundColor: isDark ? '#141418' : '#f8fafc',
-                borderColor: isDark ? '#27272f' : '#e4e4e7',
+                backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                borderColor: isDark ? '#22252E' : '#DEE2E8',
               },
             ]}>
-            <MaterialIcons name="link" size={16} color="#3b82f6" />
+            <MaterialIcons name="link" size={16} color="#2F6BFF" />
             <View style={{ flex: 1 }}>
               <Text
-                style={{ fontSize: 12.5, fontWeight: '600', color: '#3b82f6' }}
+                style={{ fontSize: 12.5, fontWeight: '600', color: '#2F6BFF' }}
                 numberOfLines={1}>
                 {extractDomainLabel(externalLink)}
               </Text>
               <Text
-                style={{ fontSize: 11, color: isDark ? '#71717a' : '#71717a' }}
+                style={{ fontSize: 11, color: isDark ? '#7F8796' : '#4F5663' }}
                 numberOfLines={1}>
                 {externalLink}
               </Text>
             </View>
-            <MaterialIcons name="open-in-new" size={15} color={isDark ? '#71717a' : '#71717a'} />
+            <MaterialIcons name="open-in-new" size={15} color={isDark ? '#7F8796' : '#4F5663'} />
           </TouchableOpacity>
         )
       ) : null}
@@ -584,8 +578,8 @@ function PostCard({
           style={[
             styles.pollContainer,
             {
-              backgroundColor: isDark ? '#121216' : '#f8fafc',
-              borderColor: isDark ? '#27272f' : '#e4e4e7',
+              backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+              borderColor: isDark ? '#22252E' : '#DEE2E8',
             },
           ]}>
           {post.poll_options.map((option, idx) => {
@@ -603,8 +597,8 @@ function PostCard({
                 style={[
                   styles.pollOptionBtn,
                   {
-                    borderColor: isSelected ? '#3b82f6' : isDark ? '#27272f' : '#e4e4e7',
-                    backgroundColor: isDark ? '#0f0f12' : '#ffffff',
+                    borderColor: isSelected ? '#2F6BFF' : isDark ? '#22252E' : '#DEE2E8',
+                    backgroundColor: isDark ? '#050608' : '#F7F8FA',
                   },
                 ]}>
                 {showResults && (
@@ -614,7 +608,7 @@ function PostCard({
                       {
                         width: `${Math.max(2, pct)}%`,
                         backgroundColor: isSelected
-                          ? 'rgba(59,130,246,0.22)'
+                          ? 'rgba(47,107,255,0.22)'
                           : isDark
                             ? 'rgba(255,255,255,0.06)'
                             : 'rgba(0,0,0,0.05)',
@@ -628,7 +622,7 @@ function PostCard({
                       flex: 1,
                       fontSize: 13,
                       fontWeight: isSelected ? '700' : '500',
-                      color: isDark ? '#e4e4e7' : '#18181b',
+                      color: isDark ? '#F5F7FA' : '#08090C',
                     }}
                     numberOfLines={2}>
                     {option}
@@ -637,8 +631,8 @@ function PostCard({
                     <Text
                       style={{
                         fontSize: 12,
-                        fontWeight: '700',
-                        color: isSelected ? '#3b82f6' : isDark ? '#a1a1aa' : '#52525b',
+                        fontWeight: '600',
+                        color: isSelected ? '#2F6BFF' : isDark ? '#A7AEBB' : '#4F5663',
                         marginLeft: 8,
                       }}>
                       {pct}%
@@ -650,7 +644,7 @@ function PostCard({
           })}
 
           <View style={styles.pollMetaRow}>
-            <Text style={{ fontSize: 11, color: isDark ? '#71717a' : '#71717a' }}>
+            <Text style={{ fontSize: 11, color: isDark ? '#7F8796' : '#4F5663' }}>
               {t('forumFeed.pollTotalVotes', { count: totalPollVotes })}
               {' \u00b7 '}
               {pollEnded
@@ -668,20 +662,20 @@ function PostCard({
           style={[
             styles.nobarCard,
             {
-              backgroundColor: isDark ? 'rgba(99,102,241,0.1)' : '#eef2ff',
-              borderColor: isDark ? 'rgba(99,102,241,0.35)' : '#c7d2fe',
+              backgroundColor: isDark ? 'rgba(47,107,255,0.12)' : '#F2F2F2',
+              borderColor: isDark ? 'rgba(47,107,255,0.35)' : '#E5E5E5',
             },
           ]}>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <View
-                style={[styles.nobarDot, { backgroundColor: nobarLive ? '#10b981' : '#71717a' }]}
+                style={[styles.nobarDot, { backgroundColor: nobarLive ? '#10b981' : '#7F8796' }]}
               />
               <Text
                 style={{
                   fontSize: 11,
-                  fontWeight: '700',
-                  color: nobarLive ? '#10b981' : isDark ? '#a1a1aa' : '#52525b',
+                  fontWeight: '600',
+                  color: nobarLive ? '#10b981' : isDark ? '#A7AEBB' : '#4F5663',
                 }}>
                 {nobarLive ? t('forumFeed.nobarLive') : t('forumFeed.nobarEnded')}
               </Text>
@@ -689,8 +683,8 @@ function PostCard({
             <Text
               style={{
                 fontSize: 13,
-                fontWeight: '700',
-                color: isDark ? '#f4f4f5' : '#1e1b4b',
+                fontWeight: '600',
+                color: isDark ? '#F5F7FA' : '#08090C',
                 marginTop: 3,
               }}>
               {t('forumFeed.nobarRoomCode', { code: post.nobar_room_id })}
@@ -702,7 +696,7 @@ function PostCard({
               activeOpacity={0.8}
               onPress={() => navigation.navigate('JoinNobar', { roomId: post.nobar_room_id! })}
               style={styles.nobarJoinBtn}>
-              <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>
+              <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '600' }}>
                 {t('forumFeed.nobarJoinBtn')}
               </Text>
             </TouchableOpacity>
@@ -717,8 +711,8 @@ function PostCard({
           style={[
             styles.linkedStrip,
             {
-              backgroundColor: isDark ? '#141418' : '#f8fafc',
-              borderColor: isDark ? '#27272f' : '#e4e4e7',
+              backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+              borderColor: isDark ? '#22252E' : '#DEE2E8',
             },
           ]}>
           {post.linked_media.poster_url ? (
@@ -732,12 +726,12 @@ function PostCard({
               style={[
                 styles.linkedPoster,
                 {
-                  backgroundColor: isDark ? '#1e1e24' : '#e4e4e7',
+                  backgroundColor: isDark ? '#0E1014' : '#DEE2E8',
                   alignItems: 'center',
                   justifyContent: 'center',
                 },
               ]}>
-              <MaterialIcons name="movie" size={16} color="#71717a" />
+              <MaterialIcons name="movie" size={16} color="#7F8796" />
             </View>
           )}
 
@@ -746,7 +740,7 @@ function PostCard({
               style={{
                 fontSize: 13,
                 fontWeight: '600',
-                color: isDark ? '#f4f4f5' : '#09090b',
+                color: isDark ? '#F5F7FA' : '#08090C',
               }}
               numberOfLines={1}>
               {post.linked_media.title}
@@ -754,7 +748,7 @@ function PostCard({
             <Text
               style={{
                 fontSize: 11.5,
-                color: isDark ? '#a1a1aa' : '#52525b',
+                color: isDark ? '#A7AEBB' : '#4F5663',
                 marginTop: 1,
               }}
               numberOfLines={1}>
@@ -768,10 +762,10 @@ function PostCard({
           </View>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-            <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#3b82f6' }}>
+            <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#2F6BFF' }}>
               {t('forumFeed.linkedOpenDetail')}
             </Text>
-            <MaterialIcons name="chevron-right" size={16} color="#3b82f6" />
+            <MaterialIcons name="chevron-right" size={16} color="#2F6BFF" />
           </View>
         </TouchableOpacity>
       ) : null}
@@ -782,8 +776,8 @@ function PostCard({
             style={[
               styles.votePill,
               {
-                backgroundColor: isDark ? '#18181d' : '#f4f4f5',
-                borderColor: isDark ? '#27272f' : '#e4e4e7',
+                backgroundColor: isDark ? '#0E1014' : '#EEF0F4',
+                borderColor: isDark ? '#22252E' : '#DEE2E8',
               },
             ]}>
             <TouchableOpacity
@@ -793,7 +787,7 @@ function PostCard({
               <MaterialIcons
                 name={upActive ? 'thumb-up-alt' : 'thumb-up-off-alt'}
                 size={16}
-                color={upActive ? '#f97316' : isDark ? '#a1a1aa' : '#52525b'}
+                color={upActive ? '#f97316' : isDark ? '#A7AEBB' : '#4F5663'}
               />
             </TouchableOpacity>
 
@@ -804,10 +798,10 @@ function PostCard({
                   color: upActive
                     ? '#f97316'
                     : downActive
-                      ? '#6366f1'
+                      ? '#2F6BFF'
                       : isDark
-                        ? '#e4e4e7'
-                        : '#18181b',
+                        ? '#F5F7FA'
+                        : '#08090C',
                 },
               ]}>
               {formatCompactCount(post.score)}
@@ -820,7 +814,7 @@ function PostCard({
               <MaterialIcons
                 name={downActive ? 'thumb-down-alt' : 'thumb-down-off-alt'}
                 size={16}
-                color={downActive ? '#6366f1' : isDark ? '#a1a1aa' : '#52525b'}
+                color={downActive ? '#2F6BFF' : isDark ? '#A7AEBB' : '#4F5663'}
               />
             </TouchableOpacity>
           </View>
@@ -831,16 +825,16 @@ function PostCard({
             style={[
               styles.metricPill,
               {
-                backgroundColor: isDark ? '#18181d' : '#f4f4f5',
-                borderColor: isDark ? '#27272f' : '#e4e4e7',
+                backgroundColor: isDark ? '#0E1014' : '#EEF0F4',
+                borderColor: isDark ? '#22252E' : '#DEE2E8',
               },
             ]}>
             <MaterialIcons
               name="chat-bubble-outline"
               size={15}
-              color={isDark ? '#a1a1aa' : '#52525b'}
+              color={isDark ? '#A7AEBB' : '#4F5663'}
             />
-            <Text style={[styles.metricText, { color: isDark ? '#d4d4d8' : '#3f3f46' }]}>
+            <Text style={[styles.metricText, { color: isDark ? '#A7AEBB' : '#4F5663' }]}>
               {formatCompactCount(post.comments_count)}
             </Text>
           </TouchableOpacity>
@@ -854,12 +848,12 @@ function PostCard({
             <MaterialIcons
               name={post.is_bookmarked ? 'bookmark' : 'bookmark-border'}
               size={19}
-              color={post.is_bookmarked ? '#3b82f6' : isDark ? '#a1a1aa' : '#52525b'}
+              color={post.is_bookmarked ? '#2F6BFF' : isDark ? '#A7AEBB' : '#4F5663'}
             />
           </TouchableOpacity>
 
           <TouchableOpacity onPress={handleShare} style={styles.iconActionBtn} hitSlop={6}>
-            <MaterialIcons name="share" size={17} color={isDark ? '#a1a1aa' : '#52525b'} />
+            <MaterialIcons name="share" size={17} color={isDark ? '#A7AEBB' : '#4F5663'} />
           </TouchableOpacity>
         </View>
       </View>
@@ -875,8 +869,8 @@ function PostCard({
               style={[
                 styles.menuSheet,
                 {
-                  backgroundColor: isDark ? '#141418' : '#ffffff',
-                  borderColor: isDark ? '#27272f' : '#e4e4e7',
+                  backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                  borderColor: isDark ? '#22252E' : '#DEE2E8',
                 },
               ]}>
               <TouchableOpacity
@@ -888,9 +882,9 @@ function PostCard({
                 <MaterialIcons
                   name={post.is_bookmarked ? 'bookmark' : 'bookmark-border'}
                   size={20}
-                  color={isDark ? '#e4e4e7' : '#18181b'}
+                  color={isDark ? '#F5F7FA' : '#08090C'}
                 />
-                <Text style={[styles.menuRowText, { color: isDark ? '#e4e4e7' : '#18181b' }]}>
+                <Text style={[styles.menuRowText, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
                   {post.is_bookmarked ? t('forumFeed.menuUnbookmark') : t('forumFeed.menuBookmark')}
                 </Text>
               </TouchableOpacity>
@@ -902,16 +896,16 @@ function PostCard({
                     onFilterMedia(post.linked_media!.media_key, post.linked_media!.title);
                   }}
                   style={styles.menuRow}>
-                  <MaterialIcons name="filter-list" size={20} color="#3b82f6" />
-                  <Text style={[styles.menuRowText, { color: '#3b82f6' }]}>
+                  <MaterialIcons name="filter-list" size={20} color="#2F6BFF" />
+                  <Text style={[styles.menuRowText, { color: '#2F6BFF' }]}>
                     {t('forumFeed.filteredByTitle', { title: post.linked_media.title })}
                   </Text>
                 </TouchableOpacity>
               )}
 
               <TouchableOpacity onPress={handleShare} style={styles.menuRow}>
-                <MaterialIcons name="share" size={20} color={isDark ? '#e4e4e7' : '#18181b'} />
-                <Text style={[styles.menuRowText, { color: isDark ? '#e4e4e7' : '#18181b' }]}>
+                <MaterialIcons name="share" size={20} color={isDark ? '#F5F7FA' : '#08090C'} />
+                <Text style={[styles.menuRowText, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
                   {t('forumFeed.menuShare')}
                 </Text>
               </TouchableOpacity>
@@ -924,8 +918,8 @@ function PostCard({
                       onReportPost(post.id);
                     }}
                     style={styles.menuRow}>
-                    <MaterialIcons name="flag" size={20} color="#f59e0b" />
-                    <Text style={[styles.menuRowText, { color: isDark ? '#e4e4e7' : '#18181b' }]}>
+                    <MaterialIcons name="flag" size={20} color="#2F6BFF" />
+                    <Text style={[styles.menuRowText, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
                       {t('forumFeed.menuReport')}
                     </Text>
                   </TouchableOpacity>
@@ -992,7 +986,7 @@ const styles = StyleSheet.create({
   },
   levelInline: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
     marginLeft: 5,
   },
   authorRight: {
@@ -1022,9 +1016,9 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   postTitle: {
-    fontWeight: '700',
+    fontWeight: '600',
     lineHeight: 22,
-    letterSpacing: -0.2,
+    letterSpacing: 0,
   },
   subBadgeRow: {
     flexDirection: 'row',
@@ -1044,7 +1038,7 @@ const styles = StyleSheet.create({
   },
   warnPillText: {
     fontSize: 10.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   bodyText: {
     fontSize: 13.5,
@@ -1124,7 +1118,7 @@ const styles = StyleSheet.create({
   shieldTitle: {
     color: '#ffffff',
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     marginTop: 6,
   },
   shieldHint: {
@@ -1172,7 +1166,7 @@ const styles = StyleSheet.create({
   mediaKindBadgeText: {
     color: '#ffffff',
     fontSize: 10.5,
-    fontWeight: '700',
+    fontWeight: '600',
     letterSpacing: 0.4,
   },
   externalDomainChip: {
@@ -1243,7 +1237,7 @@ const styles = StyleSheet.create({
     borderRadius: 3.5,
   },
   nobarJoinBtn: {
-    backgroundColor: '#6366f1',
+    backgroundColor: '#2F6BFF',
     paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: 8,
@@ -1288,7 +1282,7 @@ const styles = StyleSheet.create({
   },
   scoreText: {
     fontSize: 12.5,
-    fontWeight: '700',
+    fontWeight: '600',
     minWidth: 18,
     textAlign: 'center',
   },

@@ -1,5 +1,4 @@
 import MaterialIcon from '@react-native-vector-icons/material-icons';
-import Icon from '@react-native-vector-icons/fontawesome';
 import { StackActions, useFocusEffect, useNavigation } from '@react-navigation/native';
 import { FlashList } from '@shopify/flash-list';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -23,6 +22,7 @@ import {
 import ImageLoading from '../misc/ImageLoading';
 import { LinearGradient } from 'expo-linear-gradient';
 import { TranslationKey, useLanguage } from '../../misc/LanguageContext';
+import { AppBar, AppText } from '../../ui';
 
 interface ScheduleAnimeItem {
   title: string;
@@ -34,10 +34,23 @@ interface ScheduleAnimeItem {
 
 function getConsistentTime(title: string): string {
   const times = [
-    '08:30', '09:00', '10:00', '11:30', '12:30',
-    '14:00', '15:30', '17:00', '18:30', '19:30',
-    '20:00', '20:30', '21:00', '21:30', '22:00',
-    '22:30', '23:00'
+    '08:30',
+    '09:00',
+    '10:00',
+    '11:30',
+    '12:30',
+    '14:00',
+    '15:30',
+    '17:00',
+    '18:30',
+    '19:30',
+    '20:00',
+    '20:30',
+    '21:00',
+    '21:30',
+    '22:00',
+    '22:30',
+    '23:00',
   ];
   let hash = 0;
   for (let i = 0; i < title.length; i++) {
@@ -127,11 +140,8 @@ const AnimeScheduleCard = memo(function AnimeScheduleCard({
   const isTimePassed = isDayPast || (isToday && currentHourMinute >= item.estimatedTime);
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.8}
-      onPress={onPress}
-      style={styles.cardContainer}>
-      <View style={[styles.posterWrapper, { backgroundColor: isDark ? '#18181b' : '#e2e8f0' }]}>
+    <TouchableOpacity activeOpacity={0.8} onPress={onPress} style={styles.cardContainer}>
+      <View style={[styles.posterWrapper, { backgroundColor: isDark ? '#0E1014' : '#DEE2E8' }]}>
         <ImageLoading
           source={{ uri: item.thumbnailUrl || '' }}
           fallbackSearchTitle={item.title}
@@ -152,7 +162,7 @@ const AnimeScheduleCard = memo(function AnimeScheduleCard({
               {
                 backgroundColor: isTimePassed
                   ? 'rgba(34, 197, 94, 0.9)'
-                  : 'rgba(59, 130, 246, 0.85)',
+                  : 'rgba(47, 107, 255, 0.85)',
               },
             ]}>
             <Text style={styles.statusPillText}>
@@ -176,18 +186,12 @@ const AnimeScheduleCard = memo(function AnimeScheduleCard({
       <View style={styles.cardDetails}>
         <Text
           numberOfLines={2}
-          style={[
-            styles.cardTitle,
-            { color: isDark ? '#f1f5f9' : '#0f172a' },
-          ]}>
+          style={[styles.cardTitle, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
           {item.title}
         </Text>
         <Text
           numberOfLines={1}
-          style={[
-            styles.cardSubText,
-            { color: isDark ? '#94a3b8' : '#64748b' },
-          ]}>
+          style={[styles.cardSubText, { color: isDark ? '#A7AEBB' : '#4F5663' }]}>
           {item.estimatedTime} WIB • {item.estimatedEpisode}
         </Text>
       </View>
@@ -257,10 +261,7 @@ export function AnimeSchedulePage() {
       let isMounted = true;
       setLoading(true);
 
-      Promise.all([
-        getActiveAnimeSource(),
-        AnimeAPI.jadwalAnime(controller.signal),
-      ])
+      Promise.all([getActiveAnimeSource(), AnimeAPI.jadwalAnime(controller.signal)])
         .then(([src, res]) => {
           if (isMounted) {
             hasLoadedRef.current = true;
@@ -288,17 +289,20 @@ export function AnimeSchedulePage() {
 
   const animeListForDay: ScheduleAnimeItem[] = useMemo(() => {
     const rawList = jadwalRaw[activeDay.dayName] || [];
-    return rawList.map(item => {
-      const time = item.estimatedTime || getConsistentTime(item.title);
-      const epStr = item.estimatedEpisode || `Episode ${getConsistentEpNum(item.title, weekOffset)}`;
-      return {
-        title: item.title,
-        link: item.link,
-        thumbnailUrl: item.thumbnailUrl,
-        estimatedTime: time,
-        estimatedEpisode: epStr,
-      };
-    }).sort((a, b) => a.estimatedTime.localeCompare(b.estimatedTime));
+    return rawList
+      .map(item => {
+        const time = item.estimatedTime || getConsistentTime(item.title);
+        const epStr =
+          item.estimatedEpisode || `Episode ${getConsistentEpNum(item.title, weekOffset)}`;
+        return {
+          title: item.title,
+          link: item.link,
+          thumbnailUrl: item.thumbnailUrl,
+          estimatedTime: time,
+          estimatedEpisode: epStr,
+        };
+      })
+      .sort((a, b) => a.estimatedTime.localeCompare(b.estimatedTime));
   }, [jadwalRaw, activeDay.dayName, weekOffset]);
 
   const handlePrevWeek = () => {
@@ -340,32 +344,26 @@ export function AnimeSchedulePage() {
   const sourceDisplayName = ANIME_SOURCE_LABELS[activeSource];
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: isDark ? '#09090b' : '#f8fafc' }]}>
-      <View style={styles.topBar}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={[styles.backButton, { backgroundColor: isDark ? '#18181b' : '#f1f5f9' }]}>
-          <MaterialIcon name="chevron-left" size={24} color={isDark ? '#f4f4f6' : '#0f172a'} />
-        </TouchableOpacity>
-
-        <View style={styles.headerTitleContainer}>
-          <Text style={[styles.mainHeaderTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}>
-            {t('schedule.title')} ({sourceDisplayName})
-          </Text>
-          {currentTimeStr ? (
-            <Text style={[styles.timeSubtitle, { color: isDark ? '#71717a' : '#64748b' }]}>
+    <SafeAreaView
+      edges={['left', 'right']}
+      style={[styles.container, { backgroundColor: isDark ? '#050608' : '#F7F8FA' }]}>
+      <AppBar
+        showBack
+        onBack={() => navigation.goBack()}
+        title={`${t('schedule.title')} (${sourceDisplayName})`}
+        right={
+          currentTimeStr ? (
+            <AppText variant="meta" color="secondary" style={{ marginRight: 8 }}>
               {currentTimeStr}
-            </Text>
-          ) : null}
-        </View>
-
-        <View style={{ width: 40 }} />
-      </View>
+            </AppText>
+          ) : undefined
+        }
+      />
 
       <View style={styles.weekSelectorContainer}>
         {weekOffset !== 0 && (
           <View style={styles.weekOffsetBanner}>
-            <Text style={[styles.weekOffsetText, { color: isDark ? '#a1a1aa' : '#64748b' }]}>
+            <Text style={[styles.weekOffsetText, { color: isDark ? '#A7AEBB' : '#4F5663' }]}>
               {weekOffset > 0
                 ? t('schedule.weeksAhead', { count: weekOffset })
                 : t('schedule.weeksAgo', { count: Math.abs(weekOffset) })}
@@ -384,8 +382,14 @@ export function AnimeSchedulePage() {
         <View style={styles.weekControlsRow}>
           <TouchableOpacity
             onPress={handlePrevWeek}
-            style={[styles.arrowButton, { backgroundColor: isDark ? '#18181b' : '#ffffff', borderColor: isDark ? '#27272a' : '#e2e8f0' }]}>
-            <MaterialIcon name="chevron-left" size={18} color={isDark ? '#a1a1aa' : '#64748b'} />
+            style={[
+              styles.arrowButton,
+              {
+                backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                borderColor: isDark ? '#22252E' : '#DEE2E8',
+              },
+            ]}>
+            <MaterialIcon name="chevron-left" size={18} color={isDark ? '#A7AEBB' : '#4F5663'} />
           </TouchableOpacity>
 
           <View style={styles.daysScrollRow}>
@@ -401,17 +405,25 @@ export function AnimeSchedulePage() {
                     styles.dayPill,
                     {
                       backgroundColor: isSelected
-                        ? '#3b82f6'
+                        ? '#2F6BFF'
                         : d.isToday
-                        ? (isDark ? '#1e293b' : '#e0e7ff')
-                        : d.isPast
-                        ? (isDark ? '#141416' : '#f1f5f9')
-                        : (isDark ? '#18181b' : '#ffffff'),
+                          ? isDark
+                            ? '#22252E'
+                            : '#e0e7ff'
+                          : d.isPast
+                            ? isDark
+                              ? '#050608'
+                              : '#EEF0F4'
+                            : isDark
+                              ? '#0E1014'
+                              : '#FFFFFF',
                       borderColor: isSelected
-                        ? '#2563eb'
+                        ? '#1D4ED8'
                         : d.isToday
-                        ? '#3b82f6'
-                        : (isDark ? '#27272a' : '#e2e8f0'),
+                          ? '#2F6BFF'
+                          : isDark
+                            ? '#22252E'
+                            : '#DEE2E8',
                       opacity: !isSelected && d.isPast ? 0.6 : 1,
                     },
                   ]}>
@@ -422,10 +434,14 @@ export function AnimeSchedulePage() {
                         color: isSelected
                           ? '#ffffff'
                           : d.isToday
-                          ? '#3b82f6'
-                          : d.isPast
-                          ? (isDark ? '#71717a' : '#94a3b8')
-                          : (isDark ? '#a1a1aa' : '#475569'),
+                            ? '#2F6BFF'
+                            : d.isPast
+                              ? isDark
+                                ? '#7F8796'
+                                : '#6B7280'
+                              : isDark
+                                ? '#A7AEBB'
+                                : '#4F5663',
                         fontWeight: isSelected || d.isToday ? '700' : '500',
                       },
                     ]}>
@@ -438,10 +454,16 @@ export function AnimeSchedulePage() {
                         color: isSelected
                           ? '#ffffff'
                           : d.isToday
-                          ? (isDark ? '#f4f4f6' : '#0f172a')
-                          : d.isPast
-                          ? (isDark ? '#52525b' : '#94a3b8')
-                          : (isDark ? '#e4e4e7' : '#334155'),
+                            ? isDark
+                              ? '#F5F7FA'
+                              : '#08090C'
+                            : d.isPast
+                              ? isDark
+                                ? '#7F8796'
+                                : '#6B7280'
+                              : isDark
+                                ? '#F5F7FA'
+                                : '#4F5663',
                         fontWeight: isSelected ? '800' : '600',
                       },
                     ]}>
@@ -454,14 +476,20 @@ export function AnimeSchedulePage() {
 
           <TouchableOpacity
             onPress={handleNextWeek}
-            style={[styles.arrowButton, { backgroundColor: isDark ? '#18181b' : '#ffffff', borderColor: isDark ? '#27272a' : '#e2e8f0' }]}>
-            <MaterialIcon name="chevron-right" size={18} color={isDark ? '#a1a1aa' : '#64748b'} />
+            style={[
+              styles.arrowButton,
+              {
+                backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                borderColor: isDark ? '#22252E' : '#DEE2E8',
+              },
+            ]}>
+            <MaterialIcon name="chevron-right" size={18} color={isDark ? '#A7AEBB' : '#4F5663'} />
           </TouchableOpacity>
         </View>
       </View>
 
       <View style={styles.dayInfoBanner}>
-        <Text style={[styles.dayInfoTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}>
+        <Text style={[styles.dayInfoTitle, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
           {t(`schedule.dayFull.${activeDay.dayName}` as TranslationKey)}, {activeDay.dateNumber}{' '}
           {t(`schedule.month.${activeDay.monthIndex}` as TranslationKey)}
         </Text>
@@ -472,13 +500,17 @@ export function AnimeSchedulePage() {
             </View>
           )}
           {activeDay.isPast && !activeDay.isToday && (
-            <View style={[styles.todayHighlightBadge, { backgroundColor: isDark ? '#27272a' : '#e2e8f0' }]}>
-              <Text style={[styles.todayHighlightText, { color: isDark ? '#a1a1aa' : '#64748b' }]}>
+            <View
+              style={[
+                styles.todayHighlightBadge,
+                { backgroundColor: isDark ? '#22252E' : '#DEE2E8' },
+              ]}>
+              <Text style={[styles.todayHighlightText, { color: isDark ? '#A7AEBB' : '#4F5663' }]}>
                 {t('schedule.passedBadge')}
               </Text>
             </View>
           )}
-          <Text style={[styles.animeCountText, { color: isDark ? '#71717a' : '#64748b' }]}>
+          <Text style={[styles.animeCountText, { color: isDark ? '#7F8796' : '#4F5663' }]}>
             {t('schedule.scheduledCount', { count: animeListForDay.length })}
           </Text>
         </View>
@@ -487,17 +519,17 @@ export function AnimeSchedulePage() {
       <View style={{ flex: 1 }}>
         {loading ? (
           <View style={styles.centerContainer}>
-            <ActivityIndicator size="small" color="#3b82f6" />
-            <Text style={{ marginTop: 12, color: isDark ? '#71717a' : '#64748b', fontSize: 13 }}>
+            <ActivityIndicator size="small" color="#2F6BFF" />
+            <Text style={{ marginTop: 12, color: isDark ? '#7F8796' : '#4F5663', fontSize: 13 }}>
               {t('schedule.loadingSchedule')}
             </Text>
           </View>
         ) : animeListForDay.length === 0 ? (
           <View style={styles.centerContainer}>
-            <Text style={[styles.emptyTitle, { color: isDark ? '#f4f4f6' : '#18181b' }]}>
+            <Text style={[styles.emptyTitle, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
               {t('schedule.emptyDayTitle')}
             </Text>
-            <Text style={[styles.emptySubtitle, { color: isDark ? '#71717a' : '#888990' }]}>
+            <Text style={[styles.emptySubtitle, { color: isDark ? '#7F8796' : '#888990' }]}>
               {t('schedule.emptyDayDesc', {
                 day: t(`schedule.dayFull.${activeDay.dayName}` as TranslationKey),
                 source: sourceDisplayName,
@@ -542,8 +574,8 @@ const styles = StyleSheet.create({
   },
   mainHeaderTitle: {
     fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: -0.2,
+    fontWeight: '600',
+    letterSpacing: 0,
   },
   timeSubtitle: {
     fontSize: 11,
@@ -569,12 +601,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 4,
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#2F6BFF',
   },
   resetWeekText: {
     color: '#ffffff',
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   weekControlsRow: {
     flexDirection: 'row',
@@ -622,7 +654,7 @@ const styles = StyleSheet.create({
   },
   dayInfoTitle: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   dayBadgeRow: {
     flexDirection: 'row',
@@ -630,7 +662,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   todayHighlightBadge: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#2F6BFF',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 4,
@@ -638,7 +670,7 @@ const styles = StyleSheet.create({
   todayHighlightText: {
     color: '#ffffff',
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   animeCountText: {
     fontSize: 12,
@@ -689,7 +721,7 @@ const styles = StyleSheet.create({
   statusPillText: {
     color: '#ffffff',
     fontSize: 9.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   bottomBadgeRow: {
     position: 'absolute',
@@ -713,7 +745,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   episodeBadge: {
-    backgroundColor: 'rgba(59, 130, 246, 0.92)',
+    backgroundColor: 'rgba(47, 107, 255, 0.92)',
     paddingHorizontal: 5,
     paddingVertical: 2,
     borderRadius: 4,
@@ -721,7 +753,7 @@ const styles = StyleSheet.create({
   episodeBadgeText: {
     color: '#ffffff',
     fontSize: 9.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   cardDetails: {
     paddingHorizontal: 2,
@@ -746,7 +778,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
     marginBottom: 6,
   },
   emptySubtitle: {

@@ -19,6 +19,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ForumImageLightbox from '../component/Forum/ForumImageLightbox';
 import ForumReportModal from '../component/Forum/ForumReportModal';
+import { AppBar, IconButton } from '../ui';
 import PostCard from '../component/Forum/PostCard';
 import { useAuth } from '../misc/AuthContext';
 import { useLanguage } from '../misc/LanguageContext';
@@ -42,9 +43,9 @@ type Props = NativeStackScreenProps<RootStackNavigator, 'ForumUserFeed'>;
 const PAGE_SIZE = 15;
 
 function FeedSkeletonCard({ isDark, width }: { isDark: boolean; width: number }) {
-  const bg = isDark ? '#18181f' : '#e4e4e7';
-  const cardBg = isDark ? '#0f0f12' : '#ffffff';
-  const border = isDark ? '#1e1e24' : '#e4e4e7';
+  const bg = isDark ? '#18181f' : '#DEE2E8';
+  const cardBg = isDark ? '#050608' : '#F7F8FA';
+  const border = isDark ? '#0E1014' : '#DEE2E8';
   return (
     <View
       style={{
@@ -123,12 +124,8 @@ function ForumUserFeedScreen({ navigation, route }: Props) {
   const requestSeqRef = useRef(0);
   const postsRef = useRef<ForumPost[]>(posts);
   const hasMoreRef = useRef(hasMore);
-  const loadedKeyRef = useRef<string | null>(
-    initialCachedPosts !== null ? feedKey : null,
-  );
-  const loadedGenRef = useRef<number>(
-    initialCachedPosts !== null ? getForumCacheGeneration() : -1,
-  );
+  const loadedKeyRef = useRef<string | null>(initialCachedPosts !== null ? feedKey : null);
+  const loadedGenRef = useRef<number>(initialCachedPosts !== null ? getForumCacheGeneration() : -1);
 
   useEffect(() => {
     postsRef.current = posts;
@@ -519,42 +516,26 @@ function ForumUserFeedScreen({ navigation, route }: Props) {
     ],
   );
 
-  const bg = isDark ? '#0a0a0c' : '#f4f4f5';
-  const surfaceBg = isDark ? '#0f0f12' : '#ffffff';
-  const borderCol = isDark ? '#1e1e24' : '#e4e4e7';
+  const bg = isDark ? '#050608' : '#F7F8FA';
   const isOwnPosts = mode === 'user_posts' && Boolean(user?.id && targetAuthorId === user.id);
 
   return (
     <View style={[styles.container, { backgroundColor: bg }]}>
-      <View
-        style={[
-          styles.header,
-          {
-            paddingTop: insets.top + 8,
-            backgroundColor: surfaceBg,
-            borderBottomColor: borderCol,
-          },
-        ]}>
-        <View style={styles.headerInner}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} hitSlop={8}>
-            <MaterialIcons name="arrow-back" size={22} color={isDark ? '#e4e4e7' : '#18181b'} />
-          </TouchableOpacity>
-          <Text
-            style={[styles.headerTitle, { color: isDark ? '#f4f4f5' : '#09090b' }]}
-            numberOfLines={1}>
-            {screenTitle}
-          </Text>
-          {isOwnPosts ? (
-            <TouchableOpacity
+      <AppBar
+        showBack
+        onBack={() => navigation.goBack()}
+        title={screenTitle}
+        right={
+          isOwnPosts ? (
+            <IconButton
+              icon="plus"
+              variant="soft"
+              accessibilityLabel={t('forumFeed.newPost')}
               onPress={() => navigation.navigate('ForumComposer', { defaultCategory: 'general' })}
-              style={styles.newPostHeaderBtn}>
-              <MaterialIcons name="add" size={18} color="#ffffff" />
-            </TouchableOpacity>
-          ) : (
-            <View style={{ width: 32 }} />
-          )}
-        </View>
-      </View>
+            />
+          ) : undefined
+        }
+      />
 
       {loading && posts.length === 0 ? (
         <ScrollView contentContainerStyle={{ paddingTop: width >= 720 ? 12 : 0 }}>
@@ -583,13 +564,13 @@ function ForumUserFeedScreen({ navigation, route }: Props) {
               <MaterialIcons
                 name={errorMsg ? 'wifi-off' : mode === 'bookmarks' ? 'bookmark-border' : 'forum'}
                 size={42}
-                color={isDark ? '#3f3f46' : '#d4d4d8'}
+                color={isDark ? '#22252E' : '#d4d4d8'}
               />
               <Text
                 style={{
                   fontSize: 15,
-                  fontWeight: '700',
-                  color: isDark ? '#e4e4e7' : '#18181b',
+                  fontWeight: '600',
+                  color: isDark ? '#F5F7FA' : '#08090C',
                   marginTop: 10,
                 }}>
                 {errorMsg ? t('common.error') : t('forumFeed.emptyTitle')}
@@ -597,7 +578,7 @@ function ForumUserFeedScreen({ navigation, route }: Props) {
               <Text
                 style={{
                   fontSize: 13,
-                  color: '#71717a',
+                  color: '#7F8796',
                   textAlign: 'center',
                   marginTop: 4,
                   paddingHorizontal: 28,
@@ -606,7 +587,7 @@ function ForumUserFeedScreen({ navigation, route }: Props) {
               </Text>
               {errorMsg ? (
                 <TouchableOpacity onPress={handleRefresh} style={styles.emptyActionBtn}>
-                  <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 13 }}>
+                  <Text style={{ color: '#ffffff', fontWeight: '600', fontSize: 13 }}>
                     {t('common.retry')}
                   </Text>
                 </TouchableOpacity>
@@ -616,7 +597,7 @@ function ForumUserFeedScreen({ navigation, route }: Props) {
                     navigation.navigate('ForumComposer', { defaultCategory: 'general' })
                   }
                   style={styles.emptyActionBtn}>
-                  <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 13 }}>
+                  <Text style={{ color: '#ffffff', fontWeight: '600', fontSize: 13 }}>
                     {t('forumFeed.composerTitle')}
                   </Text>
                 </TouchableOpacity>
@@ -626,7 +607,7 @@ function ForumUserFeedScreen({ navigation, route }: Props) {
           ListFooterComponent={
             loadingMore ? (
               <View style={{ paddingVertical: 18, alignItems: 'center' }}>
-                <ActivityIndicator size="small" color="#3b82f6" />
+                <ActivityIndicator size="small" color="#2F6BFF" />
               </View>
             ) : null
           }
@@ -675,13 +656,13 @@ const styles = StyleSheet.create({
   headerTitle: {
     flex: 1,
     fontSize: 16.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   newPostHeaderBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#2F6BFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -692,7 +673,7 @@ const styles = StyleSheet.create({
   },
   emptyActionBtn: {
     marginTop: 14,
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#2F6BFF',
     paddingHorizontal: 16,
     paddingVertical: 9,
     borderRadius: 9,

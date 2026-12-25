@@ -67,6 +67,7 @@ import UsernameSetupScreen from './src/screens/UsernameSetupScreen';
 import EditProfileScreen from './src/screens/EditProfileScreen';
 import UserProfileScreen from './src/screens/UserProfileScreen';
 import SearchUsersScreen from './src/screens/SearchUsersScreen';
+import SearchScreen from './src/screens/SearchScreen';
 import FollowListScreen from './src/screens/FollowListScreen';
 import DMChatScreen from './src/screens/DMChatScreen';
 import ForumComposerScreen from './src/screens/ForumComposerScreen';
@@ -93,10 +94,10 @@ function handleNotificationNavigation(data: any) {
       return true;
     }
 
-    if (data.type === 'forum_reply' && data.postId) {
+    if ((data.type === 'forum_reply' || data.type === 'forum_post') && data.postId) {
       navigationRef.navigate('ForumPostDetail', {
         postId: String(data.postId),
-        focusComment: true,
+        focusComment: data.type === 'forum_reply',
         rootCommentId: data.commentId ? String(data.commentId) : undefined,
       });
       return true;
@@ -358,6 +359,11 @@ const screens: Screens = [
     options: { headerShown: false },
   },
   {
+    name: 'Search',
+    component: withSuspenseAndSafeArea(SearchScreen, false),
+    options: { headerShown: false },
+  },
+  {
     name: 'SearchUsers',
     component: withSuspenseAndSafeArea(SearchUsersScreen, true, false, false, false),
     options: { headerShown: false },
@@ -510,11 +516,11 @@ function App() {
       <View
         style={{
           flex: 1,
-          backgroundColor: '#000',
+          backgroundColor: colorScheme === 'dark' ? '#050608' : '#F7F8FA',
           justifyContent: 'center',
           alignItems: 'center',
         }}>
-        <ActivityIndicator size="large" color="#fff" />
+        <ActivityIndicator size="large" color="#2F6BFF" />
       </View>
     );
   }

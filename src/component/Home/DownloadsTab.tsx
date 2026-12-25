@@ -3,13 +3,7 @@ import { NavigationProp, StackActions, useNavigation } from '@react-navigation/n
 import { FlashList } from '@shopify/flash-list';
 import moment from 'moment';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  useColorScheme,
-} from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View, useColorScheme } from 'react-native';
 import useGlobalStyles from '../../assets/style';
 import { useLanguage } from '../../misc/LanguageContext';
 import { RootStackNavigator } from '../../types/navigation';
@@ -22,6 +16,7 @@ import {
   groupOfflineAnimeSeries,
 } from '../../utils/offlineHelpers';
 import ImageLoading from '../misc/ImageLoading';
+import { EmptyState, useTheme } from '../../ui';
 
 function formatSeconds(seconds: number) {
   const duration = moment.duration(seconds, 'seconds');
@@ -35,6 +30,7 @@ function formatSeconds(seconds: number) {
 
 function DownloadsTab() {
   const globalStyles = useGlobalStyles();
+  const { colors, spacing, radius } = useTheme();
   const navigation = useNavigation<NavigationProp<RootStackNavigator>>();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
@@ -91,9 +87,7 @@ function DownloadsTab() {
 
   const handlePlay = useCallback(
     (item: OfflineAnimeItem) => {
-      navigation.dispatch(
-        StackActions.push('OfflineVideoPlayer', { item }),
-      );
+      navigation.dispatch(StackActions.push('OfflineVideoPlayer', { item }));
     },
     [navigation],
   );
@@ -198,25 +192,22 @@ function DownloadsTab() {
             {
               backgroundColor: isPaused
                 ? isDark
-                  ? '#241e12'
-                  : '#fffbeb'
+                  ? '#0f1b33'
+                  : '#EEF0F4'
                 : isDark
                   ? '#1a2234'
-                  : '#eff6ff',
+                  : '#EEF0F4',
               borderColor: isPaused
                 ? isDark
-                  ? '#d97706'
-                  : '#fcd34d'
+                  ? '#2F6BFF'
+                  : '#7FB0FF'
                 : isDark
-                  ? '#2563eb'
-                  : '#bfdbfe',
+                  ? '#2F6BFF'
+                  : '#C7D7FF',
             },
           ]}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <ImageLoading
-              source={{ uri: item.thumbnailUrl }}
-              style={styles.activeThumb}
-            />
+            <ImageLoading source={{ uri: item.thumbnailUrl }} style={styles.activeThumb} />
             <View style={{ flex: 1, marginLeft: 10 }}>
               <Text
                 style={[
@@ -224,11 +215,11 @@ function DownloadsTab() {
                   {
                     color: isPaused
                       ? isDark
-                        ? '#fef3c7'
+                        ? '#dbeafe'
                         : '#92400e'
                       : isDark
-                        ? '#ffffff'
-                        : '#1e3a8a',
+                        ? '#F5F7FA'
+                        : '#22252E',
                   },
                 ]}
                 numberOfLines={1}>
@@ -240,11 +231,11 @@ function DownloadsTab() {
                   {
                     color: isPaused
                       ? isDark
-                        ? '#fcd34d'
-                        : '#b45309'
+                        ? '#7FB0FF'
+                        : '#1D4ED8'
                       : isDark
-                        ? '#93c5fd'
-                        : '#3b82f6',
+                        ? '#7FB0FF'
+                        : '#1D4ED8',
                   },
                 ]}
                 numberOfLines={1}>
@@ -255,8 +246,8 @@ function DownloadsTab() {
                   styles.progressBarWrapper,
                   {
                     backgroundColor: isPaused
-                      ? 'rgba(245, 158, 11, 0.22)'
-                      : 'rgba(59, 130, 246, 0.2)',
+                      ? 'rgba(47, 107, 255, 0.22)'
+                      : 'rgba(47, 107, 255, 0.2)',
                   },
                 ]}>
                 <View
@@ -264,17 +255,14 @@ function DownloadsTab() {
                     styles.progressBarFill,
                     {
                       width: `${Math.max(4, item.progressPercent)}%`,
-                      backgroundColor: isPaused ? '#f59e0b' : '#3b82f6',
+                      backgroundColor: isPaused ? '#2F6BFF' : '#2F6BFF',
                     },
                   ]}
                 />
               </View>
               <View style={styles.progressInfoRow}>
                 <Text
-                  style={[
-                    styles.progressPercentText,
-                    { color: isPaused ? '#f59e0b' : '#3b82f6' },
-                  ]}>
+                  style={[styles.progressPercentText, { color: isPaused ? '#2F6BFF' : '#2F6BFF' }]}>
                   {statusText}
                 </Text>
                 <Text style={styles.progressBytesText}>
@@ -296,13 +284,13 @@ function DownloadsTab() {
                   {
                     backgroundColor: isPaused
                       ? 'rgba(16, 185, 129, 0.16)'
-                      : 'rgba(245, 158, 11, 0.16)',
+                      : 'rgba(47, 107, 255, 0.16)',
                   },
                 ]}>
                 <Icon
                   name={isPaused ? 'play' : 'pause'}
                   size={18}
-                  color={isPaused ? '#10b981' : '#f59e0b'}
+                  color={isPaused ? '#10b981' : '#2F6BFF'}
                 />
               </TouchableOpacity>
               <TouchableOpacity
@@ -329,8 +317,8 @@ function DownloadsTab() {
           style={[
             styles.groupCard,
             {
-              backgroundColor: isDark ? '#1a1a1a' : '#ffffff',
-              borderColor: isDark ? '#2a2a2a' : '#e5e7eb',
+              backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+              borderColor: isDark ? '#22252E' : '#DEE2E8',
             },
           ]}>
           <TouchableOpacity
@@ -352,9 +340,7 @@ function DownloadsTab() {
               <View style={styles.groupMetaRow}>
                 {group.sources.map(src => (
                   <View key={src} style={styles.sourceBadge}>
-                    <Text style={styles.sourceBadgeText}>
-                      {formatSourceLabel(src)}
-                    </Text>
+                    <Text style={styles.sourceBadgeText}>{formatSourceLabel(src)}</Text>
                   </View>
                 ))}
                 <Text style={styles.groupTotalSizeText}>
@@ -365,12 +351,7 @@ function DownloadsTab() {
               {group.lastPositionEp?.lastPositionSeconds &&
               group.lastPositionEp.lastPositionSeconds > 5 ? (
                 <View style={styles.resumeInfoRow}>
-                  <Icon
-                    name="clock-outline"
-                    size={12}
-                    color="#3b82f6"
-                    style={{ marginRight: 4 }}
-                  />
+                  <Icon name="clock-outline" size={12} color="#2F6BFF" style={{ marginRight: 4 }} />
                   <Text style={styles.resumeInfoText} numberOfLines={1}>
                     {t('offline.resumeAt', {
                       time: `${group.lastPositionEp.episodeTitle} (${formatSeconds(group.lastPositionEp.lastPositionSeconds)})`,
@@ -392,7 +373,7 @@ function DownloadsTab() {
                 onPress={() => handleDeleteGroup(group)}
                 style={styles.deleteGroupBtn}
                 hitSlop={6}>
-                <Icon name="delete-outline" size={20} color="#ff4d4d" />
+                <Icon name="delete-outline" size={20} color="#F87171" />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -402,7 +383,7 @@ function DownloadsTab() {
                 <Icon
                   name={isExpanded ? 'chevron-up' : 'chevron-down'}
                   size={24}
-                  color={isDark ? '#9ca3af' : '#6b7280'}
+                  color={isDark ? '#A7AEBB' : '#4F5663'}
                 />
               </TouchableOpacity>
             </View>
@@ -413,14 +394,13 @@ function DownloadsTab() {
             <View
               style={[
                 styles.episodesListContainer,
-                { borderTopColor: isDark ? '#262626' : '#f1f5f9' },
+                { borderTopColor: isDark ? '#22252E' : '#EEF0F4' },
               ]}>
               {group.slots.map(slot => {
                 return (
                   <View key={slot.slotKey} style={styles.slotGroupWrap}>
                     {slot.variants.map((ep, vIdx) => {
-                      const isResume =
-                        ep.lastPositionSeconds && ep.lastPositionSeconds > 5;
+                      const isResume = ep.lastPositionSeconds && ep.lastPositionSeconds > 5;
                       const showSlotTitle = vIdx === 0;
                       return (
                         <TouchableOpacity
@@ -429,24 +409,26 @@ function DownloadsTab() {
                           style={[
                             styles.episodeRow,
                             {
-                              backgroundColor: isDark ? '#202020' : '#f8fafc',
-                              borderColor: isDark ? '#2b2b2b' : '#e2e8f0',
+                              backgroundColor: isDark ? '#202020' : '#FFFFFF',
+                              borderColor: isDark ? '#22252E' : '#DEE2E8',
                             },
                           ]}>
                           <View style={styles.epPlayIconWrapper}>
-                            <Icon
-                              name="play-circle-outline"
-                              size={20}
-                              color="#3b82f6"
-                            />
+                            <Icon name="play-circle-outline" size={20} color="#2F6BFF" />
                           </View>
 
                           <View style={styles.epDetailWrapper}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5 }}>
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                                gap: 5,
+                              }}>
                               <Text
                                 style={[
                                   styles.epTitleText,
-                                  { color: isDark ? '#f3f4f6' : '#1e293b' },
+                                  { color: isDark ? '#F5F7FA' : '#08090C' },
                                 ]}
                                 numberOfLines={1}>
                                 {showSlotTitle
@@ -460,15 +442,13 @@ function DownloadsTab() {
                                 style={[
                                   styles.epSourcePill,
                                   {
-                                    backgroundColor: isDark
-                                      ? '#2c3140'
-                                      : '#e2e8f0',
+                                    backgroundColor: isDark ? '#2c3140' : '#DEE2E8',
                                   },
                                 ]}>
                                 <Text
                                   style={[
                                     styles.epSourcePillText,
-                                    { color: isDark ? '#cbd5e1' : '#334155' },
+                                    { color: isDark ? '#A7AEBB' : '#4F5663' },
                                   ]}>
                                   {formatSourceLabel(ep.source)}
                                 </Text>
@@ -488,7 +468,9 @@ function DownloadsTab() {
                                 <>
                                   <Text style={styles.epDot}>•</Text>
                                   <Text style={styles.epResumeText}>
-                                    {t('offline.resumeAt', { time: formatSeconds(ep.lastPositionSeconds!) })}
+                                    {t('offline.resumeAt', {
+                                      time: formatSeconds(ep.lastPositionSeconds!),
+                                    })}
                                   </Text>
                                 </>
                               )}
@@ -527,15 +509,27 @@ function DownloadsTab() {
   return (
     <View style={{ flex: 1 }}>
       {(groupedAnime.length > 0 || activeDownloads.length > 0) && (
-        <View style={styles.storageHeader}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginHorizontal: spacing.md,
+            marginTop: spacing.sm,
+            marginBottom: spacing.xs,
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm,
+            borderRadius: radius.md,
+            backgroundColor: colors.surface2,
+          }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
             <Icon
               name="cellphone-check"
-              size={18}
-              color="#10b981"
-              style={{ marginRight: 6 }}
+              size={17}
+              color={colors.success}
+              style={{ marginRight: 7 }}
             />
-            <Text style={[globalStyles.text, { fontSize: 13 }]}>
+            <Text style={[globalStyles.text, { fontSize: 12.5, fontWeight: '500' }]}>
               {t('offline.storageSummary', {
                 animeCount: groupedAnime.length,
                 epCount: totalUniqueEpisodes,
@@ -543,8 +537,8 @@ function DownloadsTab() {
               })}
             </Text>
           </View>
-          <TouchableOpacity onPress={handleDeleteAll} hitSlop={6}>
-            <Text style={{ color: '#ef4444', fontSize: 12, fontWeight: '600' }}>
+          <TouchableOpacity onPress={handleDeleteAll} hitSlop={8}>
+            <Text style={{ color: colors.danger, fontSize: 12, fontWeight: '600' }}>
               {t('offline.deleteAllBtn')}
             </Text>
           </TouchableOpacity>
@@ -553,7 +547,7 @@ function DownloadsTab() {
 
       {downloadingItems.length > 0 && (
         <View style={{ paddingHorizontal: 12, marginBottom: 8 }}>
-          <Text style={[globalStyles.text, styles.activeHeaderTitle]}>
+          <Text style={[globalStyles.text, styles.activeHeaderTitle, { color: colors.accentText }]}>
             {t('offline.activeDownloads', { count: downloadingItems.length })}
           </Text>
           {downloadingItems.map(renderDownloadCard)}
@@ -562,7 +556,7 @@ function DownloadsTab() {
 
       {pausedItems.length > 0 && (
         <View style={{ paddingHorizontal: 12, marginBottom: 8 }}>
-          <Text style={[globalStyles.text, styles.pausedHeaderTitle]}>
+          <Text style={[globalStyles.text, styles.pausedHeaderTitle, { color: colors.accentText }]}>
             {t('offline.pausedDownloads', { count: pausedItems.length })}
           </Text>
           {pausedItems.map(renderDownloadCard)}
@@ -570,14 +564,12 @@ function DownloadsTab() {
       )}
 
       {groupedAnime.length === 0 && activeDownloads.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Icon name="cloud-download-outline" size={64} color="#888" />
-          <Text style={[globalStyles.text, styles.emptyTitle]}>
-            {t('offline.emptyTitle')}
-          </Text>
-          <Text style={styles.emptySubtitle}>
-            {t('offline.emptyDesc')}
-          </Text>
+        <View style={{ flex: 1, paddingTop: 64 }}>
+          <EmptyState
+            icon="cloud-download-outline"
+            title={t('offline.emptyTitle')}
+            message={t('offline.emptyDesc')}
+          />
         </View>
       ) : (
         <FlashList
@@ -602,14 +594,14 @@ const styles = StyleSheet.create({
   },
   activeHeaderTitle: {
     fontSize: 13,
-    fontWeight: '700',
-    color: '#3b82f6',
+    fontWeight: '600',
+    color: '#2F6BFF',
     marginBottom: 6,
   },
   pausedHeaderTitle: {
     fontSize: 13,
-    fontWeight: '700',
-    color: '#f59e0b',
+    fontWeight: '600',
+    color: '#2F6BFF',
     marginBottom: 6,
   },
   activeCard: {
@@ -625,7 +617,7 @@ const styles = StyleSheet.create({
   },
   activeTitle: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   activeSubtitle: {
     fontSize: 11,
@@ -649,7 +641,7 @@ const styles = StyleSheet.create({
   },
   progressPercentText: {
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   progressBytesText: {
     fontSize: 10,
@@ -701,7 +693,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 3,
     right: 3,
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#2F6BFF',
     borderRadius: 4,
     paddingHorizontal: 4,
     paddingVertical: 1,
@@ -709,7 +701,7 @@ const styles = StyleSheet.create({
   epCountText: {
     color: '#fff',
     fontSize: 9,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   groupHeaderInfo: {
     flex: 1,
@@ -717,7 +709,7 @@ const styles = StyleSheet.create({
   },
   groupAnimeTitle: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   groupMetaRow: {
     flexDirection: 'row',
@@ -727,15 +719,15 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   sourceBadge: {
-    backgroundColor: 'rgba(59, 130, 246, 0.15)',
+    backgroundColor: 'rgba(47, 107, 255, 0.15)',
     borderRadius: 4,
     paddingHorizontal: 6,
     paddingVertical: 1,
   },
   sourceBadgeText: {
     fontSize: 10,
-    fontWeight: '700',
-    color: '#3b82f6',
+    fontWeight: '600',
+    color: '#2F6BFF',
   },
   groupTotalSizeText: {
     fontSize: 11,
@@ -749,7 +741,7 @@ const styles = StyleSheet.create({
   },
   resumeInfoText: {
     fontSize: 11,
-    color: '#3b82f6',
+    color: '#2F6BFF',
     fontWeight: '600',
   },
   groupActions: {
@@ -759,7 +751,7 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
   playMainBtn: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#2F6BFF',
     width: 32,
     height: 32,
     borderRadius: 16,
@@ -813,7 +805,7 @@ const styles = StyleSheet.create({
   resPillText: {
     color: '#ffffff',
     fontSize: 9,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   epSourcePill: {
     borderRadius: 4,
@@ -822,7 +814,7 @@ const styles = StyleSheet.create({
   },
   epSourcePillText: {
     fontSize: 9,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   epSizeText: {
     fontSize: 11,
@@ -835,7 +827,7 @@ const styles = StyleSheet.create({
   },
   epResumeText: {
     fontSize: 11,
-    color: '#3b82f6',
+    color: '#2F6BFF',
     fontWeight: '600',
   },
   epDeleteBtn: {
@@ -851,7 +843,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
     marginTop: 16,
     textAlign: 'center',
   },

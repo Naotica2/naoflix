@@ -12,6 +12,7 @@ interface HistoryAdditionalData {
   resolution: string;
   lastDuration: number;
   seriesLink?: string;
+  episodeThumbnail?: string;
 }
 
 export type { HistoryJSON, HistoryAdditionalData };

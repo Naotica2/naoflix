@@ -10,6 +10,9 @@ import { ForumCategory, ForumLinkedMedia, ForumPost } from './forum';
 
 type HomeNavigator = {
   HomePage: undefined;
+  AnimePage: undefined;
+  FilmPage: undefined;
+  KomikPage: undefined;
   BrowsePage: undefined;
   ForumPage:
     | {
@@ -131,6 +134,7 @@ type RootStackNavigator = {
   EditProfile: undefined;
   UserProfile: { userId: string };
   SearchUsers: undefined;
+  Search: undefined;
   FollowList: { userId: string; initialTab: 'Followers' | 'Following' };
   FilmDetail: {
     data: FilmSearchItem;
@@ -150,6 +154,7 @@ type RootStackNavigator = {
     historyData?: { lastDuration?: number; resolution?: string };
     roomId?: string;
     isGuest?: boolean;
+    description?: string;
   };
   DMChat: {
     channelId: string;

@@ -316,7 +316,7 @@ function VideoPlayer({
       play: () => {
         player.play();
         setPaused(false);
-      }
+      },
     }),
     [player, currentDurationSecond, seekBarProgress],
   );
@@ -329,7 +329,9 @@ function VideoPlayer({
     if (disableControls) return;
     player.currentTime = duration;
     if (!paused) {
-      try { player.play(); } catch { }
+      try {
+        player.play();
+      } catch {}
     }
     onPlayingChange?.(!paused, duration);
   };
@@ -357,10 +359,21 @@ function VideoPlayer({
     currentDurationSecond.set(rewind);
     seekBarProgress.set(rewind / totalDurationSecond.get());
     if (!paused) {
-      try { player.play(); } catch { }
+      try {
+        player.play();
+      } catch {}
     }
     onPlayingChange?.(!paused, rewind);
-  }, [currentDurationSecond, player, seekBarProgress, totalDurationSecond, paused, disableControls, onPlayingChange, startAutoHideTimer]);
+  }, [
+    currentDurationSecond,
+    player,
+    seekBarProgress,
+    totalDurationSecond,
+    paused,
+    disableControls,
+    onPlayingChange,
+    startAutoHideTimer,
+  ]);
 
   const onForward = useCallback(() => {
     if (disableControls) return;
@@ -370,10 +383,21 @@ function VideoPlayer({
     currentDurationSecond.set(forward);
     seekBarProgress.set(forward / totalDurationSecond.get());
     if (!paused) {
-      try { player.play(); } catch { }
+      try {
+        player.play();
+      } catch {}
     }
     onPlayingChange?.(!paused, forward);
-  }, [currentDurationSecond, player, seekBarProgress, totalDurationSecond, paused, disableControls, onPlayingChange, startAutoHideTimer]);
+  }, [
+    currentDurationSecond,
+    player,
+    seekBarProgress,
+    totalDurationSecond,
+    paused,
+    disableControls,
+    onPlayingChange,
+    startAutoHideTimer,
+  ]);
 
   const onPlayPausePressed = useCallback(() => {
     if (disableControls) return;
@@ -426,7 +450,7 @@ function VideoPlayer({
       if (AppState.currentState === 'active' && !paused) {
         try {
           player.play();
-        } catch { }
+        } catch {}
         setPaused(false);
       }
     }, 100);
@@ -719,7 +743,10 @@ function CenterControl({
       }}>
       {/* Im wrapping the TouchableOpacity in "View" with onStartShouldSetResponder because RNGH's Touchables still execute the parent "Pressable" pressIn/Out */}
       {showNextPrevButtons && !disableControls && (
-        <TouchableOpacity onPress={onPrevEp} disabled={disablePrevEp} style={{ borderRadius: 50, opacity: disablePrevEp ? 0.3 : 1 }}>
+        <TouchableOpacity
+          onPress={onPrevEp}
+          disabled={disablePrevEp}
+          style={{ borderRadius: 50, opacity: disablePrevEp ? 0.3 : 1 }}>
           <Icons name="skip-previous" size={ICON_SIZE - 5} color={'white'} />
         </TouchableOpacity>
       )}
@@ -765,7 +792,10 @@ function CenterControl({
       )}
 
       {showNextPrevButtons && !disableControls && (
-        <TouchableOpacity onPress={onNextEp} disabled={disableNextEp} style={{ borderRadius: 50, opacity: disableNextEp ? 0.3 : 1 }}>
+        <TouchableOpacity
+          onPress={onNextEp}
+          disabled={disableNextEp}
+          style={{ borderRadius: 50, opacity: disableNextEp ? 0.3 : 1 }}>
           <Icons name="skip-next" size={ICON_SIZE - 5} color={'white'} />
         </TouchableOpacity>
       )}

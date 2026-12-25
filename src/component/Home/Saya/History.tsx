@@ -67,13 +67,16 @@ function History(props: Props) {
 
   const filteredData = useMemo(
     () =>
-      data.filter(item =>
-        item && typeof item === 'string' && item
-          .split(':')
-          .slice(1, -2)
-          .join(':')
-          .toLowerCase()
-          .includes(searchKeywordDeferred.toLowerCase()),
+      data.filter(
+        item =>
+          item &&
+          typeof item === 'string' &&
+          item
+            .split(':')
+            .slice(1, -2)
+            .join(':')
+            .toLowerCase()
+            .includes(searchKeywordDeferred.toLowerCase()),
       ),
     [searchKeywordDeferred, data],
   );
@@ -181,7 +184,14 @@ function History(props: Props) {
           </Text>
         </View>
       ) : null,
-    [data.length, filteredData.length, globalStyles.text, searchKeywordDeferred, styles.searchKeywordText, t],
+    [
+      data.length,
+      filteredData.length,
+      globalStyles.text,
+      searchKeywordDeferred,
+      styles.searchKeywordText,
+      t,
+    ],
   );
 
   const emptyComponent = useMemo(
@@ -364,10 +374,16 @@ const RenderList = memo(function RenderList({
                   </Text>
                 </View>
               )}
-              {(!!item?.isMovie || !!item?.link?.startsWith('film://') || (typeof item?.episode === 'string' && /S\d+E\d+/i.test(item.episode))) && (
+              {(!!item?.isMovie ||
+                !!item?.link?.startsWith('film://') ||
+                (typeof item?.episode === 'string' && /S\d+E\d+/i.test(item.episode))) && (
                 <View
                   style={{
-                    backgroundColor: (item?.link?.includes('se=') || (typeof item?.episode === 'string' && /S\d+E\d+/i.test(item.episode))) ? '#f59e0b' : '#ff7300',
+                    backgroundColor:
+                      item?.link?.includes('se=') ||
+                      (typeof item?.episode === 'string' && /S\d+E\d+/i.test(item.episode))
+                        ? '#2F6BFF'
+                        : '#ff7300',
                     borderRadius: 4,
                     paddingHorizontal: 6,
                     paddingVertical: 2,
@@ -377,7 +393,10 @@ const RenderList = memo(function RenderList({
                       styles.listEpisode,
                       { color: '#ffffff', fontWeight: 'bold', fontSize: 12 },
                     ]}>
-                    {(item?.link?.includes('se=') || (typeof item?.episode === 'string' && /S\d+E\d+/i.test(item.episode))) ? t('lists.tvSeriesTag') : t('lists.movieTag')}
+                    {item?.link?.includes('se=') ||
+                    (typeof item?.episode === 'string' && /S\d+E\d+/i.test(item.episode))
+                      ? t('lists.tvSeriesTag')
+                      : t('lists.movieTag')}
                   </Text>
                 </View>
               )}
@@ -398,7 +417,8 @@ const RenderList = memo(function RenderList({
                   </Text>
                 </View>
               )}
-              {(URL.parse(item?.link ?? '').hostname!?.includes('idlix') || URL.parse(item?.link ?? '').hostname!?.includes('lk21')) && (
+              {(URL.parse(item?.link ?? '').hostname!?.includes('idlix') ||
+                URL.parse(item?.link ?? '').hostname!?.includes('lk21')) && (
                 <View
                   style={{
                     backgroundColor: '#1565c0',
@@ -415,9 +435,7 @@ const RenderList = memo(function RenderList({
                   </Text>
                 </View>
               )}
-              {item?.episode && (
-                <Text style={styles.listEpisode}>{item.episode}</Text>
-              )}
+              {item?.episode && <Text style={styles.listEpisode}>{item.episode}</Text>}
             </View>
           </View>
 
@@ -477,7 +495,7 @@ function useStyles() {
           borderRadius: 100,
           backgroundColor: 'rgb(0, 47, 109)',
           elevation: 3,
-          shadowColor: 'white',
+          shadowColor: '#000000',
         },
         scrollToTopIcon: {
           flex: 1,
@@ -488,9 +506,9 @@ function useStyles() {
           flexDirection: 'row',
           marginVertical: 4,
           marginHorizontal: 12,
-          backgroundColor: isDark ? '#1a1a1a' : '#fff',
+          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
           borderWidth: 1,
-          borderColor: isDark ? '#2a2a2a' : '#e0e0e0',
+          borderColor: isDark ? '#22252E' : '#EEF0F4',
           borderRadius: 12,
           elevation: 0,
         },
@@ -545,7 +563,7 @@ function useStyles() {
         },
         deleteContainer: {},
         deleteButton: {
-          backgroundColor: '#ff4d4d',
+          backgroundColor: '#F87171',
           borderRadius: 6,
           padding: 4,
         },
@@ -559,7 +577,7 @@ function useStyles() {
         },
         searchInputView: {
           height: 44,
-          backgroundColor: isDark ? '#1a1a1a' : '#f0f0f0',
+          backgroundColor: isDark ? '#0E1014' : '#EEF0F4',
           borderRadius: 22,
           margin: 12,
           paddingHorizontal: 16,

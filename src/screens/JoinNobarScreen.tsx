@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, useColorScheme } from 'react-native';
+import { View, ActivityIndicator } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackNavigator } from '../types/navigation';
 import { useAuth } from '../misc/AuthContext';
 import { tSync, useLanguage } from '../misc/LanguageContext';
 import { supabase } from '../config/supabaseClient';
-import Icon from '@react-native-vector-icons/fontawesome';
 import AnimeAPI from '../utils/AnimeAPI';
 import { fetchLatestAnimeIndoDomain } from '../utils/scrapers/animeindo';
+import { AppBar, AppText, EmptyState, useTheme } from '../ui';
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'JoinNobar'>;
 
@@ -28,6 +28,7 @@ export default function JoinNobarScreen({ route, navigation }: Props) {
   );
   const { user } = useAuth();
   const { t } = useLanguage();
+  const { colors } = useTheme();
   const [error, setError] = useState<string | null>(null);
   const resolvedRef = useRef(false);
 
@@ -142,8 +143,6 @@ export default function JoinNobarScreen({ route, navigation }: Props) {
     };
   }, [user, resolvedRoomId, navigation]);
 
-  const isDark = useColorScheme() === 'dark';
-
   const handleBack = () => {
     if (navigation.canGoBack()) {
       navigation.goBack();
@@ -154,80 +153,50 @@ export default function JoinNobarScreen({ route, navigation }: Props) {
 
   if (error === 'auth_required') {
     return (
-      <View style={[styles.container, { backgroundColor: isDark ? '#0f0f0f' : '#ffffff' }]}>
-        <Icon name="lock" size={60} color="#ff4444" style={{ marginBottom: 20 }} />
-        <Text style={[styles.title, { color: isDark ? '#ffffff' : '#1f2937' }]}>
-          {t('auth.loginRequiredTitle')}
-        </Text>
-        <Text style={[styles.subtitle, { color: isDark ? '#aaaaaa' : '#4b5563' }]}>
-          {t('auth.loginRequiredNobar')}
-        </Text>
-        <Text style={styles.loginBtn} onPress={() => navigation.replace('LoginScreen')}>
-          {t('auth.loginNow')}
-        </Text>
+      <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+        <AppBar showBack onBack={handleBack} />
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          <EmptyState
+            icon="lock-outline"
+            title={t('auth.loginRequiredTitle')}
+            message={t('auth.loginRequiredNobar')}
+            actionLabel={t('auth.loginNow')}
+            onAction={() => navigation.replace('LoginScreen')}
+          />
+        </View>
       </View>
     );
   }
 
   if (error) {
     return (
-      <View style={[styles.container, { backgroundColor: isDark ? '#0f0f0f' : '#ffffff' }]}>
-        <Icon name="exclamation-triangle" size={54} color="#ef4444" style={{ marginBottom: 16 }} />
-        <Text style={[styles.title, { color: isDark ? '#ffffff' : '#1f2937' }]}>
-          {t('common.error')}
-        </Text>
-        <Text style={[styles.subtitle, { color: isDark ? '#aaaaaa' : '#4b5563' }]}>
-          {error}
-        </Text>
-        <Text style={styles.loginBtn} onPress={handleBack}>
-          {t('common.back')}
-        </Text>
+      <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+        <AppBar showBack onBack={handleBack} />
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          <EmptyState
+            icon="alert-circle-outline"
+            title={t('common.error')}
+            message={error}
+            actionLabel={t('common.back')}
+            onAction={handleBack}
+          />
+        </View>
       </View>
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: isDark ? '#0f0f0f' : '#ffffff' }]}>
-      <ActivityIndicator size="large" color="#6366f1" />
-      <Text style={[styles.loadingText, { color: isDark ? '#ffffff' : '#1f2937' }]}>
-        {t('utils.connecting')}
-      </Text>
-      <Text style={[styles.subtitle, { color: isDark ? '#aaaaaa' : '#4b5563' }]}>
-        {t('nobar.roomCodeLabel')}: {resolvedRoomId}
-      </Text>
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <AppBar showBack onBack={handleBack} title={t('nobar.joinTitle')} />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <ActivityIndicator size="large" color={colors.accent} />
+        <AppText variant="section" style={{ marginTop: 16 }}>
+          {t('utils.connecting')}
+        </AppText>
+        <AppText variant="body" color="secondary" style={{ marginTop: 6, textAlign: 'center' }}>
+          {t('nobar.roomCodeLabel')}: {resolvedRoomId}
+        </AppText>
+      </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#000',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#fff',
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#aaa',
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  loadingText: {
-    fontSize: 16,
-    color: '#fff',
-    marginTop: 16,
-  },
-  loginBtn: {
-    color: '#6366f1',
-    fontSize: 16,
-    fontWeight: '600',
-    padding: 10,
-  },
-});

@@ -123,15 +123,21 @@ function fetchAnilistCover(cleanTitle: string): Promise<string | null> {
 }
 
 const ImageLoading = (
-  props: ImageProps & { children?: React.ReactNode; displayLoading?: boolean; fallbackSearchTitle?: string },
+  props: ImageProps & {
+    children?: React.ReactNode;
+    displayLoading?: boolean;
+    fallbackSearchTitle?: string;
+  },
 ) => {
-  const { source, style, children, displayLoading = true, fallbackSearchTitle, ...restProps } = props;
   const {
-    resizeMode,
-    fadeDuration,
-    onError: propOnError,
-    ...expoSafeProps
-  } = restProps as any;
+    source,
+    style,
+    children,
+    displayLoading = true,
+    fallbackSearchTitle,
+    ...restProps
+  } = props;
+  const { resizeMode, fadeDuration, onError: propOnError, ...expoSafeProps } = restProps as any;
 
   const sourceKey = useMemo(() => {
     if (!source) return '';
@@ -199,24 +205,26 @@ const ImageLoading = (
 
     const computedHeaders: Record<string, string> = { ...baseSourceObj.headers };
 
-    if (baseSourceObj.uri && typeof baseSourceObj.uri === 'string' && !computedHeaders['Referer']) {
+    if (baseSourceObj.uri && typeof baseSourceObj.uri === 'string' && !computedHeaders.Referer) {
       const uri = baseSourceObj.uri.toLowerCase();
       if (uri.includes('.hdslb.com') || uri.includes('bilibili')) {
-        computedHeaders['Referer'] = 'https://www.bilibili.tv/';
+        computedHeaders.Referer = 'https://www.bilibili.tv/';
       } else if (uri.includes('komiku')) {
-        computedHeaders['Referer'] = 'https://komiku.id/';
+        computedHeaders.Referer = 'https://komiku.id/';
       } else if (uri.includes('komikindo')) {
-        computedHeaders['Referer'] = 'https://komikindo.ch/';
+        computedHeaders.Referer = 'https://komikindo.sh/';
+      } else if (uri.includes('bacakomik')) {
+        computedHeaders.Referer = 'https://bacakomik.cx/';
       } else if (uri.includes('cdn-nyaa') || uri.includes('luvyaa')) {
-        computedHeaders['Referer'] = 'https://v6.luvyaa.co/';
+        computedHeaders.Referer = 'https://v6.luvyaa.co/';
       } else if (uri.includes('komikcast') || uri.includes('berkasdrive.com')) {
-        computedHeaders['Referer'] = getKomikcastBase() + '/';
+        computedHeaders.Referer = getKomikcastBase() + '/';
       } else if (uri.includes('shinigami') || uri.includes('shngm')) {
-        computedHeaders['Referer'] = 'https://s1.shinigami.mx/';
+        computedHeaders.Referer = 'https://s1.shinigami.mx/';
       } else if (uri.includes('movie-box') || uri.includes('tmdb')) {
-        computedHeaders['Referer'] = 'https://movie-box.co/';
+        computedHeaders.Referer = 'https://movie-box.co/';
       } else if (uri.includes('nimegami')) {
-        computedHeaders['Referer'] = 'https://nimegami.id/';
+        computedHeaders.Referer = 'https://nimegami.id/';
       } else if (uri.includes('animekita') || uri.includes('animeverse')) {
         computedHeaders['User-Agent'] =
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
@@ -228,9 +236,9 @@ const ImageLoading = (
         uri.includes('hare.my.id') ||
         uri.includes('odpass')
       ) {
-        computedHeaders['Referer'] = BASE.url + '/';
+        computedHeaders.Referer = BASE.url + '/';
       } else if (uri.includes('myanimelist.net')) {
-        computedHeaders['Referer'] = 'https://myanimelist.net/';
+        computedHeaders.Referer = 'https://myanimelist.net/';
         computedHeaders['User-Agent'] =
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
       }
@@ -296,7 +304,10 @@ const ImageLoading = (
   }, [effectiveOverrideUri, resolvedSource]);
 
   const finalUri =
-    finalSource && typeof finalSource === 'object' && !Array.isArray(finalSource) && 'uri' in finalSource
+    finalSource &&
+    typeof finalSource === 'object' &&
+    !Array.isArray(finalSource) &&
+    'uri' in finalSource
       ? (finalSource as { uri?: string }).uri
       : undefined;
 
@@ -310,12 +321,7 @@ const ImageLoading = (
           : 'cover';
 
   return (
-    <View
-      style={[
-        displayLoading ? styles.loadingSurface : null,
-        style,
-        styles.imageBackground,
-      ]}>
+    <View style={[displayLoading ? styles.loadingSurface : null, style, styles.imageBackground]}>
       {finalSource ? (
         ExpoImageComponent && finalUri && resizeMode !== 'repeat' ? (
           <ExpoImageComponent

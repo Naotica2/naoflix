@@ -76,8 +76,7 @@ export class DatabaseManager {
       extensionPreferences:
         (await this.get('extensionPreferences')) ?? defaultDatabaseValue.extensionPreferences,
       local_exp: (await this.get('local_exp')) ?? defaultDatabaseValue.local_exp,
-      enableForumChat:
-        (await this.get('enableForumChat')) ?? defaultDatabaseValue.enableForumChat,
+      enableForumChat: (await this.get('enableForumChat')) ?? defaultDatabaseValue.enableForumChat,
       last_announcement_hash:
         (await this.get('last_announcement_hash')) ?? defaultDatabaseValue.last_announcement_hash,
       remoteConfig: (await this.get('remoteConfig')) ?? defaultDatabaseValue.remoteConfig,
@@ -88,8 +87,7 @@ export class DatabaseManager {
       homeShowDonghua: (await this.get('homeShowDonghua')) ?? defaultDatabaseValue.homeShowDonghua,
       offlineAnimeList:
         (await this.get('offlineAnimeList')) ?? defaultDatabaseValue.offlineAnimeList,
-      pausedDownloads:
-        (await this.get('pausedDownloads')) ?? defaultDatabaseValue.pausedDownloads,
+      pausedDownloads: (await this.get('pausedDownloads')) ?? defaultDatabaseValue.pausedDownloads,
       language: (await this.get('language')) ?? defaultDatabaseValue.language,
       luvyaa_hide_adult:
         (await this.get('luvyaa_hide_adult')) ?? defaultDatabaseValue.luvyaa_hide_adult,
@@ -148,8 +146,7 @@ export function useModifiedKeyValueIfFocused<T>(
           return;
         }
         setModifiedValue(modifyFuncRef.current(value));
-      } catch {
-      }
+      } catch {}
     }, [value, fallback]),
   );
   return modifiedValue;

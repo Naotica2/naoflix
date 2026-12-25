@@ -1,35 +1,24 @@
-import { Dropdown, IDropdownRef } from '@pirles/react-native-element-dropdown';
-import Icon, { FontAwesomeIconName } from '@react-native-vector-icons/fontawesome';
+import MDIcon from '@react-native-vector-icons/material-design-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Buffer } from 'buffer/';
 import { reloadAppAsync } from 'expo';
 import * as DocumentPicker from 'expo-document-picker';
 import { AudioMixingMode } from 'expo-video';
 import moment from 'moment';
-import { JSX, memo, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import {
   Appearance,
   ColorSchemeName,
   Linking,
   PermissionsAndroid,
   Platform,
+  Pressable,
   ScrollView,
-  StyleSheet,
-  Text,
+  Switch,
   View,
 } from 'react-native';
 import RNFetchBlob from 'react-native-blob-util';
-import {
-  ActivityIndicator,
-  Divider,
-  List,
-  Modal,
-  Portal,
-  Surface,
-  Switch,
-  TouchableRipple,
-  useTheme,
-} from 'react-native-paper';
+import { ActivityIndicator, Modal, Portal } from 'react-native-paper';
 import { useSharedValue } from 'react-native-reanimated';
 import { createDocument } from 'react-native-saf-x';
 import defaultDatabaseValue from '../../../misc/defaultDatabaseValue.json';
@@ -37,6 +26,7 @@ import { AppLanguage, useLanguage } from '../../../misc/LanguageContext';
 import { HistoryItemKey } from '../../../types/databaseTarget';
 import { HistoryJSON } from '../../../types/historyJSON';
 import { UtilsStackNavigator } from '../../../types/navigation';
+import { AppBar, AppText, ListRow, Sheet, Surface, useTheme } from '../../../ui';
 import watchLaterJSON from '../../../types/watchLaterJSON';
 import {
   DANGER_MIGRATE_OLD_HISTORY,
@@ -58,16 +48,6 @@ type BackupJSON = Omit<typeof defaultDatabaseValue, 'historyKeyCollectionsOrder'
   history: string;
 };
 
-interface SettingsData {
-  key: string;
-  title: string;
-  description: string;
-  iconName: FontAwesomeIconName;
-  iconColor?: string;
-  rightComponent?: JSX.Element;
-  handler: () => any;
-}
-
 type Props = NativeStackScreenProps<UtilsStackNavigator, 'Setting'>;
 
 function safeParseArray<T = any>(raw: unknown): T[] {
@@ -81,22 +61,17 @@ function safeParseArray<T = any>(raw: unknown): T[] {
 }
 
 function Setting(_props: Props) {
-  const theme = useTheme();
+  const { colors, spacing } = useTheme();
   const { language, setLanguage, t } = useLanguage();
 
   const enableBatteryTimeInfo = useKeyValueIfFocused('enableBatteryTimeInfo');
-
-  const languageDropdown = useRef<IDropdownRef>(null);
 
   const appTheme = useKeyValueIfFocused('colorScheme');
   // Fall back to 'auto' so the dropdown always reflects the effective scheme
   // (matching the DB default in defaultDatabaseValue.json) instead of showing
   // an empty placeholder when the key has not been written yet.
   const appThemeValue = appTheme === 'light' || appTheme === 'dark' ? appTheme : 'auto';
-  const appThemeDropdown = useRef<IDropdownRef>(null);
-
   const audioMixingMode = useKeyValueIfFocused('audioMixingMode');
-  const AMMDropdown = useRef<IDropdownRef>(null);
 
   const batteryTimeInfoSwitch = enableBatteryTimeInfo === 'true';
   const batteryTimeSwitchHandler = useCallback(() => {
@@ -124,6 +99,7 @@ function Setting(_props: Props) {
   }, [forumChatSwitch]);
 
   const [modalVisible, setModalVisible] = useState(false);
+  const [picker, setPicker] = useState<'language' | 'theme' | 'audio' | null>(null);
   const modalText = useSharedValue('');
 
   const dropdownLanguageData = useMemo<{ label: string; value: AppLanguage }[]>(
@@ -174,8 +150,7 @@ function Setting(_props: Props) {
         }
       }
 
-      const fileuri =
-        'NaoFlix_backup_' + moment().format('YYYY-MM-DD_HH-mm-ss') + '.naoflix.txt';
+      const fileuri = 'NaoFlix_backup_' + moment().format('YYYY-MM-DD_HH-mm-ss') + '.naoflix.txt';
       modalText.set(t('settings.backingUpModal'));
       setModalVisible(true);
 
@@ -335,7 +310,12 @@ function Setting(_props: Props) {
           }
 
           for (const item of backupOfflineItems) {
-            if (!item || typeof item !== 'object' || typeof item.filePath !== 'string' || !item.id) {
+            if (
+              !item ||
+              typeof item !== 'object' ||
+              typeof item.filePath !== 'string' ||
+              !item.id
+            ) {
               offlineDropped++;
               continue;
             }
@@ -451,392 +431,319 @@ function Setting(_props: Props) {
     ]);
   }, [modalText, t]);
 
-  const dropdownStyles = useMemo(
-    () => ({
-      style: {
-        width: 148,
-        backgroundColor: theme.colors.elevation.level2,
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 8,
-        borderWidth: 0,
-      },
-      containerStyle: {
-        borderRadius: 8,
-        backgroundColor: theme.colors.elevation.level2,
-        borderWidth: 0,
-      },
-      itemTextStyle: {
-        color: theme.colors.onSurface,
-        fontSize: 13,
-      },
-      itemContainerStyle: {
-        backgroundColor: theme.colors.elevation.level2,
-      },
-      selectedTextStyle: {
-        color: theme.colors.onSurface,
-        fontSize: 13,
-      },
-    }),
-    [theme.colors.elevation.level2, theme.colors.onSurface],
+  const languageLabel = dropdownLanguageData.find(d => d.value === language)?.label || language;
+  const themeLabel = dropdownThemeData.find(d => d.value === appThemeValue)?.label || appThemeValue;
+  const audioLabel =
+    dropdownAudioMixingData.find(d => d.value === audioMixingMode)?.label ||
+    dropdownAudioMixingData[0].label;
+
+  const renderRow = (
+    key: string,
+    props: {
+      title: string;
+      description?: string;
+      icon: string;
+      onPress?: () => void;
+      trailing?: React.ReactNode;
+      destructive?: boolean;
+      showChevron?: boolean;
+      style?: object;
+    },
+  ) => <ListRow key={key} {...props} />;
+
+  const renderSwitch = (value: boolean, onValueChange: (v: boolean) => void) => (
+    <Switch
+      value={value}
+      onValueChange={onValueChange}
+      trackColor={{ false: colors.surface3, true: colors.accent }}
+      thumbColor="#FFFFFF"
+    />
   );
 
-  const settingsData = useMemo<SettingsData[]>(
-    () => [
-      {
-        key: 'language',
-        title: t('settings.languageLabel'),
-        description: t('settings.languageDesc'),
-        iconName: 'language',
-        rightComponent: (
-          <Dropdown
-            data={dropdownLanguageData}
-            onChange={item => {
-              void setLanguage(item.value);
-            }}
-            ref={languageDropdown}
-            value={language}
-            labelField="label"
-            valueField="value"
-            maxHeight={200}
-            activeColor={theme.colors.primaryContainer}
-            placeholderStyle={{ color: theme.colors.onSurfaceVariant }}
-            {...dropdownStyles}
-          />
-        ),
-        handler: () => {
-          languageDropdown.current?.open();
-        },
-      },
-      {
-        key: 'theme',
-        title: t('settings.colorSchemeLabel'),
-        description: t('settings.colorSchemeDesc'),
-        iconName: 'paint-brush',
-        rightComponent: (
-          <Dropdown
-            data={dropdownThemeData}
-            onChange={item => {
-              if (item.value === 'light' || item.value === 'dark') {
-                Appearance.setColorScheme(item.value);
-              } else if (item.value === 'auto') {
-                Appearance.setColorScheme(undefined);
-              }
-              DatabaseManager.set('colorScheme', item.value);
-            }}
-            ref={appThemeDropdown}
-            value={appThemeValue}
-            labelField="label"
-            valueField="value"
-            maxHeight={300}
-            activeColor={theme.colors.primaryContainer}
-            placeholderStyle={{ color: theme.colors.onSurfaceVariant }}
-            {...dropdownStyles}
-          />
-        ),
-        handler: () => {
-          appThemeDropdown.current?.open();
-        },
-      },
-      {
-        key: 'audioMixing',
-        title: t('settings.audioMixingLabel'),
-        description: t('settings.audioMixingDesc'),
-        iconName: 'music',
-        rightComponent: (
-          <Dropdown
-            data={dropdownAudioMixingData}
-            onChange={item => {
-              DatabaseManager.set('audioMixingMode', item.value);
-            }}
-            ref={AMMDropdown}
-            value={audioMixingMode}
-            labelField="label"
-            valueField="value"
-            maxHeight={300}
-            activeColor={theme.colors.primaryContainer}
-            placeholderStyle={{ color: theme.colors.onSurfaceVariant }}
-            {...dropdownStyles}
-          />
-        ),
-        handler: () => {
-          AMMDropdown.current?.open();
-        },
-      },
-      {
-        key: 'batteryTime',
-        title: t('settings.batteryTimeLabel'),
-        description: t('settings.batteryTimeDesc'),
-        iconName: 'battery-3',
-        rightComponent: (
-          <Switch value={batteryTimeInfoSwitch} onValueChange={batteryTimeSwitchHandler} />
-        ),
-        handler: batteryTimeSwitchHandler,
-      },
-      {
-        key: 'nowPlaying',
-        title: t('settings.nowPlayingLabel'),
-        description: t('settings.nowPlayingDesc'),
-        iconName: 'bell',
-        rightComponent: (
-          <Switch
-            value={nowPlayingNotificationSwitch}
-            onValueChange={nowPlayingNotificationSwitchHandler}
-          />
-        ),
-        handler: nowPlayingNotificationSwitchHandler,
-      },
-      {
-        key: 'forumChat',
-        title: t('settings.forumChatLabel'),
-        description: t('settings.forumChatDesc'),
-        iconName: 'comments',
-        rightComponent: <Switch value={forumChatSwitch} onValueChange={forumChatSwitchHandler} />,
-        handler: forumChatSwitchHandler,
-      },
-      {
-        key: 'backup',
-        title: t('settings.backupBtn'),
-        description: t('settings.backupDesc'),
-        iconName: 'cloud-upload',
-        handler: backupData,
-      },
-      {
-        key: 'restore',
-        title: t('settings.restoreBtn'),
-        description: t('settings.restoreDesc'),
-        iconName: 'history',
-        handler: restoreData,
-      },
-      {
-        key: 'clearHistory',
-        title: t('settings.clearHistoryBtn'),
-        description: t('settings.clearHistoryDesc'),
-        iconName: 'trash',
-        iconColor: theme.colors.error,
-        handler: clearHistory,
-      },
-      {
-        key: 'reload',
-        title: t('settings.reloadBtn'),
-        description: t('settings.reloadDesc'),
-        iconName: 'refresh',
-        handler: () => {
-          DialogManager.alert(t('settings.reloadTitle'), t('settings.reloadConfirm'), [
-            {
-              text: t('common.cancel'),
-            },
-            {
-              text: t('common.ok'),
-              onPress: () => {
-                reloadAppAsync('setting.restart');
-              },
-            },
-          ]);
-        },
-      },
-      {
-        key: 'homePrefs',
-        title: t('settings.homePrefsBtn'),
-        description: t('settings.homePrefsDesc'),
-        iconName: 'home',
-        handler: () => {
-          _props.navigation.navigate('HomePreferences');
-        },
-      },
-      {
-        key: 'sourcePrefs',
-        title: t('settings.sourcePrefsBtn'),
-        description: t('settings.sourcePrefsDesc'),
-        iconName: 'plug',
-        handler: () => {
-          _props.navigation.navigate('ExtensionManager');
-        },
-      },
-      {
-        key: 'donate',
-        title: t('settings.donateTitle'),
-        description: t('settings.donateDesc'),
-        iconName: 'heart',
-        iconColor: theme.colors.error,
-        handler: () => {
-          Linking.openURL('https://saweria.co/naotica');
-        },
-      },
-      {
-        key: 'about',
-        title: t('settings.aboutBtnTitle'),
-        description: t('settings.aboutBtnDesc'),
-        iconName: 'info-circle',
-        handler: () => {
-          _props.navigation.navigate('About');
-        },
-      },
-      {
-        key: 'changelog',
-        title: t('settings.changelogBtn'),
-        description: t('settings.changelogDesc'),
-        iconName: 'list-alt',
-        handler: () => {
-          _props.navigation.navigate('Changelog');
-        },
-      },
-    ],
-    [
-      _props.navigation,
-      appThemeValue,
-      audioMixingMode,
-      backupData,
-      batteryTimeInfoSwitch,
-      batteryTimeSwitchHandler,
-      clearHistory,
-      dropdownAudioMixingData,
-      dropdownLanguageData,
-      dropdownStyles,
-      dropdownThemeData,
-      forumChatSwitch,
-      forumChatSwitchHandler,
-      language,
-      nowPlayingNotificationSwitch,
-      nowPlayingNotificationSwitchHandler,
-      restoreData,
-      setLanguage,
-      t,
-      theme.colors.error,
-      theme.colors.onSurfaceVariant,
-      theme.colors.primaryContainer,
-    ],
+  const valueTrailing = (label: string) => (
+    <AppText variant="meta" color="secondary" numberOfLines={1} style={{ maxWidth: 130 }}>
+      {label}
+    </AppText>
   );
+
+  const renderSection = (title: string, rows: React.ReactNode) => (
+    <View style={{ marginTop: spacing.xl }}>
+      <AppText
+        variant="overline"
+        color="muted"
+        style={{ marginHorizontal: spacing.lg, marginBottom: spacing.sm }}>
+        {title}
+      </AppText>
+      <Surface radius="lg" style={{ marginHorizontal: spacing.lg, overflow: 'hidden' }}>
+        {rows}
+      </Surface>
+    </View>
+  );
+
+  const pickerItems =
+    picker === 'language'
+      ? dropdownLanguageData.map(d => ({ label: d.label, value: d.value as string }))
+      : picker === 'theme'
+        ? dropdownThemeData.map(d => ({ label: d.label, value: d.value as string }))
+        : dropdownAudioMixingData.map(d => ({ label: d.label, value: d.value as string }));
+
+  const pickerValue =
+    picker === 'language'
+      ? language
+      : picker === 'theme'
+        ? appThemeValue
+        : audioMixingMode || 'auto';
+
+  const handlePick = (value: string) => {
+    if (picker === 'language') {
+      setLanguage(value as AppLanguage);
+    } else if (picker === 'theme') {
+      Appearance.setColorScheme(value === 'auto' ? undefined : (value as ColorSchemeName));
+      DatabaseManager.set('colorScheme', value);
+    } else if (picker === 'audio') {
+      DatabaseManager.set('audioMixingMode', value);
+    }
+    setPicker(null);
+  };
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <Portal>
         <Modal
           visible={modalVisible}
           contentContainerStyle={{
-            backgroundColor: theme.colors.surface,
+            backgroundColor: colors.surface1,
             margin: 20,
             padding: 24,
             borderRadius: 16,
             alignItems: 'center',
           }}>
-          <ActivityIndicator size={24} style={{ marginBottom: 16 }} />
+          <ActivityIndicator size={24} style={{ marginBottom: 16 }} color={colors.accent} />
           <ReText
-            style={{
-              color: theme.colors.onSurface,
-              textAlign: 'center',
-              fontWeight: 'bold',
-            }}
+            style={{ color: colors.textPrimary, textAlign: 'center', fontWeight: 'bold' }}
             text={modalText}
           />
         </Modal>
       </Portal>
 
-      <ScrollView contentContainerStyle={{ paddingVertical: 8 }}>
+      <AppBar title={t('settings.title')} showBack onBack={() => _props.navigation.goBack()} />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: spacing.xxxl }}
+        showsVerticalScrollIndicator={false}>
         <UserStatsDash />
 
-        {settingsData.map((item, index) => (
-          <Surface
-            key={item.key}
-            elevation={0}
-            style={{ backgroundColor: theme.colors.background }}>
-            <TouchableRipple
-              onPress={item.handler}
-              rippleColor={theme.colors.primaryContainer}
-              background={{ color: theme.colors.primaryContainer, foreground: true }}>
-              <View>
-                <List.Item
-                  title={item.title}
-                  description={item.description}
-                  titleStyle={{
-                    fontSize: 16,
-                    fontWeight: '500',
-                    color: item.iconColor || theme.colors.onSurface,
-                  }}
-                  descriptionStyle={{
-                    color: theme.colors.onSurfaceVariant,
-                    fontSize: 12,
-                    marginTop: 4,
-                  }}
-                  descriptionNumberOfLines={3}
-                  left={() => (
-                    <View style={{ justifyContent: 'center', paddingLeft: 8, paddingRight: 8 }}>
-                      <Icon
-                        name={item.iconName}
-                        size={20}
-                        color={item.iconColor || theme.colors.primary}
-                      />
-                    </View>
-                  )}
-                  right={() =>
-                    item.rightComponent ? (
-                      <View style={{ justifyContent: 'center', paddingRight: 8 }}>
-                        {item.rightComponent}
-                      </View>
-                    ) : null
-                  }
-                />
-                {index < settingsData.length - 1 && <Divider style={{ marginLeft: 56 }} />}
-              </View>
-            </TouchableRipple>
-          </Surface>
-        ))}
+        {renderSection(
+          t('settings.sectionAppearance'),
+          <>
+            {renderRow('language', {
+              icon: 'translate',
+              title: t('settings.languageLabel'),
+              description: t('settings.languageDesc'),
+              trailing: valueTrailing(languageLabel),
+              onPress: () => setPicker('language'),
+              showChevron: true,
+            })}
+            {renderRow('theme', {
+              icon: 'theme-light-dark',
+              title: t('settings.colorSchemeLabel'),
+              description: t('settings.colorSchemeDesc'),
+              trailing: valueTrailing(themeLabel),
+              onPress: () => setPicker('theme'),
+              showChevron: true,
+              style: { borderBottomWidth: 0 },
+            })}
+          </>,
+        )}
 
-        <View
-          style={[
-            styles.infoCard,
-            {
-              backgroundColor: theme.colors.elevation.level1,
-              borderColor: theme.colors.outlineVariant,
-            },
-          ]}>
-          <View style={styles.infoCardHeader}>
-            <Icon name="info-circle" size={16} color={theme.colors.primary} />
-            <Text style={[styles.infoCardTitle, { color: theme.colors.onSurface }]}>
-              {t('settings.storageInfoTitle')}
-            </Text>
-          </View>
-          <Text style={[styles.infoCardItem, { color: theme.colors.onSurfaceVariant }]}>
-            {t('settings.storageInfoUpdate')}
-          </Text>
-          <Text style={[styles.infoCardItem, { color: theme.colors.onSurfaceVariant }]}>
-            {t('settings.storageInfoClearData')}
-          </Text>
-          <Text style={[styles.infoCardItem, { color: theme.colors.onSurfaceVariant }]}>
-            {t('settings.storageInfoBackup')}
-          </Text>
-        </View>
+        {renderSection(
+          t('settings.sectionPlayer'),
+          <>
+            {renderRow('audio', {
+              icon: 'music-note',
+              title: t('settings.audioMixingLabel'),
+              description: t('settings.audioMixingDesc'),
+              trailing: valueTrailing(audioLabel),
+              onPress: () => setPicker('audio'),
+              showChevron: true,
+            })}
+            {renderRow('battery', {
+              icon: 'battery-medium',
+              title: t('settings.batteryTimeLabel'),
+              description: t('settings.batteryTimeDesc'),
+              trailing: renderSwitch(batteryTimeInfoSwitch, batteryTimeSwitchHandler),
+            })}
+            {renderRow('nowPlaying', {
+              icon: 'bell-outline',
+              title: t('settings.nowPlayingLabel'),
+              description: t('settings.nowPlayingDesc'),
+              trailing: renderSwitch(
+                nowPlayingNotificationSwitch,
+                nowPlayingNotificationSwitchHandler,
+              ),
+            })}
+            {renderRow('forumChat', {
+              icon: 'forum-outline',
+              title: t('settings.forumChatLabel'),
+              description: t('settings.forumChatDesc'),
+              trailing: renderSwitch(forumChatSwitch, forumChatSwitchHandler),
+              style: { borderBottomWidth: 0 },
+            })}
+          </>,
+        )}
 
-        <View style={{ height: 40 }} />
+        {renderSection(
+          t('settings.sectionBackup'),
+          <>
+            {renderRow('backup', {
+              icon: 'cloud-upload-outline',
+              title: t('settings.backupBtn'),
+              description: t('settings.backupDesc'),
+              onPress: backupData,
+              showChevron: true,
+            })}
+            {renderRow('restore', {
+              icon: 'history',
+              title: t('settings.restoreBtn'),
+              description: t('settings.restoreDesc'),
+              onPress: restoreData,
+              showChevron: true,
+            })}
+            {renderRow('clearHistory', {
+              icon: 'trash-can-outline',
+              title: t('settings.clearHistoryBtn'),
+              description: t('settings.clearHistoryDesc'),
+              onPress: clearHistory,
+              destructive: true,
+              style: { borderBottomWidth: 0 },
+            })}
+            <View
+              style={{
+                marginHorizontal: spacing.lg,
+                marginBottom: spacing.lg,
+                padding: spacing.md,
+                borderRadius: 12,
+                backgroundColor: colors.surface2,
+                gap: 6,
+              }}>
+              <AppText variant="meta" style={{ fontWeight: '600' }}>
+                {t('settings.storageInfoTitle')}
+              </AppText>
+              {[
+                'settings.storageInfoUpdate',
+                'settings.storageInfoClearData',
+                'settings.storageInfoBackup',
+              ].map(k => (
+                <AppText key={k} variant="caption" color="secondary" style={{ lineHeight: 17 }}>
+                  {t(k as any)}
+                </AppText>
+              ))}
+            </View>
+          </>,
+        )}
+
+        {renderSection(
+          t('settings.sectionSystem'),
+          <>
+            {renderRow('homePrefs', {
+              icon: 'home-variant-outline',
+              title: t('settings.homePrefsBtn'),
+              description: t('settings.homePrefsDesc'),
+              onPress: () => _props.navigation.navigate('HomePreferences'),
+              showChevron: true,
+            })}
+            {renderRow('sourcePrefs', {
+              icon: 'tune-variant',
+              title: t('settings.sourcePrefsBtn'),
+              description: t('settings.sourcePrefsDesc'),
+              onPress: () => _props.navigation.navigate('ExtensionManager'),
+              showChevron: true,
+            })}
+            {renderRow('reload', {
+              icon: 'refresh',
+              title: t('settings.reloadBtn'),
+              description: t('settings.reloadDesc'),
+              onPress: () =>
+                DialogManager.alert(t('settings.reloadTitle'), t('settings.reloadConfirm'), [
+                  { text: t('common.cancel') },
+                  { text: t('common.ok'), onPress: () => reloadAppAsync('setting.restart') },
+                ]),
+              showChevron: true,
+            })}
+            {renderRow('donate', {
+              icon: 'heart-outline',
+              title: t('settings.donateTitle'),
+              description: t('settings.donateDesc'),
+              onPress: () => Linking.openURL('https://saweria.co/naotica'),
+              showChevron: true,
+            })}
+            {renderRow('about', {
+              icon: 'information-outline',
+              title: t('settings.aboutBtnTitle'),
+              description: t('settings.aboutBtnDesc'),
+              onPress: () => _props.navigation.navigate('About'),
+              showChevron: true,
+            })}
+            {renderRow('changelog', {
+              icon: 'format-list-bulleted',
+              title: t('settings.changelogBtn'),
+              description: t('settings.changelogDesc'),
+              onPress: () => _props.navigation.navigate('Changelog'),
+              showChevron: true,
+              style: { borderBottomWidth: 0 },
+            })}
+          </>,
+        )}
       </ScrollView>
+
+      <Sheet
+        visible={picker !== null}
+        onClose={() => setPicker(null)}
+        title={
+          picker === 'language'
+            ? t('settings.languageLabel')
+            : picker === 'theme'
+              ? t('settings.colorSchemeLabel')
+              : t('settings.audioMixingLabel')
+        }>
+        {pickerItems.map(item => {
+          const selected = item.value === pickerValue;
+          return (
+            <Pressable
+              key={item.value}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              onPress={() => handlePick(item.value)}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 12,
+                borderRadius: 10,
+                backgroundColor: selected ? colors.accentSoft : 'transparent',
+                opacity: pressed ? 0.8 : 1,
+              })}>
+              <MDIcon
+                name={selected ? 'radiobox-marked' : 'radiobox-blank'}
+                size={18}
+                color={selected ? colors.accentText : colors.textMuted}
+              />
+              <AppText
+                style={{
+                  fontSize: 14,
+                  lineHeight: 20,
+                  flex: 1,
+                  fontWeight: selected ? '600' : '400',
+                }}>
+                {item.label}
+              </AppText>
+            </Pressable>
+          );
+        })}
+      </Sheet>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  infoCard: {
-    marginHorizontal: 16,
-    marginTop: 18,
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 8,
-  },
-  infoCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 2,
-  },
-  infoCardTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    flex: 1,
-  },
-  infoCardItem: {
-    fontSize: 12,
-    lineHeight: 18,
-  },
-});
 
 export default memo(Setting);

@@ -1,17 +1,6 @@
-import MaterialIcons from '@react-native-vector-icons/material-icons';
+import MDIcon from '@react-native-vector-icons/material-design-icons';
 import React, { memo, useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Modal,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  useColorScheme,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
 import { useLanguage } from '../../misc/LanguageContext';
 import { ForumLinkedMedia, ForumMediaType, normalizeMediaKey } from '../../types/forum';
 import AnimeAPI from '../../utils/AnimeAPI';
@@ -19,6 +8,17 @@ import { FilmAPI } from '../../utils/FilmAPI';
 import { loadLocalWatchedAndSavedMedia } from '../../utils/forumApi';
 import { comicsSearch } from '../../utils/scrapers/comicsv2';
 import ForumImage from './ForumImage';
+import {
+  AppText,
+  Badge,
+  Button,
+  Chip,
+  EmptyState,
+  SearchField,
+  SegmentedControl,
+  Sheet,
+  useTheme,
+} from '../../ui';
 
 interface Props {
   visible: boolean;
@@ -28,8 +28,7 @@ interface Props {
 
 function ForumMediaPickerModal({ visible, onClose, onSelect }: Props) {
   const { t } = useLanguage();
-  const isDark = useColorScheme() === 'dark';
-  const insets = useSafeAreaInsets();
+  const { colors, spacing, radius } = useTheme();
 
   const [mode, setMode] = useState<'local' | 'search'>('local');
   const [searchType, setSearchType] = useState<ForumMediaType>('anime');
@@ -113,315 +112,151 @@ function ForumMediaPickerModal({ visible, onClose, onSelect }: Props) {
   const activeData = mode === 'local' ? localItems : searchItems;
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View
-        style={[
-          styles.container,
-          {
-            backgroundColor: isDark ? '#0a0a0c' : '#f4f4f5',
-            paddingTop: insets.top + 8,
-            paddingBottom: insets.bottom + 8,
-          },
-        ]}>
-        <View style={[styles.header, { borderBottomColor: isDark ? '#1e1e24' : '#e4e4e7' }]}>
-          <Text style={[styles.headerTitle, { color: isDark ? '#f4f4f5' : '#09090b' }]}>
-            {t('forumFeed.mediaPickerTitle')}
-          </Text>
-          <TouchableOpacity onPress={onClose} hitSlop={10}>
-            <MaterialIcons name="close" size={24} color={isDark ? '#a1a1aa' : '#52525b'} />
-          </TouchableOpacity>
-        </View>
+    <Sheet visible={visible} onClose={onClose} title={t('forumFeed.mediaPickerTitle')}>
+      <SegmentedControl
+        items={[
+          { key: 'local', label: t('forumFeed.mediaPickerRecent') },
+          { key: 'search', label: t('forumFeed.mediaPickerSearch') },
+        ]}
+        value={mode}
+        onChange={key => setMode(key as 'local' | 'search')}
+        scrollable={false}
+      />
 
-        <View style={styles.segmentRow}>
-          {(['local', 'search'] as const).map(tab => {
-            const active = mode === tab;
-            return (
-              <TouchableOpacity
-                key={tab}
-                onPress={() => setMode(tab)}
-                style={[
-                  styles.segmentBtn,
-                  {
-                    backgroundColor: active ? '#3b82f6' : isDark ? '#141418' : '#ffffff',
-                    borderColor: active ? '#3b82f6' : isDark ? '#27272a' : '#e4e4e7',
-                  },
-                ]}>
-                <Text
-                  style={{
-                    fontSize: 13,
-                    fontWeight: '600',
-                    color: active ? '#ffffff' : isDark ? '#a1a1aa' : '#52525b',
-                  }}>
-                  {tab === 'local'
-                    ? t('forumFeed.mediaPickerRecent')
-                    : t('forumFeed.mediaPickerSearch')}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {mode === 'search' && (
-          <View style={styles.searchSection}>
-            <View style={styles.typeChipRow}>
-              {(['anime', 'film', 'comics'] as ForumMediaType[]).map(kind => {
-                const active = searchType === kind;
-                const label =
+      {mode === 'search' ? (
+        <View style={{ marginTop: spacing.md }}>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: spacing.sm }}>
+            {(['anime', 'film', 'comics'] as ForumMediaType[]).map(kind => (
+              <Chip
+                key={kind}
+                label={
                   kind === 'anime'
                     ? t('forumFeed.mediaTypeAnime')
                     : kind === 'film'
                       ? t('forumFeed.mediaTypeFilm')
-                      : t('forumFeed.mediaTypeComics');
-                return (
-                  <TouchableOpacity
-                    key={kind}
-                    onPress={() => {
-                      setSearchType(kind);
-                      setSearchItems([]);
-                    }}
-                    style={[
-                      styles.typeChip,
-                      {
-                        backgroundColor: active
-                          ? isDark
-                            ? 'rgba(59,130,246,0.18)'
-                            : '#dbeafe'
-                          : isDark
-                            ? '#141418'
-                            : '#ffffff',
-                        borderColor: active ? '#3b82f6' : isDark ? '#27272a' : '#e4e4e7',
-                      },
-                    ]}>
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        fontWeight: '600',
-                        color: active ? '#3b82f6' : isDark ? '#a1a1aa' : '#52525b',
-                      }}>
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            <View
-              style={[
-                styles.searchInputWrap,
-                {
-                  backgroundColor: isDark ? '#141418' : '#ffffff',
-                  borderColor: isDark ? '#27272a' : '#e4e4e7',
-                },
-              ]}>
-              <MaterialIcons name="search" size={18} color={isDark ? '#71717a' : '#a1a1aa'} />
-              <TextInput
+                      : t('forumFeed.mediaTypeComics')
+                }
+                active={searchType === kind}
+                onPress={() => {
+                  setSearchType(kind);
+                  setSearchItems([]);
+                }}
+              />
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <SearchField
                 value={query}
                 onChangeText={setQuery}
-                onSubmitEditing={runSearch}
-                returnKeyType="search"
+                onSubmit={runSearch}
+                onClear={() => {
+                  setQuery('');
+                  setSearchItems([]);
+                }}
                 placeholder={t('forumFeed.mediaPickerSearchPlaceholder')}
-                placeholderTextColor={isDark ? '#71717a' : '#a1a1aa'}
-                style={[styles.searchInput, { color: isDark ? '#f4f4f5' : '#09090b' }]}
               />
-              <TouchableOpacity onPress={runSearch} style={styles.searchGoBtn}>
-                <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: '700' }}>
-                  {t('common.search')}
-                </Text>
-              </TouchableOpacity>
             </View>
+            <Button title={t('common.search')} size="sm" onPress={runSearch} />
           </View>
-        )}
+        </View>
+      ) : null}
 
-        {loading ? (
-          <View style={styles.centerBox}>
-            <ActivityIndicator size="large" color="#3b82f6" />
-          </View>
-        ) : (
-          <FlatList
-            data={activeData}
-            keyExtractor={item => item.media_key}
-            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 8 }}
-            ListEmptyComponent={
-              <View style={styles.centerBox}>
-                <MaterialIcons
-                  name="movie-filter"
-                  size={38}
-                  color={isDark ? '#3f3f46' : '#d4d4d8'}
-                />
-                <Text
-                  style={{
-                    color: isDark ? '#71717a' : '#71717a',
-                    fontSize: 13,
-                    textAlign: 'center',
-                    marginTop: 10,
-                    paddingHorizontal: 24,
-                  }}>
-                  {mode === 'local'
-                    ? t('forumFeed.mediaPickerEmptyLocal')
-                    : t('forumFeed.mediaPickerEmptySearch')}
-                </Text>
-              </View>
-            }
-            renderItem={({ item }) => {
-              const typeLabel =
-                item.type === 'anime'
-                  ? t('forumFeed.mediaTypeAnime')
-                  : item.type === 'film'
-                    ? t('forumFeed.mediaTypeFilm')
-                    : t('forumFeed.mediaTypeComics');
-              return (
-                <TouchableOpacity
-                  activeOpacity={0.75}
-                  onPress={() => {
-                    onSelect(item);
-                    onClose();
-                  }}
-                  style={[
-                    styles.itemRow,
-                    {
-                      backgroundColor: isDark ? '#111115' : '#ffffff',
-                      borderColor: isDark ? '#1e1e24' : '#e4e4e7',
-                    },
-                  ]}>
-                  {item.poster_url ? (
-                    <ForumImage uri={item.poster_url} style={styles.posterThumb} />
-                  ) : (
-                    <View
-                      style={[
-                        styles.posterThumb,
-                        {
-                          backgroundColor: isDark ? '#1e1e24' : '#e4e4e7',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        },
-                      ]}>
-                      <MaterialIcons name="movie" size={18} color="#71717a" />
-                    </View>
-                  )}
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={{
-                        color: isDark ? '#f4f4f5' : '#09090b',
-                        fontSize: 14,
-                        fontWeight: '600',
-                      }}
-                      numberOfLines={2}>
-                      {item.title}
-                    </Text>
-                    <View
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-                      <View
-                        style={[
-                          styles.typePill,
-                          { backgroundColor: isDark ? '#1e293b' : '#eff6ff' },
-                        ]}>
-                        <Text style={{ fontSize: 11, fontWeight: '600', color: '#3b82f6' }}>
-                          {typeLabel}
-                        </Text>
-                      </View>
-                      {item.episode_label ? (
-                        <Text
-                          style={{ fontSize: 11.5, color: isDark ? '#a1a1aa' : '#52525b' }}
-                          numberOfLines={1}>
-                          {item.episode_label}
-                        </Text>
-                      ) : null}
-                    </View>
+      {loading ? (
+        <View style={{ alignItems: 'center', paddingVertical: spacing.xxl }}>
+          <ActivityIndicator size="large" color={colors.accent} />
+        </View>
+      ) : (
+        <FlatList
+          data={activeData}
+          keyExtractor={item => item.media_key}
+          style={{ marginTop: spacing.md }}
+          contentContainerStyle={{ paddingBottom: spacing.lg, gap: 8 }}
+          keyboardShouldPersistTaps="handled"
+          ListEmptyComponent={
+            <EmptyState
+              icon="movie-filter-outline"
+              title={t('forumFeed.mediaPickerTitle')}
+              message={
+                mode === 'local'
+                  ? t('forumFeed.mediaPickerEmptyLocal')
+                  : t('forumFeed.mediaPickerEmptySearch')
+              }
+            />
+          }
+          renderItem={({ item }) => {
+            const typeLabel =
+              item.type === 'anime'
+                ? t('forumFeed.mediaTypeAnime')
+                : item.type === 'film'
+                  ? t('forumFeed.mediaTypeFilm')
+                  : t('forumFeed.mediaTypeComics');
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={item.title}
+                onPress={() => {
+                  onSelect(item);
+                  onClose();
+                }}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: 10,
+                  borderRadius: radius.md,
+                  backgroundColor: colors.surface2,
+                  opacity: pressed ? 0.78 : 1,
+                })}>
+                {item.poster_url ? (
+                  <ForumImage
+                    uri={item.poster_url}
+                    style={{ width: 46, height: 64, borderRadius: radius.sm }}
+                  />
+                ) : (
+                  <View
+                    style={{
+                      width: 46,
+                      height: 64,
+                      borderRadius: radius.sm,
+                      backgroundColor: colors.surface3,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <MDIcon name="movie-outline" size={18} color={colors.textMuted} />
                   </View>
-                  <MaterialIcons name="add-circle-outline" size={22} color="#3b82f6" />
-                </TouchableOpacity>
-              );
-            }}
-          />
-        )}
-      </View>
-    </Modal>
+                )}
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <AppText variant="bodyMedium" numberOfLines={2}>
+                    {item.title}
+                  </AppText>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                      marginTop: 4,
+                    }}>
+                    <Badge label={typeLabel} variant="accent" />
+                    {item.episode_label ? (
+                      <AppText
+                        variant="caption"
+                        color="secondary"
+                        numberOfLines={1}
+                        style={{ flex: 1 }}>
+                        {item.episode_label}
+                      </AppText>
+                    ) : null}
+                  </View>
+                </View>
+                <MDIcon name="plus-circle-outline" size={22} color={colors.accentText} />
+              </Pressable>
+            );
+          }}
+        />
+      )}
+    </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  headerTitle: { fontSize: 17, fontWeight: '700' },
-  segmentRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 9,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  searchSection: {
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    gap: 8,
-  },
-  typeChipRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  typeChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  searchInputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    height: 44,
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    paddingVertical: 0,
-  },
-  searchGoBtn: {
-    backgroundColor: '#3b82f6',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 7,
-  },
-  centerBox: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 60,
-  },
-  itemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    gap: 12,
-  },
-  posterThumb: {
-    width: 44,
-    height: 62,
-    borderRadius: 6,
-  },
-  typePill: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 5,
-  },
-});
 
 export default memo(ForumMediaPickerModal);

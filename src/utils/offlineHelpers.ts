@@ -23,11 +23,13 @@ export interface OfflineAnimeGroup {
 
 export function cleanDisplaySeriesTitle(rawTitle: string): string {
   const base = cleanAnimeTitle(rawTitle || '');
-  return base
-    .replace(/\(\s*\)/g, '')
-    .replace(/\[\s*\]/g, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim() || rawTitle.trim();
+  return (
+    base
+      .replace(/\(\s*\)/g, '')
+      .replace(/\[\s*\]/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim() || rawTitle.trim()
+  );
 }
 
 /**
@@ -39,8 +41,14 @@ export function getCanonicalSeriesKey(rawTitle: string): string {
   let t = cleanDisplaySeriesTitle(rawTitle || '').toLowerCase();
 
   // Strip common leftover tags in brackets/parens such as (tv), [sub indo], (indo), (bd)
-  t = t.replace(/\(\s*(?:sub\s*indo|indo|subtitle\s*indonesia|tv|bd|batch|uncensored|censored)\s*\)/gi, ' ');
-  t = t.replace(/\[\s*(?:sub\s*indo|indo|subtitle\s*indonesia|tv|bd|batch|uncensored|censored)\s*\]/gi, ' ');
+  t = t.replace(
+    /\(\s*(?:sub\s*indo|indo|subtitle\s*indonesia|tv|bd|batch|uncensored|censored)\s*\)/gi,
+    ' ',
+  );
+  t = t.replace(
+    /\[\s*(?:sub\s*indo|indo|subtitle\s*indonesia|tv|bd|batch|uncensored|censored)\s*\]/gi,
+    ' ',
+  );
 
   // Normalize season forms so "Season 2", "2nd Season", and "S2" match consistently
   t = t.replace(/\b(\d+)(?:st|nd|rd|th)\s+season\b/gi, ' s$1 ');
@@ -48,7 +56,10 @@ export function getCanonicalSeriesKey(rawTitle: string): string {
   t = t.replace(/\bpart\s*(\d+)\b/gi, ' p$1 ');
 
   // Normalize punctuation & whitespace
-  t = t.replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+  t = t
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   return t || (rawTitle || 'unknown').toLowerCase().trim();
 }
 

@@ -30,7 +30,7 @@ function UserStatsDash() {
   if (!stats) {
     return (
       <View style={{ padding: 20, alignItems: 'center' }}>
-        <Text style={{ color: isDark ? '#fff' : '#000' }}>{t('profile.loadingStats')}</Text>
+        <Text style={{ color: isDark ? '#F5F7FA' : '#08090C' }}>{t('profile.loadingStats')}</Text>
       </View>
     );
   }
@@ -60,7 +60,7 @@ function UserStatsDash() {
           subCount: t('profile.episodesWatched', { count: stats.animeEpisodes }),
           timeMs: stats.animeTimeMs,
           timeLabel: t('profile.watchTime'),
-          color: '#6366f1',
+          color: '#2F6BFF',
           bgLight: isDark ? '#2e3163' : '#e0e7ff',
         };
       case 'Film':
@@ -80,8 +80,8 @@ function UserStatsDash() {
           subCount: t('profile.chaptersRead', { count: stats.comicChapters }),
           timeMs: stats.comicTimeMs,
           timeLabel: t('profile.readTime'),
-          color: '#f59e0b',
-          bgLight: isDark ? '#6b4505' : '#fef3c7',
+          color: '#2F6BFF',
+          bgLight: isDark ? '#6b4505' : '#EEF0F4',
         };
     }
   };
@@ -102,7 +102,8 @@ function UserStatsDash() {
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.headerTitle, { marginLeft: hPad, color: isDark ? '#fff' : '#111' }]}>
+      <Text
+        style={[styles.headerTitle, { marginLeft: hPad, color: isDark ? '#F5F7FA' : '#08090C' }]}>
         {t('profile.statsTitle')}
       </Text>
 
@@ -119,12 +120,12 @@ function UserStatsDash() {
                 {
                   backgroundColor: isActive
                     ? isDark
-                      ? '#fff'
-                      : '#111'
+                      ? '#F5F7FA'
+                      : '#08090C'
                     : isDark
-                      ? '#222'
-                      : '#f0f0f0',
-                  borderColor: isActive ? 'transparent' : isDark ? '#333' : '#ddd',
+                      ? '#22252E'
+                      : '#EEF0F4',
+                  borderColor: isActive ? 'transparent' : isDark ? '#22252E' : '#DEE2E8',
                   borderWidth: 1,
                 },
               ]}>
@@ -132,7 +133,13 @@ function UserStatsDash() {
                 style={[
                   styles.tabPillText,
                   {
-                    color: isActive ? (isDark ? '#000' : '#fff') : isDark ? '#aaa' : '#666',
+                    color: isActive
+                      ? isDark
+                        ? '#050608'
+                        : '#F7F8FA'
+                      : isDark
+                        ? '#A7AEBB'
+                        : '#4F5663',
                     fontWeight: isActive ? 'bold' : '500',
                   },
                 ]}>
@@ -162,7 +169,7 @@ function UserStatsDash() {
               ]}>
               {activeData.count}
             </Text>
-            <Text style={[styles.mainTitleText, { color: isDark ? '#cbd5e1' : '#64748b' }]}>
+            <Text style={[styles.mainTitleText, { color: isDark ? '#A7AEBB' : '#4F5663' }]}>
               {activeData.title}
             </Text>
           </View>
@@ -194,10 +201,10 @@ function UserStatsDash() {
               <MaterialIcons name="schedule" size={18} color={activeData.color} />
             </View>
             <View>
-              <Text style={[styles.bottomStatValue, { color: isDark ? '#fff' : '#334155' }]}>
+              <Text style={[styles.bottomStatValue, { color: isDark ? '#F5F7FA' : '#4F5663' }]}>
                 {formatMsToText(activeData.timeMs)}
               </Text>
-              <Text style={[styles.bottomStatLabel, { color: isDark ? '#94a3b8' : '#64748b' }]}>
+              <Text style={[styles.bottomStatLabel, { color: isDark ? '#A7AEBB' : '#4F5663' }]}>
                 {activeData.timeLabel}
               </Text>
             </View>
@@ -215,7 +222,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '600',
     marginBottom: 14,
     letterSpacing: 0.5,
   },
@@ -244,7 +251,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   mainCountText: {
-    fontWeight: '900',
+    fontWeight: '600',
   },
   mainTitleText: {
     fontSize: 14,
@@ -266,7 +273,7 @@ const styles = StyleSheet.create({
   },
   subCountText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   divider: {
     height: 1,
@@ -292,7 +299,7 @@ const styles = StyleSheet.create({
   },
   bottomStatValue: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   bottomStatLabel: {
     fontSize: 12,

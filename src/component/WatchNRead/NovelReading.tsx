@@ -4,15 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, ToastAndroid, View } from 'react-native';
 import { ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import { SystemBars } from 'react-native-edge-to-edge';
-import {
-  Appbar,
-  Button,
-  IconButton,
-  Portal,
-  ProgressBar,
-  Snackbar,
-  useTheme,
-} from 'react-native-paper';
+import { Button, IconButton, Portal, ProgressBar, Snackbar, useTheme } from 'react-native-paper';
 import SystemNavigationBar from 'react-native-system-navigation-bar';
 import { LegendList } from '@legendapp/list';
 import { useBackHandler } from '../../hooks/useBackHandler';
@@ -23,6 +15,7 @@ import { getNovelReading } from '../../utils/scrapers/meionovel';
 import { useLevel } from '../../misc/LevelContext';
 import { EXP_REWARDS } from '../../utils/LevelSystem';
 import { tSync, useLanguage } from '../../misc/LanguageContext';
+import { AppBar } from '../../ui';
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'NovelReading'>;
 
@@ -42,8 +35,6 @@ export default function NovelReading(props: Props) {
   const [snackBarText, setSnackBarText] = useState('');
   const [fontSizeIndex, setFontSizeIndex] = useState(2);
   const [scrollProgress, setScrollProgress] = useState(0);
-  const [contentHeight, setContentHeight] = useState(0);
-  const [viewHeight, setViewHeight] = useState(0);
 
   const fontSize = FONT_SIZES[fontSizeIndex];
   const isDark = theme.dark;
@@ -95,19 +86,15 @@ export default function NovelReading(props: Props) {
       headerTitle: props.route.params.data.chapter,
       headerShown: !isFullscreen,
       header: headerProps => (
-        <Appbar.Header>
-          {headerProps.back && (
-            <Appbar.BackAction onPress={() => headerProps.navigation.goBack()} />
-          )}
-          <Appbar.Content
-            titleStyle={{ fontWeight: 'bold' }}
-            title={
-              typeof headerProps.options.headerTitle === 'string'
-                ? headerProps.options.headerTitle
-                : ''
-            }
-          />
-        </Appbar.Header>
+        <AppBar
+          showBack
+          onBack={() => headerProps.navigation.goBack()}
+          title={
+            typeof headerProps.options.headerTitle === 'string'
+              ? headerProps.options.headerTitle
+              : ''
+          }
+        />
       ),
     });
   }, [isFullscreen, props.navigation, props.route.params.data.chapter]);
@@ -165,16 +152,17 @@ export default function NovelReading(props: Props) {
 
   const handleScroll = useCallback((event: any) => {
     const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-    const progress = contentSize.height - layoutMeasurement.height > 0
-      ? contentOffset.y / (contentSize.height - layoutMeasurement.height)
-      : 0;
+    const progress =
+      contentSize.height - layoutMeasurement.height > 0
+        ? contentOffset.y / (contentSize.height - layoutMeasurement.height)
+        : 0;
     setScrollProgress(Math.min(Math.max(progress, 0), 1));
   }, []);
 
   const { data } = props.route.params;
 
   return (
-    <View style={{ flex: 1, backgroundColor: isDark ? '#1a1a1a' : '#faf8f5' }}>
+    <View style={{ flex: 1, backgroundColor: isDark ? '#0E1014' : '#F7F8FA' }}>
       <Portal>
         <Snackbar
           duration={Infinity}
@@ -202,16 +190,16 @@ export default function NovelReading(props: Props) {
         recycleItems
         data={data.content}
         keyExtractor={(_: string, index: number) => `p-${index}`}
-        renderItem={({ item: paragraph, index }: { item: string; index: number }) => (
+        renderItem={({ item: paragraph, index }: { item: string; index: number }) =>
           index === 0 ? (
             <>
-              <Text style={[styles.chapterTitle, { color: isDark ? '#e0e0e0' : '#333' }]}>
+              <Text style={[styles.chapterTitle, { color: isDark ? '#A7AEBB' : '#08090C' }]}>
                 {data.chapter}
               </Text>
               <Text
                 style={[
                   styles.paragraph,
-                  { fontSize, lineHeight: fontSize * 1.8, color: isDark ? '#d4d4d4' : '#2a2a2a' },
+                  { fontSize, lineHeight: fontSize * 1.8, color: isDark ? '#DDE2EA' : '#2A2F3A' },
                 ]}
                 onPress={() => setIsFullscreen(f => !f)}>
                 {paragraph}
@@ -221,16 +209,16 @@ export default function NovelReading(props: Props) {
             <Text
               style={[
                 styles.paragraph,
-                { fontSize, lineHeight: fontSize * 1.8, color: isDark ? '#d4d4d4' : '#2a2a2a' },
+                { fontSize, lineHeight: fontSize * 1.8, color: isDark ? '#DDE2EA' : '#2A2F3A' },
               ]}
               onPress={() => setIsFullscreen(f => !f)}>
               {paragraph}
             </Text>
           )
-        )}
+        }
         ListEmptyComponent={
           <View style={{ alignItems: 'center', padding: 40 }}>
-            <Text style={{ color: isDark ? '#888' : '#666', fontSize: 16 }}>
+            <Text style={{ color: isDark ? '#A7AEBB' : '#4F5663', fontSize: 16 }}>
               {t('reader.contentUnavailable')}
             </Text>
           </View>
@@ -238,11 +226,7 @@ export default function NovelReading(props: Props) {
       />
 
       <View style={{ display: isFullscreen ? 'none' : 'flex' }}>
-        <View
-          style={[
-            styles.controls,
-            { backgroundColor: theme.colors.elevation.level1 },
-          ]}>
+        <View style={[styles.controls, { backgroundColor: theme.colors.elevation.level1 }]}>
           <View style={styles.fontSizeRow}>
             <IconButton
               icon="format-font-size-decrease"
@@ -250,7 +234,8 @@ export default function NovelReading(props: Props) {
               onPress={() => setFontSizeIndex(i => Math.max(0, i - 1))}
               disabled={fontSizeIndex <= 0}
             />
-            <Text style={{ color: isDark ? '#ccc' : '#333', fontSize: 12, fontWeight: 'bold' }}>
+            <Text
+              style={{ color: isDark ? '#A7AEBB' : '#08090C', fontSize: 12, fontWeight: 'bold' }}>
               {FONT_SIZE_LABELS[fontSizeIndex]}
             </Text>
             <IconButton
@@ -263,10 +248,7 @@ export default function NovelReading(props: Props) {
 
           <View style={styles.navRow}>
             {data.prevChapter && (
-              <Button
-                icon="arrow-left"
-                onPress={() => moveChapter(data.prevChapter!)}
-                compact>
+              <Button icon="arrow-left" onPress={() => moveChapter(data.prevChapter!)} compact>
                 {t('reader.prev')}
               </Button>
             )}
@@ -282,10 +264,7 @@ export default function NovelReading(props: Props) {
           </View>
         </View>
 
-        <ProgressBar
-          style={{ height: 3 }}
-          progress={scrollProgress}
-        />
+        <ProgressBar style={{ height: 3 }} progress={scrollProgress} />
       </View>
     </View>
   );

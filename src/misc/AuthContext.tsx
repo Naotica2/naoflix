@@ -68,12 +68,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .select('username, avatar_url, display_name, bio, banner_url, total_exp, level')
         .eq('id', userId)
         .single();
-        
+
       const timeoutPromise = new Promise<never>((_, reject) => {
         setTimeout(() => reject(new Error('Profile fetch timeout')), 5000);
       });
 
-      const { data, error } = await Promise.race([fetchPromise, timeoutPromise]) as any;
+      const { data, error } = (await Promise.race([fetchPromise, timeoutPromise])) as any;
 
       if (error) {
         if (error.code === 'PGRST116') {
@@ -103,20 +103,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const scheduleRetry = useCallback((userId: string) => {
-    if (retryCountRef.current >= 5) {
-      console.warn('Max profile fetch retries reached');
-      return;
-    }
-    const delay = Math.min(2000 * Math.pow(2, retryCountRef.current), 30_000);
-    retryCountRef.current += 1;
-    retryTimerRef.current = setTimeout(async () => {
-      const result = await fetchProfile(userId);
-      if (result === 'error') {
-        scheduleRetry(userId);
+  const scheduleRetry = useCallback(
+    (userId: string) => {
+      if (retryCountRef.current >= 5) {
+        console.warn('Max profile fetch retries reached');
+        return;
       }
-    }, delay);
-  }, [fetchProfile]);
+      const delay = Math.min(2000 * Math.pow(2, retryCountRef.current), 30_000);
+      retryCountRef.current += 1;
+      retryTimerRef.current = setTimeout(async () => {
+        const result = await fetchProfile(userId);
+        if (result === 'error') {
+          scheduleRetry(userId);
+        }
+      }, delay);
+    },
+    [fetchProfile],
+  );
 
   const refreshProfile = useCallback(async () => {
     if (user) {
@@ -137,34 +140,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }, 5000);
 
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!isMounted) return;
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        const result = await fetchProfile(session.user.id);
-        initPresence(session.user.id);
-        try {
-          OneSignal.login(session.user.id);
-        } catch {}
+    supabase.auth
+      .getSession()
+      .then(async ({ data: { session } }) => {
+        if (!isMounted) return;
+        setSession(session);
+        setUser(session?.user ?? null);
+        if (session?.user) {
+          const result = await fetchProfile(session.user.id);
+          initPresence(session.user.id);
+          try {
+            OneSignal.login(session.user.id);
+          } catch {}
+          if (isMounted) {
+            clearTimeout(safetyTimeout);
+            setIsLoading(false);
+            if (result === 'error') {
+              scheduleRetry(session.user.id);
+            }
+          }
+        } else {
+          clearTimeout(safetyTimeout);
+          setIsLoading(false);
+        }
+      })
+      .catch(err => {
+        console.warn('Session get error:', err);
         if (isMounted) {
           clearTimeout(safetyTimeout);
           setIsLoading(false);
-          if (result === 'error') {
-            scheduleRetry(session.user.id);
-          }
         }
-      } else {
-        clearTimeout(safetyTimeout);
-        setIsLoading(false);
-      }
-    }).catch(err => {
-      console.warn('Session get error:', err);
-      if (isMounted) {
-        clearTimeout(safetyTimeout);
-        setIsLoading(false);
-      }
-    });
+      });
 
     const {
       data: { subscription },

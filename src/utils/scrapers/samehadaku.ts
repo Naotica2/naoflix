@@ -13,7 +13,11 @@ export const __ALIAS = 'samehadaku';
 export const DOMAIN = 'v2.samehadaku.how';
 const BASE = () => `https://${DOMAIN}`;
 
-async function fetchPage(url: string, signal?: AbortSignal, customTimeout: number = 10000): Promise<string> {
+async function fetchPage(
+  url: string,
+  signal?: AbortSignal,
+  customTimeout: number = 10000,
+): Promise<string> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), customTimeout);
   const onAbort = () => controller.abort();
@@ -57,21 +61,21 @@ export async function latestAnime(page: number = 1, signal?: AbortSignal): Promi
   const url = page === 1 ? BASE() : `${BASE()}/page/${page}/`;
   const html = await fetchPage(url, signal);
   const $ = cheerio.load(html);
-  
+
   const results: NewAnimeList[] = [];
   $('h2.entry-title').each((i, el) => {
     const a = $(el).find('a').first();
     const title = $(el).text().trim();
     let link = a.attr('href') || '';
     if (!link.startsWith('http')) link = `${BASE()}${link}`;
-    
+
     const li = $(el).closest('li');
     let image = li.find('.thumb img').attr('src') || li.find('img').first().attr('src') || '';
     if (image.startsWith('//')) image = `https:${image}`;
-    
+
     const episode = li.find('.dtla span').first().text().trim() || '';
     const releasedOn = li.find('.dtla span').last().text().trim() || '';
-    
+
     if (title && link) {
       results.push({
         title,
@@ -83,27 +87,32 @@ export async function latestAnime(page: number = 1, signal?: AbortSignal): Promi
       });
     }
   });
-  
+
   return results;
 }
 
 export async function scheduleAnime(signal?: AbortSignal): Promise<Record<string, any[]>> {
   const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-  const dayNames: Record<string, string> = { 
-    monday: 'Senin', tuesday: 'Selasa', wednesday: 'Rabu', 
-    thursday: 'Kamis', friday: 'Jumat', saturday: 'Sabtu', sunday: 'Minggu' 
+  const dayNames: Record<string, string> = {
+    monday: 'Senin',
+    tuesday: 'Selasa',
+    wednesday: 'Rabu',
+    thursday: 'Kamis',
+    friday: 'Jumat',
+    saturday: 'Sabtu',
+    sunday: 'Minggu',
   };
-  
+
   const result: Record<string, any[]> = {};
 
-  const fetchPromises = days.map(async (day) => {
+  const fetchPromises = days.map(async day => {
     try {
       const url = `${BASE()}/wp-json/custom/v1/all-schedule?perpage=20&day=${day}`;
       const html = await fetchPage(url, signal);
       const $ = cheerio.load(html);
       const jsonStr = $('pre').text() || html;
       const data = JSON.parse(jsonStr);
-      
+
       const dayName = dayNames[day];
       result[dayName] = data.map((item: any) => ({
         id: item.url,
@@ -113,7 +122,7 @@ export async function scheduleAnime(signal?: AbortSignal): Promise<Record<string
         thumbnailUrl: item.featured_img_src || '',
         score: item.east_score || '',
         type: item.east_type || '',
-        genres: item.genre || ''
+        genres: item.genre || '',
       }));
     } catch {
       result[dayNames[day]] = [];
@@ -128,22 +137,25 @@ export async function search(query: string, signal?: AbortSignal): Promise<Searc
   const url = `${BASE()}/?s=${encodeURIComponent(query)}`;
   const html = await fetchPage(url, signal);
   const $ = cheerio.load(html);
-  
+
   const results: any[] = [];
   $('.animepost').each((i, el) => {
     const a = $(el).find('a').first();
-    const title = $(el).find('.title h2, h2, .title').first().text().trim() || a.attr('title') || '';
+    const title =
+      $(el).find('.title h2, h2, .title').first().text().trim() || a.attr('title') || '';
     let link = a.attr('href') || '';
     if (!link.startsWith('http')) link = `${BASE()}${link}`;
-    
+
     let image = $(el).find('img').attr('src') || '';
     if (image.startsWith('//')) image = `https:${image}`;
-    
+
     const genres: string[] = [];
-    $(el).find('.genres a, a[rel="tag"]').each((j, g) => {
-      genres.push($(g).text().trim());
-    });
-    
+    $(el)
+      .find('.genres a, a[rel="tag"]')
+      .each((j, g) => {
+        genres.push($(g).text().trim());
+      });
+
     const rating = $(el).find('.score').text().trim() || '';
     const status = $(el).find('.type').text().trim() || '';
 
@@ -158,7 +170,7 @@ export async function search(query: string, signal?: AbortSignal): Promise<Searc
       });
     }
   });
-  
+
   return { result: results };
 }
 
@@ -166,22 +178,25 @@ export async function searchMovies(page: number = 1, signal?: AbortSignal): Prom
   const url = page === 1 ? `${BASE()}/anime-movie/` : `${BASE()}/anime-movie/page/${page}/`;
   const html = await fetchPage(url, signal);
   const $ = cheerio.load(html);
-  
+
   const results: any[] = [];
   $('.animepost').each((i, el) => {
     const a = $(el).find('a').first();
-    const title = $(el).find('.title h2, h2, .title').first().text().trim() || a.attr('title') || '';
+    const title =
+      $(el).find('.title h2, h2, .title').first().text().trim() || a.attr('title') || '';
     let link = a.attr('href') || '';
     if (!link.startsWith('http')) link = `${BASE()}${link}`;
-    
+
     let image = $(el).find('img').attr('src') || '';
     if (image.startsWith('//')) image = `https:${image}`;
-    
+
     const genres: string[] = [];
-    $(el).find('.genres a, a[rel="tag"]').each((j, g) => {
-      genres.push($(g).text().trim());
-    });
-    
+    $(el)
+      .find('.genres a, a[rel="tag"]')
+      .each((j, g) => {
+        genres.push($(g).text().trim());
+      });
+
     const rating = $(el).find('.score').text().trim() || '';
 
     if (title && link) {
@@ -195,7 +210,7 @@ export async function searchMovies(page: number = 1, signal?: AbortSignal): Prom
       });
     }
   });
-  
+
   return { result: results };
 }
 
@@ -208,11 +223,15 @@ export async function detail(url: string, signal?: AbortSignal): Promise<AniDeta
 
   let image = $('.thumb img.anmsa, .infoanime .thumb img').first().attr('src') || '';
   if (!image) {
-    image = $('.infoanime img[itemprop="image"], .widget_senction img[itemprop="image"]').first().attr('src') || '';
+    image =
+      $('.infoanime img[itemprop="image"], .widget_senction img[itemprop="image"]')
+        .first()
+        .attr('src') || '';
   }
   if (image.startsWith('//')) image = `https:${image}`;
-  
-  const synopsis = $('.series-synopsis, .desc, .sinopsis, .entry-content').first().text().trim() || '';
+
+  const synopsis =
+    $('.series-synopsis, .desc, .sinopsis, .entry-content').first().text().trim() || '';
 
   const info: Record<string, string> = {};
   $('.infox .spe span, .spe span, .seriestuinfo span').each((i, el) => {
@@ -237,13 +256,13 @@ export async function detail(url: string, signal?: AbortSignal): Promise<AniDeta
     let epUrl = a.attr('href') || '';
     if (!epUrl) return;
     if (!epUrl.startsWith('http')) epUrl = `${BASE()}${epUrl}`;
-    
+
     if (seenUrls.has(epUrl)) return;
     seenUrls.add(epUrl);
-    
+
     const epTitle = $(el).find('.lchx a, .epl-title, .epl-num').text().trim() || a.text().trim();
     const releaseDate = $(el).find('.date, .epl-date').text().trim() || '';
-    
+
     episodes.push({ title: epTitle, link: epUrl, releaseDate });
   });
 
@@ -254,22 +273,28 @@ export async function detail(url: string, signal?: AbortSignal): Promise<AniDeta
     type: 'animeDetail',
     title,
     thumbnailUrl: image,
-    alternativeTitle: info['japanese'] || info['synonyms'] || '',
-    rating: info['score'] || '',
-    status: info['status'] || '',
-    epsTotal: info['total episode'] || info['episodes'] || '',
-    minutesPerEp: info['duration'] || '',
-    studio: info['studio'] || info['studios'] || '',
+    alternativeTitle: info.japanese || info.synonyms || '',
+    rating: info.score || '',
+    status: info.status || '',
+    epsTotal: info['total episode'] || info.episodes || '',
+    minutesPerEp: info.duration || '',
+    studio: info.studio || info.studios || '',
     genres,
-    releaseYear: info['released'] || info['season'] || '',
+    releaseYear: info.released || info.season || '',
     synopsis,
     episodeList: episodes,
     detailOnly: false,
-    animeType: info['type'] || 'Anime',
+    animeType: info.type || 'Anime',
   };
 }
 
-async function getIframeFromAjax(post: string, nume: string, type: string, refererUrl: string, signal?: AbortSignal): Promise<string | null> {
+async function getIframeFromAjax(
+  post: string,
+  nume: string,
+  type: string,
+  refererUrl: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
   try {
     const params = new URLSearchParams();
     params.set('action', 'player_ajax');
@@ -288,7 +313,7 @@ async function getIframeFromAjax(post: string, nume: string, type: string, refer
       body: params.toString(),
       signal,
     });
-    
+
     const html = await res.text();
     // WordPress returns '0' for failed AJAX calls
     if (html === '0' || html.trim() === '0') return null;
@@ -306,11 +331,16 @@ export async function streaming(url: string, signal?: AbortSignal): Promise<AniS
   const $ = cheerio.load(html);
 
   const title = $('h1').first().text().trim() || '';
-  const animeDetailUrl = $('a').filter(function() { return $(this).text().trim() === 'All Episode'; }).attr('href') || '';
+  const animeDetailUrl =
+    $('a')
+      .filter(function () {
+        return $(this).text().trim() === 'All Episode';
+      })
+      .attr('href') || '';
   const thumbnailUrl = $('meta[property="og:image"]').attr('content') || '';
 
   const resolutionRaw: { resolution: string; dataContent: string }[] = [];
-  
+
   // 1. Find directly embedded iframes (skip social/ad iframes)
   $('iframe[src*="embed"], iframe[src*="player"]').each((i, el) => {
     let src = $(el).attr('src') || '';
@@ -333,16 +363,18 @@ export async function streaming(url: string, signal?: AbortSignal): Promise<AniS
     if (post && nume && type) {
       ajaxPlayers.push({
         name: $el.find('span').text().trim() || $el.text().trim() || `Player ${i + 1}`,
-        post, nume, type
+        post,
+        nume,
+        type,
       });
     }
   });
 
   if (ajaxPlayers.length > 0) {
     const resolvedIframes = await Promise.allSettled(
-      ajaxPlayers.map(p => getIframeFromAjax(p.post, p.nume, p.type, url, signal))
+      ajaxPlayers.map(p => getIframeFromAjax(p.post, p.nume, p.type, url, signal)),
     );
-    
+
     ajaxPlayers.forEach((p, i) => {
       const res = resolvedIframes[i];
       if (res.status === 'fulfilled' && res.value) {
@@ -360,11 +392,13 @@ export async function streaming(url: string, signal?: AbortSignal): Promise<AniS
   });
 
   const defaultResObj = finalResolutionRaw.length > 0 ? finalResolutionRaw[0] : null;
-  const defaultLink = defaultResObj ? defaultResObj.dataContent.replace(/^(embed_url|samehadaku)::/, '') : '';
+  const defaultLink = defaultResObj
+    ? defaultResObj.dataContent.replace(/^(embed_url|samehadaku)::/, '')
+    : '';
 
-  let previous: string | undefined = undefined;
-  let next: string | undefined = undefined;
-  
+  let previous: string | undefined;
+  let next: string | undefined;
+
   const navLinks = $('.naveps .nvs a');
   navLinks.each((i, el) => {
     const text = $(el).text().trim().toLowerCase();
@@ -387,9 +421,13 @@ export async function streaming(url: string, signal?: AbortSignal): Promise<AniS
     reqNonceAction: 'samehadaku-api',
     reqResolutionWithNonceAction: 'samehadaku-api',
     episodeData: {
-      animeDetail: animeDetailUrl.startsWith('http') ? animeDetailUrl : (animeDetailUrl ? `${BASE()}${animeDetailUrl}` : ''),
+      animeDetail: animeDetailUrl.startsWith('http')
+        ? animeDetailUrl
+        : animeDetailUrl
+          ? `${BASE()}${animeDetailUrl}`
+          : '',
       previous,
-      next
-    }
+      next,
+    },
   };
 }

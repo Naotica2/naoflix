@@ -15,10 +15,7 @@ function FailedToConnect(props: Props) {
   const globalStyles = useGlobalStyles();
   const styles = useStyles();
   const { t } = useLanguage();
-  const offlineCount = useMemo(
-    () => offlineDownloadManager.getOfflineAnimeList().length,
-    [],
-  );
+  const offlineCount = useMemo(() => offlineDownloadManager.getOfflineAnimeList().length, []);
 
   const openLink = async () => {
     const url = 'https://github.com/Naotica2/naoflix/issues/new';
@@ -40,11 +37,9 @@ function FailedToConnect(props: Props) {
   return (
     <View style={[styles.container]}>
       <View style={styles.content}>
-        <Icon name="server-network-off" size={60} color="#E57373" style={styles.icon} />
+        <Icon name="server-network-off" size={60} color="#ef4444" style={styles.icon} />
         <Text style={[styles.title, globalStyles.text]}>{t('utils.retryConnTitle')}</Text>
-        <Text style={[styles.subtitle, globalStyles.text]}>
-          {t('utils.retryConnDesc')}
-        </Text>
+        <Text style={[styles.subtitle, globalStyles.text]}>{t('utils.retryConnDesc')}</Text>
 
         <TouchableOpacity style={styles.retryButton} onPress={tryagain}>
           <Icon name="refresh" size={20} color="#fff" />
@@ -52,7 +47,7 @@ function FailedToConnect(props: Props) {
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.retryButton, { backgroundColor: '#3b82f6', marginTop: 10 }]}
+          style={[styles.retryButton, { backgroundColor: '#2F6BFF', marginTop: 10 }]}
           onPress={() => {
             props.navigation.dispatch(
               StackActions.replace('Home', {
@@ -67,24 +62,16 @@ function FailedToConnect(props: Props) {
         </TouchableOpacity>
 
         <View style={styles.helpSection}>
-          <Text style={[styles.helpText, globalStyles.text]}>
-            {t('utils.githubReportPrompt')}
-          </Text>
+          <Text style={[styles.helpText, globalStyles.text]}>{t('utils.githubReportPrompt')}</Text>
           <TouchableOpacity onPress={openLink}>
             <Text style={styles.linkText}>{t('utils.createGithubIssue')}</Text>
           </TouchableOpacity>
-          <Text style={[styles.helpText, globalStyles.text]}>
-            {t('utils.orJoinDiscord')}
-          </Text>
+          <Text style={[styles.helpText, globalStyles.text]}>{t('utils.orJoinDiscord')}</Text>
         </View>
 
         <View style={styles.dnsSection}>
-          <Text style={[styles.dnsText, globalStyles.text]}>
-            {t('utils.dnsAdvice')}
-          </Text>
-          <Text style={[styles.dnsText, globalStyles.text]}>
-            {t('utils.recommendedDns')}
-          </Text>
+          <Text style={[styles.dnsText, globalStyles.text]}>{t('utils.dnsAdvice')}</Text>
+          <Text style={[styles.dnsText, globalStyles.text]}>{t('utils.recommendedDns')}</Text>
         </View>
 
         <View style={styles.bottomActions}>
@@ -103,7 +90,9 @@ function FailedToConnect(props: Props) {
             }}
             style={styles.bottomCreditButton}>
             <Fontisto name="discord" size={30} color="#7289d9" />
-            <Text style={[styles.bottomCreditText, globalStyles.text]}>{t('utils.joinDiscord')}</Text>
+            <Text style={[styles.bottomCreditText, globalStyles.text]}>
+              {t('utils.joinDiscord')}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -144,7 +133,7 @@ const useStyles = () => {
           marginBottom: 20,
         },
         retryButton: {
-          backgroundColor: '#2979FF',
+          backgroundColor: '#2F6BFF',
           paddingVertical: 12,
           paddingHorizontal: 24,
           borderRadius: 8,
@@ -168,7 +157,7 @@ const useStyles = () => {
           marginBottom: 5,
         },
         linkText: {
-          color: '#2979FF',
+          color: '#2F6BFF',
           fontSize: 14,
           textAlign: 'center',
           textDecorationLine: 'underline',

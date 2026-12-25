@@ -4,14 +4,7 @@ import { __ALIAS as aliasAnimeindo, DOMAIN as animeindoDomain } from './scrapers
 import { __ALIAS as aliasMeio, DOMAIN as meioDomain } from './scrapers/meionovel';
 
 type Type =
-  | 'komiku'
-  | 'anime'
-  | 'movie'
-  | 'komikindo'
-  | 'animeindo'
-  | 'novel'
-  | 'nimegami'
-  | 'animelovers';
+  'komiku' | 'anime' | 'movie' | 'komikindo' | 'animeindo' | 'novel' | 'nimegami' | 'animelovers';
 
 export function determineType(url: string): Type {
   const urlObj = new URL(url);
@@ -26,7 +19,6 @@ export function determineType(url: string): Type {
   if (urlObj.hostname.includes(aliasMeio)) return 'novel';
   return 'movie';
 }
-
 
 export function generateUrlWithLatestDomain(url: string): string {
   if (!/^https?:\/\//i.test(url)) {

@@ -145,3 +145,11 @@ pg-backend/
 # Supabase temp
 supabase/.temp/
 supabase/.branches/
+unslop/
+
+# Local freepi/tooling & design artifacts
+.freepi/
+artifacts/
+UI_REDESIGN_STATUS.md
+docs/NAOFLIX_DESIGN_PLAN.md
+docs/NAOFLIX_CINEMATIC_COVERAGE.md

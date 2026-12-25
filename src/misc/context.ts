@@ -19,5 +19,7 @@ export const ComicsListContext = createContext<{
 
 export const NovelListContext = createContext<{
   paramsState?: import('../utils/scrapers/meionovel').LatestNovel[];
-  setParamsState?: Dispatch<SetStateAction<import('../utils/scrapers/meionovel').LatestNovel[] | undefined>>;
+  setParamsState?: Dispatch<
+    SetStateAction<import('../utils/scrapers/meionovel').LatestNovel[] | undefined>
+  >;
 }>({ paramsState: undefined, setParamsState: undefined });

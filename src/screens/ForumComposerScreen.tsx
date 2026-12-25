@@ -19,6 +19,7 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ForumImage from '../component/Forum/ForumImage';
 import ForumMediaPickerModal from '../component/Forum/ForumMediaPickerModal';
+import { AppBar, Button, IconButton } from '../ui';
 import { useAuth } from '../misc/AuthContext';
 import { useLanguage } from '../misc/LanguageContext';
 import { useLevel } from '../misc/LevelContext';
@@ -61,12 +62,12 @@ const COMPOSER_MODES: { key: ForumPostType; labelKey: string; icon: string }[] =
 ];
 
 const CATEGORIES: { key: ForumCategory; labelKey: string; color: string }[] = [
-  { key: 'general', labelKey: 'forumFeed.catGeneral', color: '#64748b' },
-  { key: 'anime', labelKey: 'forumFeed.catAnime', color: '#3b82f6' },
-  { key: 'film', labelKey: 'forumFeed.catFilm', color: '#10b981' },
-  { key: 'comics', labelKey: 'forumFeed.catComics', color: '#f59e0b' },
-  { key: 'review', labelKey: 'forumFeed.catReview', color: '#eab308' },
-  { key: 'nobar', labelKey: 'forumFeed.catNobar', color: '#6366f1' },
+  { key: 'general', labelKey: 'forumFeed.catGeneral', color: '#8B93A3' },
+  { key: 'anime', labelKey: 'forumFeed.catAnime', color: '#2F6BFF' },
+  { key: 'film', labelKey: 'forumFeed.catFilm', color: '#F5A524' },
+  { key: 'comics', labelKey: 'forumFeed.catComics', color: '#10B981' },
+  { key: 'review', labelKey: 'forumFeed.catReview', color: '#EAB308' },
+  { key: 'nobar', labelKey: 'forumFeed.catNobar', color: '#F472B6' },
 ];
 
 const POLL_DURATIONS = [1, 3, 7] as const;
@@ -390,42 +391,35 @@ function ForumComposerScreen({ navigation, route }: Props) {
     title,
   ]);
 
-  const bg = isDark ? '#0a0a0c' : '#f4f4f5';
-  const surface = isDark ? '#0f0f12' : '#ffffff';
-  const borderCol = isDark ? '#1e1e24' : '#e4e4e7';
-  const inputBg = isDark ? '#141419' : '#f8fafc';
-  const textCol = isDark ? '#f4f4f5' : '#09090b';
-  const mutedCol = isDark ? '#a1a1aa' : '#52525b';
+  const bg = isDark ? '#050608' : '#F7F8FA';
+  const surface = bg;
+  const borderCol = isDark ? '#22252E' : '#DEE2E8';
+  const inputBg = isDark ? '#141419' : '#FFFFFF';
+  const textCol = isDark ? '#F5F7FA' : '#08090C';
+  const mutedCol = isDark ? '#A7AEBB' : '#4F5663';
 
   return (
     <View style={[styles.root, { backgroundColor: bg }]}>
-      <View
-        style={[
-          styles.header,
-          {
-            paddingTop: insets.top + 8,
-            backgroundColor: surface,
-            borderBottomColor: borderCol,
-          },
-        ]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={10} style={styles.backBtn}>
-          <MaterialIcons name="close" size={22} color={textCol} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: textCol }]} numberOfLines={1}>
-          {t('forumFeed.composerTitle')}
-        </Text>
-        <TouchableOpacity
-          activeOpacity={0.8}
-          disabled={submitting || processingImages}
-          onPress={handlePublish}
-          style={[styles.publishBtn, (submitting || processingImages) && { opacity: 0.6 }]}>
-          {submitting ? (
-            <ActivityIndicator size="small" color="#ffffff" />
-          ) : (
-            <Text style={styles.publishBtnText}>{t('forumFeed.publishBtn')}</Text>
-          )}
-        </TouchableOpacity>
-      </View>
+      <AppBar
+        left={
+          <IconButton
+            icon="close"
+            onPress={() => navigation.goBack()}
+            accessibilityLabel={t('common.close')}
+          />
+        }
+        title={t('forumFeed.composerTitle')}
+        right={
+          <Button
+            title={t('forumFeed.publishBtn')}
+            size="sm"
+            loading={submitting}
+            disabled={submitting || processingImages}
+            onPress={handlePublish}
+            style={{ marginRight: 8 }}
+          />
+        }
+      />
 
       <KeyboardAwareScrollView
         contentContainerStyle={{
@@ -451,8 +445,8 @@ function ForumComposerScreen({ navigation, route }: Props) {
                 style={[
                   styles.modeChip,
                   {
-                    backgroundColor: active ? '#3b82f6' : surface,
-                    borderColor: active ? '#3b82f6' : borderCol,
+                    backgroundColor: active ? '#2F6BFF' : surface,
+                    borderColor: active ? '#2F6BFF' : borderCol,
                   },
                 ]}>
                 <MaterialIcons
@@ -473,7 +467,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
           })}
         </ScrollView>
 
-        <View style={[styles.card, { backgroundColor: surface, borderColor: borderCol }]}>
+        <View style={[styles.card, { backgroundColor: surface, borderColor: 'transparent' }]}>
           <Text style={[styles.fieldLabel, { color: mutedCol }]}>
             {t('forumFeed.chooseCategory')}
           </Text>
@@ -487,8 +481,8 @@ function ForumComposerScreen({ navigation, route }: Props) {
                   style={[
                     styles.catChip,
                     {
-                      backgroundColor: active ? 'rgba(59,130,246,0.16)' : inputBg,
-                      borderColor: active ? '#3b82f6' : borderCol,
+                      backgroundColor: active ? 'rgba(47,107,255,0.16)' : inputBg,
+                      borderColor: active ? '#2F6BFF' : borderCol,
                     },
                   ]}>
                   <View style={[styles.catDot, { backgroundColor: c.color }]} />
@@ -496,7 +490,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
                     style={{
                       fontSize: 12,
                       fontWeight: active ? '700' : '600',
-                      color: active ? '#3b82f6' : textCol,
+                      color: active ? '#2F6BFF' : textCol,
                     }}>
                     {t(c.labelKey as any)}
                   </Text>
@@ -506,7 +500,8 @@ function ForumComposerScreen({ navigation, route }: Props) {
           </View>
         </View>
 
-        <View style={[styles.card, { backgroundColor: surface, borderColor: borderCol, gap: 10 }]}>
+        <View
+          style={[styles.card, { backgroundColor: surface, borderColor: 'transparent', gap: 10 }]}>
           <View style={styles.rowBetween}>
             <Text style={[styles.fieldLabel, { color: mutedCol }]}>
               {t('forumFeed.titleLabel')}
@@ -517,7 +512,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
             value={title}
             onChangeText={setTitle}
             placeholder={t('forumFeed.titlePlaceholder')}
-            placeholderTextColor="#71717a"
+            placeholderTextColor="#7F8796"
             maxLength={160}
             style={[
               styles.input,
@@ -537,7 +532,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
             value={body}
             onChangeText={setBody}
             placeholder={t('forumFeed.bodyPlaceholder')}
-            placeholderTextColor="#71717a"
+            placeholderTextColor="#7F8796"
             multiline
             maxLength={4000}
             style={[
@@ -549,7 +544,8 @@ function ForumComposerScreen({ navigation, route }: Props) {
         </View>
 
         {mode === 'poll' && (
-          <View style={[styles.card, { backgroundColor: surface, borderColor: borderCol, gap: 9 }]}>
+          <View
+            style={[styles.card, { backgroundColor: surface, borderColor: 'transparent', gap: 9 }]}>
             <Text style={[styles.fieldLabel, { color: mutedCol }]}>
               {t('forumFeed.pollOptionsLabel')}
             </Text>
@@ -561,7 +557,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
                     setPollOptions(prev => prev.map((p, i) => (i === idx ? val : p)))
                   }
                   placeholder={t('forumFeed.pollOptionPlaceholder', { num: idx + 1 })}
-                  placeholderTextColor="#71717a"
+                  placeholderTextColor="#7F8796"
                   maxLength={80}
                   style={[
                     styles.input,
@@ -582,7 +578,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
               <TouchableOpacity
                 onPress={() => setPollOptions(prev => [...prev, ''])}
                 style={styles.addPollOptionBtn}>
-                <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#3b82f6' }}>
+                <Text style={{ fontSize: 12.5, fontWeight: '600', color: '#2F6BFF' }}>
                   {t('forumFeed.pollAddOption')}
                 </Text>
               </TouchableOpacity>
@@ -601,14 +597,14 @@ function ForumComposerScreen({ navigation, route }: Props) {
                     style={[
                       styles.catChip,
                       {
-                        backgroundColor: active ? '#3b82f6' : inputBg,
-                        borderColor: active ? '#3b82f6' : borderCol,
+                        backgroundColor: active ? '#2F6BFF' : inputBg,
+                        borderColor: active ? '#2F6BFF' : borderCol,
                       },
                     ]}>
                     <Text
                       style={{
                         fontSize: 12,
-                        fontWeight: '700',
+                        fontWeight: '600',
                         color: active ? '#ffffff' : textCol,
                       }}>
                       {t('forumFeed.pollDaysCount', { days: d })}
@@ -621,7 +617,8 @@ function ForumComposerScreen({ navigation, route }: Props) {
         )}
 
         {mode === 'link' && (
-          <View style={[styles.card, { backgroundColor: surface, borderColor: borderCol, gap: 8 }]}>
+          <View
+            style={[styles.card, { backgroundColor: surface, borderColor: 'transparent', gap: 8 }]}>
             <Text style={[styles.fieldLabel, { color: mutedCol }]}>
               {t('forumFeed.externalLinkLabel')}
             </Text>
@@ -629,7 +626,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
               value={externalLink}
               onChangeText={setExternalLink}
               placeholder={t('forumFeed.externalLinkPlaceholder')}
-              placeholderTextColor="#71717a"
+              placeholderTextColor="#7F8796"
               autoCapitalize="none"
               keyboardType="url"
               style={[
@@ -639,7 +636,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
             />
             {needsAsyncPreview && isResolvingPreview && !showComposerMediaPreview ? (
               <View style={styles.linkPreviewLoading}>
-                <ActivityIndicator size="small" color="#3b82f6" />
+                <ActivityIndicator size="small" color="#2F6BFF" />
               </View>
             ) : null}
             {showComposerMediaPreview && previewMediaUrl ? (
@@ -672,7 +669,8 @@ function ForumComposerScreen({ navigation, route }: Props) {
         )}
 
         {mode === 'nobar' && (
-          <View style={[styles.card, { backgroundColor: surface, borderColor: borderCol, gap: 8 }]}>
+          <View
+            style={[styles.card, { backgroundColor: surface, borderColor: 'transparent', gap: 8 }]}>
             <Text style={[styles.fieldLabel, { color: mutedCol }]}>
               {t('forumFeed.nobarRoomInput')}
             </Text>
@@ -680,7 +678,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
               value={nobarRoomId}
               onChangeText={setNobarRoomId}
               placeholder="e.g. xk9a3m2p"
-              placeholderTextColor="#71717a"
+              placeholderTextColor="#7F8796"
               autoCapitalize="none"
               style={[
                 styles.input,
@@ -692,7 +690,10 @@ function ForumComposerScreen({ navigation, route }: Props) {
 
         {(mode === 'image' || mode === 'text' || mode === 'nobar') && (
           <View
-            style={[styles.card, { backgroundColor: surface, borderColor: borderCol, gap: 10 }]}>
+            style={[
+              styles.card,
+              { backgroundColor: surface, borderColor: 'transparent', gap: 10 },
+            ]}>
             <View style={styles.rowBetween}>
               <TouchableOpacity
                 activeOpacity={0.8}
@@ -701,17 +702,17 @@ function ForumComposerScreen({ navigation, route }: Props) {
                 style={[
                   styles.pickImageBtn,
                   {
-                    borderColor: '#3b82f6',
-                    backgroundColor: isDark ? 'rgba(59,130,246,0.14)' : '#eff6ff',
+                    borderColor: '#2F6BFF',
+                    backgroundColor: isDark ? 'rgba(47,107,255,0.14)' : '#E7EDFF',
                     opacity: images.length >= MAX_FORUM_IMAGES_PER_POST ? 0.5 : 1,
                   },
                 ]}>
                 {processingImages ? (
-                  <ActivityIndicator size="small" color="#3b82f6" />
+                  <ActivityIndicator size="small" color="#2F6BFF" />
                 ) : (
-                  <MaterialIcons name="add-photo-alternate" size={18} color="#3b82f6" />
+                  <MaterialIcons name="add-photo-alternate" size={18} color="#2F6BFF" />
                 )}
-                <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#3b82f6' }}>
+                <Text style={{ fontSize: 12.5, fontWeight: '600', color: '#2F6BFF' }}>
                   {images.length === 0
                     ? t('forumFeed.pickImagesBtn', { max: MAX_FORUM_IMAGES_PER_POST })
                     : t('forumFeed.pickMoreImages', {
@@ -731,7 +732,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
                 style={{
                   fontSize: 11.5,
                   fontWeight: '600',
-                  color: quota.remaining <= 2 ? '#f59e0b' : mutedCol,
+                  color: quota.remaining <= 2 ? '#2F6BFF' : mutedCol,
                 }}>
                 {t('forumFeed.uploadQuotaLabel', {
                   remaining: quota.remaining,
@@ -763,7 +764,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
                         { backgroundColor: img.exceedsLimit ? '#ef4444' : 'rgba(0,0,0,0.72)' },
                       ]}>
                       <Text
-                        style={{ fontSize: 10, fontWeight: '700', color: '#ffffff' }}
+                        style={{ fontSize: 10, fontWeight: '600', color: '#ffffff' }}
                         numberOfLines={1}>
                         {img.exceedsLimit
                           ? `>500KB (${formatBytesShort(img.compressedBytes)})`
@@ -780,7 +781,8 @@ function ForumComposerScreen({ navigation, route }: Props) {
           </View>
         )}
 
-        <View style={[styles.card, { backgroundColor: surface, borderColor: borderCol, gap: 10 }]}>
+        <View
+          style={[styles.card, { backgroundColor: surface, borderColor: 'transparent', gap: 10 }]}>
           <Text style={[styles.fieldLabel, { color: mutedCol }]}>
             {t('forumFeed.attachedMediaLabel')}
           </Text>
@@ -794,7 +796,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
                 ) : null}
                 <View style={{ flex: 1 }}>
                   <Text
-                    style={{ fontSize: 13.5, fontWeight: '700', color: textCol }}
+                    style={{ fontSize: 13.5, fontWeight: '600', color: textCol }}
                     numberOfLines={1}>
                     {linkedMedia.title}
                   </Text>
@@ -811,7 +813,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
                 value={episodeTag}
                 onChangeText={setEpisodeTag}
                 placeholder={t('forumFeed.episodeLabelInput')}
-                placeholderTextColor="#71717a"
+                placeholderTextColor="#7F8796"
                 maxLength={40}
                 style={[
                   styles.input,
@@ -823,8 +825,8 @@ function ForumComposerScreen({ navigation, route }: Props) {
             <TouchableOpacity
               onPress={() => setMediaPickerOpen(true)}
               style={[styles.attachBtn, { backgroundColor: inputBg, borderColor: borderCol }]}>
-              <MaterialIcons name="movie-filter" size={18} color="#3b82f6" />
-              <Text style={{ fontSize: 13, fontWeight: '600', color: '#3b82f6' }}>
+              <MaterialIcons name="movie-filter" size={18} color="#2F6BFF" />
+              <Text style={{ fontSize: 13, fontWeight: '600', color: '#2F6BFF' }}>
                 {t('forumFeed.attachMediaBtn')}
               </Text>
             </TouchableOpacity>
@@ -844,14 +846,14 @@ function ForumComposerScreen({ navigation, route }: Props) {
                   style={[
                     styles.scoreChip,
                     {
-                      backgroundColor: rating === null ? '#3b82f6' : inputBg,
-                      borderColor: rating === null ? '#3b82f6' : borderCol,
+                      backgroundColor: rating === null ? '#2F6BFF' : inputBg,
+                      borderColor: rating === null ? '#2F6BFF' : borderCol,
                     },
                   ]}>
                   <Text
                     style={{
                       fontSize: 12,
-                      fontWeight: '700',
+                      fontWeight: '600',
                       color: rating === null ? '#ffffff' : mutedCol,
                     }}>
                     {t('forumFeed.ratingNone')}
@@ -873,7 +875,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
                       <Text
                         style={{
                           fontSize: 12,
-                          fontWeight: '700',
+                          fontWeight: '600',
                           color: active ? '#000000' : textCol,
                         }}>
                         {num}
@@ -886,7 +888,8 @@ function ForumComposerScreen({ navigation, route }: Props) {
           )}
         </View>
 
-        <View style={[styles.card, { backgroundColor: surface, borderColor: borderCol, gap: 10 }]}>
+        <View
+          style={[styles.card, { backgroundColor: surface, borderColor: 'transparent', gap: 10 }]}>
           <View style={styles.rowBetween}>
             <Text style={{ fontSize: 13.5, fontWeight: '600', color: textCol }}>
               {t('forumFeed.spoilerToggle')}
@@ -904,7 +907,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
               value={spoilerLabel}
               onChangeText={setSpoilerLabel}
               placeholder={t('forumFeed.spoilerEpisodePlaceholder')}
-              placeholderTextColor="#71717a"
+              placeholderTextColor="#7F8796"
               maxLength={40}
               style={[
                 styles.input,
@@ -953,10 +956,11 @@ function ForumComposerScreen({ navigation, route }: Props) {
           animationType="fade"
           onRequestClose={() => setOversizePrompt(null)}>
           <View style={styles.modalBackdrop}>
-            <View style={[styles.modalCard, { backgroundColor: surface, borderColor: borderCol }]}>
+            <View
+              style={[styles.modalCard, { backgroundColor: surface, borderColor: 'transparent' }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <MaterialIcons name="photo-size-select-large" size={22} color="#f59e0b" />
-                <Text style={{ fontSize: 15.5, fontWeight: '700', color: textCol, flex: 1 }}>
+                <MaterialIcons name="photo-size-select-large" size={22} color="#2F6BFF" />
+                <Text style={{ fontSize: 15.5, fontWeight: '600', color: textCol, flex: 1 }}>
                   {t('forumFeed.overSizeTitle')}
                 </Text>
               </View>
@@ -971,8 +975,8 @@ function ForumComposerScreen({ navigation, route }: Props) {
               <View style={{ gap: 9 }}>
                 <TouchableOpacity
                   onPress={handleConvertStaticWebp}
-                  style={[styles.modalActionBtn, { backgroundColor: '#3b82f6' }]}>
-                  <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 13 }}>
+                  style={[styles.modalActionBtn, { backgroundColor: '#2F6BFF' }]}>
+                  <Text style={{ color: '#ffffff', fontWeight: '600', fontSize: 13 }}>
                     {t('forumFeed.overSizeUseStatic')}
                   </Text>
                 </TouchableOpacity>
@@ -983,7 +987,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
                     styles.modalActionBtn,
                     { backgroundColor: inputBg, borderWidth: 1, borderColor: borderCol },
                   ]}>
-                  <Text style={{ color: textCol, fontWeight: '700', fontSize: 13 }}>
+                  <Text style={{ color: textCol, fontWeight: '600', fontSize: 13 }}>
                     {t('forumFeed.overSizeUseExternal')}
                   </Text>
                 </TouchableOpacity>
@@ -1028,10 +1032,10 @@ const styles = StyleSheet.create({
   headerTitle: {
     flex: 1,
     fontSize: 16.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   publishBtn: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#2F6BFF',
     paddingHorizontal: 16,
     height: 36,
     borderRadius: 9,
@@ -1042,7 +1046,7 @@ const styles = StyleSheet.create({
   publishBtnText: {
     color: '#ffffff',
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   modeChip: {
     flexDirection: 'row',
@@ -1060,7 +1064,7 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   wrapRow: {
     flexDirection: 'row',
@@ -1222,7 +1226,7 @@ const styles = StyleSheet.create({
   linkPreviewBadgeText: {
     color: '#ffffff',
     fontSize: 10.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 });
 

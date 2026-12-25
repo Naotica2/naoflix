@@ -3,7 +3,7 @@ import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { useBatteryLevel } from 'react-native-nitro-device-info';
 import { useTheme } from 'react-native-paper';
 import { useSharedValue } from 'react-native-reanimated';
-import { OTAJSVersion, version } from '../../../package.json';
+import { version } from '../../../package.json';
 import { useFocusEffect } from '@react-navigation/native';
 import ReText from '../misc/ReText';
 
@@ -63,9 +63,9 @@ function makeStyles(isDark: boolean, theme: any) {
     },
     logo: {
       fontSize: 22,
-      fontWeight: '800',
-      color: theme?.colors?.primary ?? '#3b82f6',
-      letterSpacing: -0.5,
+      fontWeight: '600',
+      color: theme?.colors?.primary ?? '#2F6BFF',
+      letterSpacing: 0,
     },
     infoRow: {
       flexDirection: 'row',
@@ -74,12 +74,12 @@ function makeStyles(isDark: boolean, theme: any) {
     },
     infoText: {
       fontSize: 12,
-      color: isDark ? '#888' : '#999',
+      color: isDark ? '#A7AEBB' : '#6B7280',
       fontWeight: '500',
     },
     versionText: {
       fontSize: 11,
-      color: isDark ? '#555' : '#bbb',
+      color: isDark ? '#7F8796' : '#bbb',
       fontWeight: '500',
     },
     dot: {

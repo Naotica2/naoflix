@@ -17,7 +17,7 @@ async function fetchPage(url: string, signal?: AbortSignal): Promise<string> {
   const response = await fetch(url, {
     headers: {
       'User-Agent': deviceUserAgent,
-      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
     },
     signal,
   });
@@ -40,9 +40,7 @@ export async function getLatestMynimekuReleases(
   page: number = 1,
   signal?: AbortSignal,
 ): Promise<MynimekuRelease[]> {
-  const url = page <= 1
-    ? `${BASE_URL}/latest-komik/`
-    : `${BASE_URL}/latest-komik/page/${page}/`;
+  const url = page <= 1 ? `${BASE_URL}/latest-komik/` : `${BASE_URL}/latest-komik/page/${page}/`;
 
   const html = await fetchPage(url, signal);
   const $ = cheerio.load(html);
@@ -53,17 +51,23 @@ export async function getLatestMynimekuReleases(
     const coverLink = $el.find('a.mynimeku-update-feed__cover');
     const detailUrl = coverLink.attr('href') || '';
     const imgEl = coverLink.find('img');
-    const thumbnailUrl = normalizeUrl(imgEl.attr('data-lazy-src') || imgEl.attr('data-src') || imgEl.attr('src') || '');
+    const thumbnailUrl = normalizeUrl(
+      imgEl.attr('data-lazy-src') || imgEl.attr('data-src') || imgEl.attr('src') || '',
+    );
     const title = $el.find('a.mynimeku-update-feed__series-title').text().trim();
 
     const badges = $el.find('span.mynimeku-update-feed__badge');
     const typeRaw = badges.eq(0).text().trim().toUpperCase();
     const status = badges.eq(1).text().trim();
-    const type = (typeRaw.includes('MANHWA') ? 'Manhwa'
-      : typeRaw.includes('MANHUA') ? 'Manhua'
-        : 'Manga') as MynimekuRelease['type'];
+    const type = (
+      typeRaw.includes('MANHWA') ? 'Manhwa' : typeRaw.includes('MANHUA') ? 'Manhua' : 'Manga'
+    ) as MynimekuRelease['type'];
 
-    const latestChapter = $el.find('span.mynimeku-update-feed__latest-pill').attr('title')?.replace(/Chapter\s*/i, '') || '';
+    const latestChapter =
+      $el
+        .find('span.mynimeku-update-feed__latest-pill')
+        .attr('title')
+        ?.replace(/Chapter\s*/i, '') || '';
 
     if (title && detailUrl) {
       items.push({
@@ -100,11 +104,7 @@ function parseMixFeedCards($: ReturnType<typeof cheerio.load>): MynimekuRelease[
     const typeRaw = $el.find('span.mynimeku-mix-feed__type').text().trim().toUpperCase();
     const status = $el.find('span.mynimeku-mix-feed__status').text().trim();
     const type = (
-      typeRaw.includes('MANHWA')
-        ? 'Manhwa'
-        : typeRaw.includes('MANHUA')
-          ? 'Manhua'
-          : 'Manga'
+      typeRaw.includes('MANHWA') ? 'Manhwa' : typeRaw.includes('MANHUA') ? 'Manhua' : 'Manga'
     ) as MynimekuRelease['type'];
 
     const latestChapter =
@@ -187,11 +187,11 @@ export async function getMynimekuDetailFromUrl(
 
   const coverImg = $('div.komik-series-hero__cover img').first();
   const thumbnailUrl = normalizeUrl(
-    coverImg.attr('data-lazy-src')
-    || coverImg.attr('data-src')
-    || coverImg.attr('src')
-    || $('meta[property="og:image"]').attr('content')
-    || '',
+    coverImg.attr('data-lazy-src') ||
+      coverImg.attr('data-src') ||
+      coverImg.attr('src') ||
+      $('meta[property="og:image"]').attr('content') ||
+      '',
   );
   const headerImageUrl = thumbnailUrl;
 
@@ -202,23 +202,31 @@ export async function getMynimekuDetailFromUrl(
     if (th && td) infoRows[th] = td;
   });
 
-  const typeRaw = (infoRows['type'] || '').toUpperCase();
-  const type = (typeRaw.includes('MANHWA') ? 'Manhwa'
-    : typeRaw.includes('MANHUA') ? 'Manhua'
-      : typeRaw ? 'Manga'
-        : 'Data tidak tersedia') as MynimekuDetail['type'];
+  const typeRaw = (infoRows.type || '').toUpperCase();
+  const type = (
+    typeRaw.includes('MANHWA')
+      ? 'Manhwa'
+      : typeRaw.includes('MANHUA')
+        ? 'Manhua'
+        : typeRaw
+          ? 'Manga'
+          : 'Data tidak tersedia'
+  ) as MynimekuDetail['type'];
 
-  const statusRaw = (infoRows['status'] || '').toLowerCase();
-  const status = (statusRaw.includes('on-going') || statusRaw.includes('ongoing')
-    ? 'Ongoing'
-    : statusRaw.includes('completed') || statusRaw.includes('end')
-      ? 'End'
-      : 'Data tidak tersedia') as MynimekuDetail['status'];
+  const statusRaw = (infoRows.status || '').toLowerCase();
+  const status = (
+    statusRaw.includes('on-going') || statusRaw.includes('ongoing')
+      ? 'Ongoing'
+      : statusRaw.includes('completed') || statusRaw.includes('end')
+        ? 'End'
+        : 'Data tidak tersedia'
+  ) as MynimekuDetail['status'];
 
-  const author = infoRows['author'] || 'Data tidak tersedia';
-  const minAge = infoRows['rating'] || '';
+  const author = infoRows.author || 'Data tidak tersedia';
+  const minAge = infoRows.rating || '';
   const concept = '';
-  const readingDirection = type === 'Manhwa' || type === 'Manhua' ? 'Kiri ke Kanan' : 'Kanan ke Kiri';
+  const readingDirection =
+    type === 'Manhwa' || type === 'Manhua' ? 'Kiri ke Kanan' : 'Kanan ke Kiri';
 
   const genres: string[] = [];
   $('span.komik-series-taxonomy__terms a[href*="/genre/"]').each((_i, el) => {
@@ -287,10 +295,19 @@ export async function getMynimekuReading(
     .trim();
 
   const chapMatch = fullTitle.match(/(?:Chapter|Ch\.?)\s*\d+(?:[.,]\d+)?/i);
-  let chapter = chapMatch ? chapMatch[0].replace(/^ch\.?\s*/i, 'Chapter ').replace(',', '.').trim() : '';
+  let chapter = chapMatch
+    ? chapMatch[0]
+        .replace(/^ch\.?\s*/i, 'Chapter ')
+        .replace(',', '.')
+        .trim()
+    : '';
   if (!chapter) {
-    const urlChapMatch = chapterUrl.match(/\/chapter\/(?:chapter[-_]?)?(\d+(?:[-.]\d+)?)/i) || chapterUrl.match(/chapter[-_]?(\d+(?:[-.]\d+)?)/i);
-    chapter = urlChapMatch?.[1] ? `Chapter ${urlChapMatch[1].replace('-', '.')}` : fullTitle || 'Chapter';
+    const urlChapMatch =
+      chapterUrl.match(/\/chapter\/(?:chapter[-_]?)?(\d+(?:[-.]\d+)?)/i) ||
+      chapterUrl.match(/chapter[-_]?(\d+(?:[-.]\d+)?)/i);
+    chapter = urlChapMatch?.[1]
+      ? `Chapter ${urlChapMatch[1].replace('-', '.')}`
+      : fullTitle || 'Chapter';
   }
 
   const thumbnailUrl = normalizeUrl($('meta[property="og:image"]').attr('content') || '');
@@ -344,16 +361,18 @@ export async function mynimekuSearch(
     const coverLink = $el.find('a.mynimeku-search-feed__cover');
     const detailUrl = coverLink.attr('href') || '';
     const imgEl = coverLink.find('img');
-    const thumbnailUrl = normalizeUrl(imgEl.attr('data-lazy-src') || imgEl.attr('data-src') || imgEl.attr('src') || '');
+    const thumbnailUrl = normalizeUrl(
+      imgEl.attr('data-lazy-src') || imgEl.attr('data-src') || imgEl.attr('src') || '',
+    );
     const title = $el.find('a.mynimeku-search-feed__series-title').text().trim();
 
     if (!detailUrl.includes('/komik/')) return;
 
     const typeRaw = $el.find('span.mynimeku-search-feed__type').text().trim().toUpperCase();
     const status = $el.find('span.mynimeku-search-feed__status').text().trim();
-    const type = (typeRaw.includes('MANHWA') ? 'Manhwa'
-      : typeRaw.includes('MANHUA') ? 'Manhua'
-        : 'Manga') as MynimekuSearch['type'];
+    const type = (
+      typeRaw.includes('MANHWA') ? 'Manhwa' : typeRaw.includes('MANHUA') ? 'Manhua' : 'Manga'
+    ) as MynimekuSearch['type'];
     const synopsis = $el.find('p.mynimeku-search-feed__synopsis').text().trim();
 
     if (title && detailUrl) {
@@ -377,9 +396,8 @@ export async function getMynimekuByGenre(
   page: number = 1,
   signal?: AbortSignal,
 ): Promise<MynimekuRelease[]> {
-  const url = page <= 1
-    ? `${BASE_URL}/genre/${genre}/`
-    : `${BASE_URL}/genre/${genre}/page/${page}/`;
+  const url =
+    page <= 1 ? `${BASE_URL}/genre/${genre}/` : `${BASE_URL}/genre/${genre}/page/${page}/`;
 
   const html = await fetchPage(url, signal);
   const $ = cheerio.load(html);
@@ -393,13 +411,15 @@ export async function getMynimekuByGenre(
     if (!detailUrl.includes('/komik/')) return;
 
     const imgEl = coverLink.find('img');
-    const thumbnailUrl = normalizeUrl(imgEl.attr('data-lazy-src') || imgEl.attr('data-src') || imgEl.attr('src') || '');
+    const thumbnailUrl = normalizeUrl(
+      imgEl.attr('data-lazy-src') || imgEl.attr('data-src') || imgEl.attr('src') || '',
+    );
     const title = $el.find('a.mynimeku-taxmix-feed__series-title').text().trim();
 
     const typeRaw = $el.find('span.mynimeku-taxmix-feed__type').text().trim().toUpperCase();
-    const type = (typeRaw.includes('MANHWA') ? 'Manhwa'
-      : typeRaw.includes('MANHUA') ? 'Manhua'
-        : 'Manga') as MynimekuRelease['type'];
+    const type = (
+      typeRaw.includes('MANHWA') ? 'Manhwa' : typeRaw.includes('MANHUA') ? 'Manhua' : 'Manga'
+    ) as MynimekuRelease['type'];
 
     const status = $el.find('span.mynimeku-taxmix-feed__status').text().trim();
 

@@ -151,10 +151,7 @@ function NeedUpdate(props: Props) {
         });
     }
     ToastAndroid.show(tSync('utils.downloadingUpdateToast', { percent: 0 }), ToastAndroid.SHORT);
-    DialogManager.alert(
-      tSync('utils.warningTitle'),
-      tSync('utils.keepAppOpenDesc'),
-    );
+    DialogManager.alert(tSync('utils.warningTitle'), tSync('utils.keepAppOpenDesc'));
   }, [downloadProgress, props.route.params]);
 
   const installUpdate = useCallback(() => {
@@ -178,9 +175,7 @@ function NeedUpdate(props: Props) {
     <View style={styles.container}>
       <View style={styles.titleContainer}>
         <Text style={[globalStyles.text, styles.needUpdate]}>{t('utils.newUpdateAvailable')}</Text>
-        <Text style={[globalStyles.text, styles.desc]}>
-          {t('utils.pleaseUpdateToContinue')}
-        </Text>
+        <Text style={[globalStyles.text, styles.desc]}>{t('utils.pleaseUpdateToContinue')}</Text>
       </View>
 
       <View style={styles.updateInfo}>
@@ -190,7 +185,9 @@ function NeedUpdate(props: Props) {
           </Text>
           <Text style={[globalStyles.text, { fontSize: 20 }]}>{'->'}</Text>
           <Text style={[globalStyles.text, styles.latestVersion]}>
-            {props.route.params.nativeUpdate ? props.route.params.latestVersion : t('utils.otaUpdateLabel')}
+            {props.route.params.nativeUpdate
+              ? props.route.params.latestVersion
+              : t('utils.otaUpdateLabel')}
           </Text>
         </View>
         <Markdown
@@ -205,7 +202,9 @@ function NeedUpdate(props: Props) {
               color={styles.buttonText.color}
               size={20}
             />
-            <Text style={[globalStyles.text, styles.buttonText]}>{t('utils.downloadUpdateAction')}</Text>
+            <Text style={[globalStyles.text, styles.buttonText]}>
+              {t('utils.downloadUpdateAction')}
+            </Text>
           </TouchableOpacity>
         ) : isProgress100 === true ? (
           <View style={styles.installOrRedownload}>
@@ -213,7 +212,9 @@ function NeedUpdate(props: Props) {
               style={[styles.download, { backgroundColor: '#1d1d66' }, { flex: 1 }]}
               onPress={installUpdate}>
               <Icon name="download" color={styles.buttonText.color} size={20} iconStyle="solid" />
-              <Text style={[globalStyles.text, styles.buttonText]}>{t('utils.installUpdateAction')}</Text>
+              <Text style={[globalStyles.text, styles.buttonText]}>
+                {t('utils.installUpdateAction')}
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.download, { flex: 1 }]} onPress={downloadUpdate}>
               <Icon
@@ -253,16 +254,16 @@ function useStyles() {
       StyleSheet.create({
         container: {
           flex: 1,
-          backgroundColor: colorScheme === 'dark' ? '#141414' : '#F5F5F5',
+          backgroundColor: colorScheme === 'dark' ? '#050608' : '#F5F5F5',
           padding: 20,
         },
         titleContainer: {
           justifyContent: 'center',
           alignItems: 'center',
-          backgroundColor: colorScheme === 'dark' ? '#1F1F1F' : '#ffffff',
+          backgroundColor: colorScheme === 'dark' ? '#0E1014' : '#FFFFFF',
           paddingVertical: 22,
           borderBottomWidth: 1,
-          borderBottomColor: colorScheme === 'dark' ? '#2A2A2A' : '#e0e0e0',
+          borderBottomColor: colorScheme === 'dark' ? '#22252E' : '#EEF0F4',
           shadowColor: '#000',
           shadowOpacity: 0.15,
           shadowRadius: 6,
@@ -272,7 +273,7 @@ function useStyles() {
         },
         needUpdate: {
           fontSize: 26,
-          fontWeight: '700',
+          fontWeight: '600',
           color: '#76c7c0',
           marginBottom: 8,
         },
@@ -284,7 +285,7 @@ function useStyles() {
         },
         updateInfo: {
           flex: 1,
-          backgroundColor: colorScheme === 'dark' ? '#1C1C1C' : '#ffffff',
+          backgroundColor: colorScheme === 'dark' ? '#1C1C1C' : '#FFFFFF',
           borderRadius: 12,
           padding: 20,
           shadowColor: '#000',
@@ -297,12 +298,12 @@ function useStyles() {
           justifyContent: 'center',
           alignItems: 'center',
           borderWidth: 1,
-          borderColor: colorScheme === 'dark' ? '#3D3D3D' : '#e0e0e0',
+          borderColor: colorScheme === 'dark' ? '#3D3D3D' : '#EEF0F4',
           borderRadius: 8,
           paddingVertical: 8,
           paddingHorizontal: 16,
           marginBottom: 16,
-          backgroundColor: colorScheme === 'dark' ? '#2A2A2A' : '#fafafa',
+          backgroundColor: colorScheme === 'dark' ? '#22252E' : '#FFFFFF',
         },
         version: {
           fontSize: 18,
@@ -313,14 +314,14 @@ function useStyles() {
         latestVersion: {
           fontSize: 18,
           fontWeight: '600',
-          color: '#5CB85C',
+          color: '#10b981',
           marginLeft: 8,
         },
         download: {
           flexDirection: 'row',
           paddingVertical: 14,
           paddingHorizontal: 20,
-          backgroundColor: '#5CB85C',
+          backgroundColor: '#10b981',
           borderRadius: 30,
           justifyContent: 'center',
           alignItems: 'center',
@@ -364,12 +365,12 @@ function useStyles() {
           flex: 1,
           fontSize: 14,
           fontWeight: '500',
-          color: colorScheme === 'dark' ? '#ebebeb' : '#555555',
+          color: colorScheme === 'dark' ? '#F5F7FA' : '#4F5663',
         },
         netTotal: {
           fontSize: 14,
           fontWeight: '500',
-          color: colorScheme === 'dark' ? '#ebebeb' : '#555555',
+          color: colorScheme === 'dark' ? '#F5F7FA' : '#4F5663',
         },
         buttonText: {
           color: '#fff',

@@ -22,7 +22,11 @@ export async function fetchRemoteConfig() {
   if (config.anichin_domain) DOMAIN = config.anichin_domain.replace(/^https?:\/\//, '');
 }
 
-async function fetchPage(url: string, signal?: AbortSignal, customTimeout: number = 10000): Promise<string> {
+async function fetchPage(
+  url: string,
+  signal?: AbortSignal,
+  customTimeout: number = 10000,
+): Promise<string> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), customTimeout);
   const onAbort = () => controller.abort();
@@ -70,30 +74,33 @@ export async function latestAnime(page: number = 1, signal?: AbortSignal): Promi
   const url = page === 1 ? BASE() : `${BASE()}/page/${page}/`;
   const html = await fetchPage(url, signal);
   const $ = cheerio.load(html);
-  
+
   const results: NewAnimeList[] = [];
-  $('.bixbox').first().find('.bs').each((i, el) => {
-    const a = $(el).find('a').first();
-    const title = $(el).find('.tt').text().trim();
-    let link = a.attr('href') || '';
-    
-    let image = $(el).find('img').attr('src') || '';
-    if (image.startsWith('//')) image = `https:${image}`;
-    
-    const episode = $(el).find('.epx').text().trim() || '';
-    
-    if (title && link) {
-      results.push({
-        title,
-        episode,
-        thumbnailUrl: image,
-        streamingLink: link,
-        releaseDate: '',
-        releaseDay: '',
-      });
-    }
-  });
-  
+  $('.bixbox')
+    .first()
+    .find('.bs')
+    .each((i, el) => {
+      const a = $(el).find('a').first();
+      const title = $(el).find('.tt').text().trim();
+      let link = a.attr('href') || '';
+
+      let image = $(el).find('img').attr('src') || '';
+      if (image.startsWith('//')) image = `https:${image}`;
+
+      const episode = $(el).find('.epx').text().trim() || '';
+
+      if (title && link) {
+        results.push({
+          title,
+          episode,
+          thumbnailUrl: image,
+          streamingLink: link,
+          releaseDate: '',
+          releaseDay: '',
+        });
+      }
+    });
+
   return results;
 }
 
@@ -102,16 +109,16 @@ export async function search(query: string, signal?: AbortSignal): Promise<Searc
   const url = `${BASE()}/?s=${encodeURIComponent(query)}`;
   const html = await fetchPage(url, signal);
   const $ = cheerio.load(html);
-  
+
   const results: any[] = [];
   $('.bs').each((i, el) => {
     const a = $(el).find('a').first();
     const title = $(el).find('.tt').text().trim() || a.attr('title') || '';
     let link = a.attr('href') || '';
-    
+
     let image = $(el).find('img').attr('src') || '';
     if (image.startsWith('//')) image = `https:${image}`;
-    
+
     const status = $(el).find('.epx').text().trim() || '';
 
     if (title && link) {
@@ -125,7 +132,7 @@ export async function search(query: string, signal?: AbortSignal): Promise<Searc
       });
     }
   });
-  
+
   return { result: results };
 }
 
@@ -135,10 +142,10 @@ export async function detail(url: string, signal?: AbortSignal): Promise<AniDeta
   const $ = cheerio.load(html);
 
   const title = $('.entry-title, h1').first().text().trim() || '';
-  
+
   let image = $('.thumb img').first().attr('src') || '';
   if (image.startsWith('//')) image = `https:${image}`;
-  
+
   const synopsis = $('.entry-content[itemprop="description"]').text().trim() || '';
 
   const info: Record<string, string> = {};
@@ -162,10 +169,13 @@ export async function detail(url: string, signal?: AbortSignal): Promise<AniDeta
     const a = $(el).find('a').first();
     let epUrl = a.attr('href') || '';
     if (!epUrl) return;
-    
-    const epTitle = $(el).find('.epl-num').text().trim() || $(el).find('.epl-title').text().trim() || a.text().trim();
+
+    const epTitle =
+      $(el).find('.epl-num').text().trim() ||
+      $(el).find('.epl-title').text().trim() ||
+      a.text().trim();
     const releaseDate = $(el).find('.epl-date').text().trim() || '';
-    
+
     episodes.push({ title: epTitle, link: epUrl, releaseDate });
   });
 
@@ -173,14 +183,14 @@ export async function detail(url: string, signal?: AbortSignal): Promise<AniDeta
     type: 'animeDetail',
     title,
     thumbnailUrl: image,
-    alternativeTitle: info['alter'] || '',
-    rating: info['score'] || '',
-    status: info['status'] || '',
+    alternativeTitle: info.alter || '',
+    rating: info.score || '',
+    status: info.status || '',
     epsTotal: '',
     minutesPerEp: '',
-    studio: info['studio'] || '',
+    studio: info.studio || '',
     genres,
-    releaseYear: info['released'] || '',
+    releaseYear: info.released || '',
     synopsis,
     episodeList: episodes,
     detailOnly: false,
@@ -194,14 +204,18 @@ export async function streaming(url: string, signal?: AbortSignal): Promise<AniS
   const $ = cheerio.load(html);
 
   const title = $('.entry-title').first().text().trim() || '';
-  const animeDetailUrl = $('.nvs a:contains("All Episodes")').attr('href') || $('.ts-breadcrumb a').eq(1).attr('href') || '';
+  const animeDetailUrl =
+    $('.nvs a:contains("All Episodes")').attr('href') ||
+    $('.ts-breadcrumb a').eq(1).attr('href') ||
+    '';
   const thumbnailUrl = $('meta[property="og:image"]').attr('content') || '';
 
   const resolutionRaw: { resolution: string; dataContent: string }[] = [];
-  
+
   $('.mirror option, .mobius select option').each((i, el) => {
     const val = $(el).attr('value');
-    if (val && val.length > 20) { // Base64 encoded iframe
+    if (val && val.length > 20) {
+      // Base64 encoded iframe
       try {
         const decodedHtml = Buffer.from(val, 'base64').toString('utf8');
         const iframeMatch = decodedHtml.match(/src=["']([^"']+)["']/i);
@@ -234,9 +248,9 @@ export async function streaming(url: string, signal?: AbortSignal): Promise<AniS
   const defaultResObj = resolutionRaw.length > 0 ? resolutionRaw[0] : null;
   const defaultLink = defaultResObj ? defaultResObj.dataContent.replace(/^embed_url::/, '') : '';
 
-  let previous: string | undefined = undefined;
-  let next: string | undefined = undefined;
-  
+  let previous: string | undefined;
+  let next: string | undefined;
+
   $('.nvs a').each((i, el) => {
     const text = $(el).text().trim().toLowerCase();
     const href = $(el).attr('href');
@@ -260,8 +274,7 @@ export async function streaming(url: string, signal?: AbortSignal): Promise<AniS
     episodeData: {
       animeDetail: animeDetailUrl,
       previous,
-      next
-    }
+      next,
+    },
   };
 }
-

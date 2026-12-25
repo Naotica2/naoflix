@@ -26,7 +26,9 @@ export function useWatchParty(roomId: string | null, isHost: boolean, metadata?:
   const [remoteState, setRemoteState] = useState<WatchPartyState | null>(null);
   const [mediaChangeLink, setMediaChangeLink] = useState<string | null>(null);
   const [chatMessages, setChatMessages] = useState<any[]>([]);
-  const [connectionStatus, setConnectionStatus] = useState<'CONNECTING' | 'CONNECTED' | 'DISCONNECTED'>('CONNECTING');
+  const [connectionStatus, setConnectionStatus] = useState<
+    'CONNECTING' | 'CONNECTED' | 'DISCONNECTED'
+  >('CONNECTING');
   const [isHostMissing, setIsHostMissing] = useState(false);
   const [isRoomClosed, setIsRoomClosed] = useState(false);
   const [syncRequestCount, setSyncRequestCount] = useState(0);
@@ -75,19 +77,19 @@ export function useWatchParty(roomId: string | null, isHost: boolean, metadata?:
       },
     });
 
-    roomChannel.on('broadcast', { event: 'player_state' }, (payload) => {
+    roomChannel.on('broadcast', { event: 'player_state' }, payload => {
       if (!isHost && payload.payload) {
         setRemoteState(payload.payload as WatchPartyState);
       }
     });
 
-    roomChannel.on('broadcast', { event: 'chat' }, (payload) => {
+    roomChannel.on('broadcast', { event: 'chat' }, payload => {
       if (payload.payload) {
         setChatMessages(prev => [...prev, payload.payload]);
       }
     });
 
-    roomChannel.on('broadcast', { event: 'media_change' }, (payload) => {
+    roomChannel.on('broadcast', { event: 'media_change' }, payload => {
       if (!isHost && payload.payload?.link) {
         setMediaChangeLink(payload.payload.link);
       }
@@ -174,7 +176,7 @@ export function useWatchParty(roomId: string | null, isHost: boolean, metadata?:
 
     let disconnectTimeout: ReturnType<typeof setTimeout>;
 
-    roomChannel.subscribe(async (status) => {
+    roomChannel.subscribe(async status => {
       if (status === 'SUBSCRIBED') {
         clearTimeout(disconnectTimeout);
         setConnectionStatus('CONNECTED');
@@ -216,7 +218,15 @@ export function useWatchParty(roomId: string | null, isHost: boolean, metadata?:
       isHost: true,
       metadata: metadataRef.current,
     });
-  }, [channel, activeRoomId, isHost, connectionStatus, metadataKey, selfDisplayName, selfAvatarUrl]);
+  }, [
+    channel,
+    activeRoomId,
+    isHost,
+    connectionStatus,
+    metadataKey,
+    selfDisplayName,
+    selfAvatarUrl,
+  ]);
 
   useEffect(() => {
     if (!activeRoomId || isHost || participants.length === 0) return;
@@ -229,41 +239,50 @@ export function useWatchParty(roomId: string | null, isHost: boolean, metadata?:
     }
   }, [participants, isHost, activeRoomId]);
 
-  const broadcastState = useCallback((state: PlayerState, time: number) => {
-    if (!channel || !isHost) return;
+  const broadcastState = useCallback(
+    (state: PlayerState, time: number) => {
+      if (!channel || !isHost) return;
 
-    channel.send({
-      type: 'broadcast',
-      event: 'player_state',
-      payload: {
-        playerState: state,
-        currentTime: time,
-        timestamp: Date.now(),
-      },
-    });
-  }, [channel, isHost]);
+      channel.send({
+        type: 'broadcast',
+        event: 'player_state',
+        payload: {
+          playerState: state,
+          currentTime: time,
+          timestamp: Date.now(),
+        },
+      });
+    },
+    [channel, isHost],
+  );
 
-  const broadcastChat = useCallback((message: any) => {
-    if (!channel) return;
+  const broadcastChat = useCallback(
+    (message: any) => {
+      if (!channel) return;
 
-    setChatMessages(prev => [...prev, message]);
+      setChatMessages(prev => [...prev, message]);
 
-    channel.send({
-      type: 'broadcast',
-      event: 'chat',
-      payload: message,
-    });
-  }, [channel]);
+      channel.send({
+        type: 'broadcast',
+        event: 'chat',
+        payload: message,
+      });
+    },
+    [channel],
+  );
 
-  const broadcastMediaChange = useCallback((newLink: string) => {
-    if (!channel || !isHost) return;
+  const broadcastMediaChange = useCallback(
+    (newLink: string) => {
+      if (!channel || !isHost) return;
 
-    channel.send({
-      type: 'broadcast',
-      event: 'media_change',
-      payload: { link: newLink },
-    });
-  }, [channel, isHost]);
+      channel.send({
+        type: 'broadcast',
+        event: 'media_change',
+        payload: { link: newLink },
+      });
+    },
+    [channel, isHost],
+  );
 
   const requestSync = useCallback(() => {
     if (!channel || isHost || !user) return;

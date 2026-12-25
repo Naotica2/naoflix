@@ -90,7 +90,7 @@ function useStyles() {
   return React.useMemo(() => {
     return StyleSheet.create({
       container: {
-        backgroundColor: colorScheme === 'dark' ? '#2c2c2c' : '#f0f0f0',
+        backgroundColor: colorScheme === 'dark' ? '#2c2c2c' : '#EEF0F4',
         borderRadius: 12,
         overflow: 'hidden',
       },

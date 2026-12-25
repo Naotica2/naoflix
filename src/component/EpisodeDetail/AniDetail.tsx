@@ -1,10 +1,8 @@
 import Icon from '@react-native-vector-icons/fontawesome';
-import MaterialIcon from '@react-native-vector-icons/material-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
-  Pressable,
   StyleSheet,
   Text,
   ToastAndroid,
@@ -14,19 +12,15 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { Button, Searchbar, useTheme } from 'react-native-paper';
-import Reanimated, {
-  interpolate,
-  useAnimatedRef,
-  useAnimatedStyle,
-  useScrollOffset,
-} from 'react-native-reanimated';
+import Reanimated, { useAnimatedRef } from 'react-native-reanimated';
 import useGlobalStyles from '../../assets/style';
 import { RootStackNavigator } from '../../types/navigation';
 import watchLaterJSON from '../../types/watchLaterJSON';
 import controlWatchLater from '../../utils/watchLaterControl';
 
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { ActionRow, EmptyState, EpisodeRow, SearchField } from '../../ui';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLanguage } from '../../misc/LanguageContext';
 import { AniDetailEpsList } from '../../types/anime';
@@ -34,40 +28,22 @@ import { HistoryItemKey } from '../../types/databaseTarget';
 import { HistoryJSON } from '../../types/historyJSON';
 import { DatabaseManager, useModifiedKeyValueIfFocused } from '../../utils/DatabaseManager';
 import { replaceLast } from '../../utils/replaceLast';
-import ImageLoading from '../misc/ImageLoading';
-import EpisodeBox from '../misc/EpisodeBox';
 import cleanSynopsis from '../../utils/cleanSynopsis';
+import { loadAnimeStills } from '../../utils/animeEpisodeStills';
 import offlineDownloadManager from '../../utils/offlineDownloadManager';
 import { ActiveDownloadItem } from '../../types/offlineAnime';
 import { normalizeMediaKey } from '../../types/forum';
 import MediaForumSection from '../Forum/MediaForumSection';
 
-const AnimatedFlatList = Reanimated.createAnimatedComponent(FlatList as typeof FlatList<AniDetailEpsList>);
-
-const EpisodeItem = memo(({ ep, epNum, isLastEp, onPress, width }: {
-  ep: AniDetailEpsList; epNum: number; isLastEp: boolean;
-  onPress: (ep: AniDetailEpsList, epNum: number) => void; width: number;
-}) => {
-  const handlePress = useCallback(() => onPress(ep, epNum), [onPress, ep, epNum]);
-  return (
-    <EpisodeBox
-      number={epNum}
-      isActive={false}
-      isLastWatched={isLastEp}
-      onPress={handlePress}
-      width={width}
-    />
-  );
-});
+const AnimatedFlatList = Reanimated.createAnimatedComponent(
+  FlatList as typeof FlatList<AniDetailEpsList>,
+);
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'AnimeDetail'>;
-
-const IMG_HEADER_HEIGHT = 220;
 
 function AniDetail(props: Props) {
   const styles = useStyles();
   const globalStyles = useGlobalStyles();
-  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
@@ -122,7 +98,9 @@ function AniDetail(props: Props) {
     const exactKey = list.find(z => z === `historyItem:${historyTitle}:false:false`);
     if (exactKey) {
       try {
-        const parsed = JSON.parse(DatabaseManager.getSync(exactKey) || 'null') as HistoryJSON | null;
+        const parsed = JSON.parse(
+          DatabaseManager.getSync(exactKey) || 'null',
+        ) as HistoryJSON | null;
         if (parsed) return parsed;
       } catch {}
     }
@@ -132,7 +110,9 @@ function AniDetail(props: Props) {
         if (!k.endsWith(':false:false')) continue;
         try {
           const parsed = JSON.parse(DatabaseManager.getSync(k) || 'null') as HistoryJSON | null;
-          const savedSeriesLink = ((parsed as any)?.seriesLink || '').replace(/\/$/, '').toLowerCase();
+          const savedSeriesLink = ((parsed as any)?.seriesLink || '')
+            .replace(/\/$/, '')
+            .toLowerCase();
           if (parsed && savedSeriesLink && savedSeriesLink === targetLink) {
             return parsed;
           }
@@ -143,25 +123,10 @@ function AniDetail(props: Props) {
   }, [historyListsJson, historyTitle, props.route.params.link]);
 
   const scrollRef = useAnimatedRef<FlatList<AniDetailEpsList>>();
-  const scrollOffset = useScrollOffset(scrollRef as any);
-  const headerImageStyle = useAnimatedStyle(() => {
-    return {
-      transform: [
-        {
-          translateY: interpolate(
-            scrollOffset.value,
-            [0, IMG_HEADER_HEIGHT * 2],
-            [0, IMG_HEADER_HEIGHT],
-            'clamp',
-          ),
-        },
-      ],
-      opacity: interpolate(scrollOffset.value, [0, IMG_HEADER_HEIGHT], [1, 0.2], 'clamp'),
-    };
-  });
 
   const [searchQuery, setSearchQuery] = useState('');
   const [showFullSynopsis, setShowFullSynopsis] = useState(false);
+  const [episodeStills, setEpisodeStills] = useState<Record<number, string>>({});
   const [activeDownloads, setActiveDownloads] = useState<ActiveDownloadItem[]>([]);
   const { width: screenWidth } = useWindowDimensions();
 
@@ -170,15 +135,6 @@ function AniDetail(props: Props) {
       setActiveDownloads(Array.from(activeMap.values()));
     });
   }, []);
-
-  // Responsive column calculation for phones, foldables, and tablets
-  const cols = screenWidth < 380 ? 5 : screenWidth < 520 ? 6 : screenWidth < 768 ? 7 : 9;
-  const gap = 8;
-  const horizontalPadding = 32;
-  const boxWidth = useMemo(
-    () => Math.floor((screenWidth - horizontalPadding - (cols - 1) * gap) / cols),
-    [screenWidth, cols],
-  );
 
   const episodeNumbers = useMemo(() => {
     return data.episodeList.map((eps, idx) => {
@@ -223,7 +179,9 @@ function AniDetail(props: Props) {
         try {
           const wl: any[] = JSON.parse(wlStr);
           if (Array.isArray(wl)) {
-            const idx = wl.findIndex(item => item.title === data.title.replace(/Subtitle Indonesia|Sub Indo/, ''));
+            const idx = wl.findIndex(
+              item => item.title === data.title.replace(/Subtitle Indonesia|Sub Indo/, ''),
+            );
             if (idx >= 0) {
               controlWatchLater('delete', idx);
               ToastAndroid.show(t('detail.removedWatchLater'), ToastAndroid.SHORT);
@@ -269,100 +227,108 @@ function AniDetail(props: Props) {
         link: firstEpLink,
       });
     }
-  }, [data.episodeList, isDescending, lastWatched, props.navigation, props.route.params.data.title, t]);
-
-  const posterWidth = Math.min(130, screenWidth * 0.32);
-  const posterHeight = posterWidth * 1.48;
+  }, [
+    data.episodeList,
+    isDescending,
+    lastWatched,
+    props.navigation,
+    props.route.params.data.title,
+    t,
+  ]);
 
   const headerContent = useMemo(() => {
     return (
-      <View style={styles.mainContainer}>
-        <View style={{ width: '100%', height: IMG_HEADER_HEIGHT, overflow: 'hidden' }}>
-          <Reanimated.View style={[{ width: '100%', height: '100%' }, headerImageStyle]}>
-            <ImageLoading
-              source={{ uri: data.thumbnailUrl }}
-              fallbackSearchTitle={data.title}
-              style={{ width: '100%', height: '100%' }}
-              blurRadius={14}
-              resizeMode="cover"
-            />
-          </Reanimated.View>
-          <LinearGradient
-            colors={['rgba(11,14,20,0.1)', 'rgba(11,14,20,0.7)', isDark ? '#0B0E14' : '#F8FAFC']}
-            style={StyleSheet.absoluteFillObject}
+      <View style={{ paddingBottom: 4 }}>
+        {/* Anime detail: backdrop + poster 2:3 overlap */}
+        <View style={{ height: 200 }}>
+          <Image
+            source={{ uri: data.thumbnailUrl }}
+            style={{ width: screenWidth, height: 200 }}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            transition={150}
           />
+          <LinearGradient
+            colors={['rgba(5,6,8,0.25)', 'rgba(5,6,8,0.72)', isDark ? '#050608' : '#F7F8FA']}
+            locations={[0, 0.6, 1]}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => props.navigation.goBack()}
+            style={{
+              position: 'absolute',
+              top: insets.top + 6,
+              left: 8,
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: 'rgba(0,0,0,0.58)',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Icon name="arrow-left" size={18} color="#FFFFFF" />
+          </TouchableOpacity>
         </View>
 
-        <View style={[styles.heroRow, { marginTop: -posterHeight * 0.45 }]}>
-          <View style={[styles.posterWrapper, { width: posterWidth, height: posterHeight }]}>
-            <ImageLoading
-              source={{ uri: data.thumbnailUrl }}
-              fallbackSearchTitle={data.title}
-              style={{ width: '100%', height: '100%' }}
-              resizeMode="cover"
-            />
-          </View>
-
-          <View style={styles.heroDetails}>
-            <View style={styles.badgeRow}>
-              {data.animeType ? (
-                <View style={styles.typeBadge}>
-                  <Text style={styles.typeBadgeText}>{data.animeType}</Text>
-                </View>
-              ) : null}
-              {data.status ? (
-                <View style={styles.statusBadge}>
-                  <View
-                    style={[
-                      styles.statusDot,
-                      {
-                        backgroundColor: data.status.toLowerCase().includes('complete')
-                          ? '#22c55e'
-                          : '#eab308',
-                      },
-                    ]}
-                  />
-                  <Text style={styles.statusBadgeText}>{data.status}</Text>
-                </View>
-              ) : null}
-              {data.rating ? (
-                <View style={styles.ratingBadge}>
-                  <Icon name="star" size={11} color="#EAB308" />
-                  <Text style={styles.ratingBadgeText}>{data.rating}</Text>
-                </View>
-              ) : null}
-            </View>
-
+        <View
+          style={{
+            flexDirection: 'row',
+            paddingHorizontal: 16,
+            marginTop: -64,
+            gap: 12,
+            alignItems: 'flex-end',
+          }}>
+          <Image
+            source={{ uri: data.thumbnailUrl }}
+            style={{
+              width: 94,
+              height: 136,
+              borderRadius: 8,
+              borderWidth: 2,
+              borderColor: isDark ? '#050608' : '#F7F8FA',
+              backgroundColor: isDark ? '#16181F' : '#DEE2E8',
+            }}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            transition={120}
+          />
+          <View style={{ flex: 1, paddingBottom: 2 }}>
             <Text style={[globalStyles.text, styles.heroTitle]} numberOfLines={3}>
               {historyTitle}
             </Text>
-
             {data.alternativeTitle && data.alternativeTitle !== historyTitle ? (
               <Text style={styles.altTitle} numberOfLines={1}>
                 {data.alternativeTitle}
               </Text>
             ) : null}
 
-            {data.studio ? (
-              <Text style={styles.studioText} numberOfLines={1}>
-                <Icon name="building-o" size={11} color={isDark ? '#94A3B8' : '#64748B'} /> {data.studio}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-
-        <View style={styles.infoCapsuleRow}>
-          <View style={styles.infoCapsule}>
-            <Icon name="calendar" size={12} color={isDark ? '#94A3B8' : '#64748B'} />
-            <Text style={styles.infoCapsuleText}>{data.releaseYear || '-'}</Text>
-          </View>
-          <View style={styles.infoCapsule}>
-            <Icon name="clock-o" size={12} color={isDark ? '#94A3B8' : '#64748B'} />
-            <Text style={styles.infoCapsuleText}>{data.minutesPerEp || t('detail.defaultDuration')}</Text>
-          </View>
-          <View style={styles.infoCapsule}>
-            <Icon name="tv" size={12} color={isDark ? '#94A3B8' : '#64748B'} />
-            <Text style={styles.infoCapsuleText}>
+            <View style={styles.metaLine}>
+              {data.animeType ? <Text style={styles.metaLineText}>{data.animeType}</Text> : null}
+              {data.releaseYear ? (
+                <>
+                  <Text style={styles.metaDot}>·</Text>
+                  <Text style={styles.metaLineText}>{data.releaseYear}</Text>
+                </>
+              ) : null}
+              {data.status ? (
+                <>
+                  <Text style={styles.metaDot}>·</Text>
+                  <View style={styles.statusDotInline} />
+                  <Text style={styles.metaLineText}>{data.status}</Text>
+                </>
+              ) : null}
+              {data.rating ? (
+                <>
+                  <Text style={styles.metaDot}>·</Text>
+                  <Text style={styles.metaLineText}>
+                    <Icon name="star" size={11} color="#EAB308" /> {data.rating}
+                  </Text>
+                </>
+              ) : null}
+            </View>
+            <Text style={[styles.metaLineText, { marginTop: 3 }]}>
               {t('detail.epProgressTotal', {
                 current: data.episodeList.length,
                 total: data.epsTotal || data.episodeList.length,
@@ -371,102 +337,98 @@ function AniDetail(props: Props) {
           </View>
         </View>
 
-        <View style={styles.actionRow}>
-          <TouchableOpacity
-            style={styles.primaryPlayButton}
-            activeOpacity={0.8}
-            onPress={handleStartWatch}>
-            <Icon name="play" size={14} color="#FFFFFF" style={{ marginRight: 8 }} />
-            <Text style={styles.primaryPlayButtonText}>
-              {lastWatched?.episode
-                ? t('detail.continueWatchBtn', { ep: lastWatchedEpNum > 0 ? lastWatchedEpNum : '' }).trim()
-                : t('detail.startWatchEp1')}
-            </Text>
-          </TouchableOpacity>
+        <ActionRow
+          actions={[
+            {
+              key: 'watch',
+              primary: true,
+              icon: 'play',
+              label: lastWatched?.episode
+                ? t('detail.continueWatchBtn', {
+                    ep: lastWatchedEpNum > 0 ? lastWatchedEpNum : '',
+                  }).trim()
+                : t('detail.startWatchEp1'),
+              active: true,
+              onPress: handleStartWatch,
+            },
+            {
+              key: 'save',
+              icon: isInList ? 'bookmark' : 'bookmark-outline',
+              label: isInList ? t('detail.savedBtn') : t('detail.laterBtn'),
+              active: isInList,
+              onPress: handleToggleWatchLater,
+            },
+          ]}
+        />
 
-          <TouchableOpacity
-            style={[styles.secondaryActionButton, isInList && styles.secondaryActionButtonActive]}
-            activeOpacity={0.8}
-            onPress={handleToggleWatchLater}>
-            <Icon
-              name={isInList ? 'check' : 'bookmark-o'}
-              size={14}
-              color={isInList ? '#3B82F6' : (isDark ? '#E2E8F0' : '#1E293B')}
-              style={{ marginRight: 6 }}
-            />
-            <Text style={[styles.secondaryActionText, isInList && { color: '#3B82F6', fontWeight: '700' }]}>
-              {isInList ? t('detail.savedBtn') : t('detail.laterBtn')}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {activeDownloads.length > 0 && (() => {
-          const downloadingItem = activeDownloads.find(d => d.status === 'downloading');
-          const networkPausedCount = activeDownloads.filter(
-            d => d.status === 'paused' && d.pauseReason === 'network',
-          ).length;
-          const isAllPaused = !downloadingItem;
-          const primaryDl = downloadingItem || activeDownloads[0];
-          const pillColor = isAllPaused ? '#F59E0B' : '#3B82F6';
-          const pillLabel = !isAllPaused
-            ? t('home.bannerDownloading', {
-                count: activeDownloads.length,
-                percent: primaryDl.progressPercent,
-              })
-            : networkPausedCount > 0
-            ? t('home.bannerNetworkPaused', { count: networkPausedCount })
-            : t('home.bannerPaused', { count: activeDownloads.length });
-
-          return (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() =>
-                (props.navigation as any).navigate('Home', {
-                  screen: 'MyListsPage',
-                  params: { initialTab: 'downloads' },
+        {activeDownloads.length > 0 &&
+          (() => {
+            const downloadingItem = activeDownloads.find(d => d.status === 'downloading');
+            const networkPausedCount = activeDownloads.filter(
+              d => d.status === 'paused' && d.pauseReason === 'network',
+            ).length;
+            const isAllPaused = !downloadingItem;
+            const primaryDl = downloadingItem || activeDownloads[0];
+            const pillColor = isAllPaused ? '#2F6BFF' : '#2F6BFF';
+            const pillLabel = !isAllPaused
+              ? t('home.bannerDownloading', {
+                  count: activeDownloads.length,
+                  percent: primaryDl.progressPercent,
                 })
-              }
-              style={[
-                styles.activeDlPill,
-                isAllPaused && {
-                  backgroundColor: isDark ? 'rgba(245, 158, 11, 0.14)' : '#FFFBEB',
-                  borderColor: isDark ? '#78350F' : '#FDE68A',
-                },
-              ]}>
-              <View style={styles.activeDlPillRow}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
-                  <Icon name={isAllPaused ? 'pause' : 'download'} size={13} color={pillColor} />
-                  <Text
-                    style={[
-                      styles.activeDlPillText,
-                      isAllPaused && { color: isDark ? '#FCD34D' : '#B45309' },
-                    ]}
-                    numberOfLines={1}>
-                    {pillLabel}
-                  </Text>
-                </View>
-                <Icon name="chevron-right" size={11} color={pillColor} />
-              </View>
-              <View
+              : networkPausedCount > 0
+                ? t('home.bannerNetworkPaused', { count: networkPausedCount })
+                : t('home.bannerPaused', { count: activeDownloads.length });
+
+            return (
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() =>
+                  (props.navigation as any).navigate('Home', {
+                    screen: 'MyListsPage',
+                    params: { initialTab: 'downloads' },
+                  })
+                }
                 style={[
-                  styles.activeDlPillTrack,
+                  styles.activeDlPill,
                   isAllPaused && {
-                    backgroundColor: isDark ? 'rgba(245, 158, 11, 0.25)' : '#FEF3C7',
+                    backgroundColor: isDark ? 'rgba(47, 107, 255, 0.14)' : '#E7EDFF',
+                    borderColor: isDark ? '#22252E' : '#C7D7FF',
                   },
                 ]}>
+                <View style={styles.activeDlPillRow}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
+                    <Icon name={isAllPaused ? 'pause' : 'download'} size={13} color={pillColor} />
+                    <Text
+                      style={[
+                        styles.activeDlPillText,
+                        isAllPaused && { color: isDark ? '#7FB0FF' : '#1D4ED8' },
+                      ]}
+                      numberOfLines={1}>
+                      {pillLabel}
+                    </Text>
+                  </View>
+                  <Icon name="chevron-right" size={11} color={pillColor} />
+                </View>
                 <View
                   style={[
-                    styles.activeDlPillFill,
-                    {
-                      width: `${Math.max(4, primaryDl.progressPercent)}%`,
-                      backgroundColor: pillColor,
+                    styles.activeDlPillTrack,
+                    isAllPaused && {
+                      backgroundColor: isDark ? 'rgba(47, 107, 255, 0.25)' : '#dbeafe',
                     },
-                  ]}
-                />
-              </View>
-            </TouchableOpacity>
-          );
-        })()}
+                  ]}>
+                  <View
+                    style={[
+                      styles.activeDlPillFill,
+                      {
+                        width: `${Math.max(4, primaryDl.progressPercent)}%`,
+                        backgroundColor: pillColor,
+                      },
+                    ]}
+                  />
+                </View>
+              </TouchableOpacity>
+            );
+          })()}
 
         {data.genres && data.genres.length > 0 && (
           <View style={styles.genreRow}>
@@ -480,9 +442,7 @@ function AniDetail(props: Props) {
 
         <View style={styles.synopsisCard}>
           <Text style={[globalStyles.text, styles.sectionTitle]}>{t('detail.synopsis')}</Text>
-          <Text
-            style={styles.synopsisParagraph}
-            numberOfLines={showFullSynopsis ? undefined : 3}>
+          <Text style={styles.synopsisParagraph} numberOfLines={showFullSynopsis ? undefined : 3}>
             {cleanedSynopsisText}
           </Text>
           {cleanedSynopsisText.length > 130 && (
@@ -496,7 +456,7 @@ function AniDetail(props: Props) {
               <Icon
                 name={showFullSynopsis ? 'angle-up' : 'angle-down'}
                 size={14}
-                color={isDark ? '#60A5FA' : '#2563EB'}
+                color={isDark ? '#60A5FA' : '#1D4ED8'}
                 style={{ marginLeft: 4 }}
               />
             </TouchableOpacity>
@@ -517,9 +477,7 @@ function AniDetail(props: Props) {
 
         <View style={styles.episodeHeaderRow}>
           <View style={styles.sectionHeaderLine}>
-            <Text style={[globalStyles.text, styles.sectionTitle]}>
-              {t('detail.episodes')}
-            </Text>
+            <Text style={[globalStyles.text, styles.sectionTitle]}>{t('detail.episodes')}</Text>
             <View style={styles.epCountBadge}>
               <Text style={styles.epCountBadgeText}>
                 {t('detail.epCountShort', { count: data.episodeList.length })}
@@ -531,21 +489,16 @@ function AniDetail(props: Props) {
     );
   }, [
     styles,
-    headerImageStyle,
     data.thumbnailUrl,
     data.title,
     data.animeType,
     data.status,
     data.rating,
     data.alternativeTitle,
-    data.studio,
     data.releaseYear,
-    data.minutesPerEp,
     data.episodeList.length,
     data.epsTotal,
     data.genres,
-    posterWidth,
-    posterHeight,
     globalStyles.text,
     historyTitle,
     handleStartWatch,
@@ -560,21 +513,19 @@ function AniDetail(props: Props) {
     props.navigation,
     props.route.params.link,
     t,
+    insets.top,
+    screenWidth,
   ]);
 
   const ListHeaderComponent = (
     <View>
       {headerContent}
       <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}>
-        <Searchbar
-          style={styles.searchbar}
-          inputStyle={styles.searchbarInput}
-          iconColor={isDark ? '#64748B' : '#94A3B8'}
-          placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
-          keyboardType="number-pad"
+        <SearchField
           placeholder={t('detail.searchEpisodePlaceholder')}
           value={searchQuery}
           onChangeText={setSearchQuery}
+          onClear={() => setSearchQuery('')}
         />
       </View>
     </View>
@@ -597,56 +548,80 @@ function AniDetail(props: Props) {
     [lastWatchedEpNum, lastWatched, props.navigation, props.route.params.data.title],
   );
 
+  useEffect(() => {
+    let alive = true;
+    loadAnimeStills(data.title)
+      .then(res => {
+        if (alive && res?.episodes && Object.keys(res.episodes).length > 0) {
+          setEpisodeStills(res.episodes);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [data.title]);
+
   const renderItem = useCallback(
-    ({ item, index }: { item: AniDetailEpsList; index: number }) => {
+    ({ item }: { item: AniDetailEpsList }) => {
       const originalIdx = data.episodeList.indexOf(item);
       const epNum = episodeNumbers[originalIdx];
       const isLastEp = epNum === lastWatchedEpNum && lastWatchedEpNum >= 0;
+      const stillUrl = item.thumbnail || (epNum ? episodeStills[epNum] : undefined);
       return (
-        <EpisodeItem
-          ep={item}
-          epNum={epNum}
-          isLastEp={isLastEp}
-          onPress={handleEpisodePress}
-          width={boxWidth}
+        <EpisodeRow
+          title={item.title || `Episode ${epNum}`}
+          numberLabel={String(epNum ?? '')}
+          thumbnailUrl={stillUrl}
+          artworkUrl={data.thumbnailUrl}
+          seed={`${data.title}-${item.title || epNum}`}
+          placeholderLabel={String(epNum ?? '')}
+          meta={isLastEp ? t('detail.lastRead') : undefined}
+          trailingIcon={isLastEp ? 'check-circle' : 'play-circle-outline'}
+          trailingColor={isLastEp ? '#2F6BFF' : undefined}
+          watched={Boolean(isLastEp)}
+          onPress={() => handleEpisodePress(item, epNum)}
         />
       );
     },
-    [data.episodeList, episodeNumbers, lastWatchedEpNum, handleEpisodePress, boxWidth],
+    [
+      data.episodeList,
+      data.thumbnailUrl,
+      data.title,
+      episodeNumbers,
+      episodeStills,
+      lastWatchedEpNum,
+      handleEpisodePress,
+      t,
+    ],
   );
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: isDark ? '#0B0E14' : '#F8FAFC' }} behavior="height">
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: isDark ? '#050608' : '#F7F8FA' }}
+      behavior="height">
       <AnimatedFlatList
         extraData={showFullSynopsis}
-        key={cols}
         ref={scrollRef as any}
         data={filteredEpisodes}
-        numColumns={cols}
-        columnWrapperStyle={{ gap: 8 }}
         contentContainerStyle={{
           paddingLeft: insets.left,
           paddingRight: insets.right,
           paddingBottom: insets.bottom + 24,
-          paddingHorizontal: 16,
-          gap: 8,
         }}
         renderItem={renderItem}
         keyExtractor={(item, idx) => item.title + idx}
         ListHeaderComponent={ListHeaderComponent}
-        ListHeaderComponentStyle={{ marginHorizontal: -16 }}
         ListEmptyComponent={
-          <View style={{ marginVertical: 32, alignItems: 'center' }}>
-            <Icon name="search" size={28} color={isDark ? '#334155' : '#CBD5E1'} style={{ marginBottom: 8 }} />
-            <Text style={[globalStyles.text, { opacity: 0.6, fontSize: 13 }]}>
-              {searchQuery ? t('detail.episodeNotFound') : t('detail.noEpisodesAvailable')}
-            </Text>
-          </View>
+          <EmptyState
+            icon="account-search-outline"
+            title={searchQuery ? t('detail.episodeNotFound') : t('detail.noEpisodesAvailable')}
+          />
         }
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={true}
-        initialNumToRender={cols * 3}
-        maxToRenderPerBatch={cols * 2}
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
         windowSize={5}
         updateCellsBatchingPeriod={50}
       />
@@ -662,7 +637,7 @@ function useStyles() {
       StyleSheet.create({
         mainContainer: {
           flex: 1,
-          backgroundColor: isDark ? '#0B0E14' : '#F8FAFC',
+          backgroundColor: isDark ? '#050608' : '#F7F8FA',
         },
         heroRow: {
           flexDirection: 'row',
@@ -672,7 +647,7 @@ function useStyles() {
         posterWrapper: {
           borderRadius: 12,
           overflow: 'hidden',
-          backgroundColor: isDark ? '#161A23' : '#E2E8F0',
+          backgroundColor: isDark ? '#0E1014' : '#DEE2E8',
           borderWidth: 1.5,
           borderColor: isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.08)',
           elevation: 8,
@@ -686,6 +661,27 @@ function useStyles() {
           justifyContent: 'flex-end',
           paddingBottom: 4,
           gap: 4,
+        },
+        metaLine: {
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 6,
+          marginTop: 4,
+        },
+        metaLineText: {
+          fontSize: 12,
+          color: isDark ? '#A7AEBB' : '#4F5663',
+        },
+        metaDot: {
+          fontSize: 12,
+          color: isDark ? '#475569' : '#DEE2E8',
+        },
+        statusDotInline: {
+          width: 6,
+          height: 6,
+          borderRadius: 3,
+          backgroundColor: '#22c55e',
         },
         badgeRow: {
           flexDirection: 'row',
@@ -703,7 +699,7 @@ function useStyles() {
           borderRadius: 6,
         },
         typeBadgeText: {
-          color: isDark ? '#E2E8F0' : '#1E293B',
+          color: isDark ? '#F5F7FA' : '#08090C',
           fontSize: 11,
           fontWeight: '600',
           letterSpacing: 0.2,
@@ -725,7 +721,7 @@ function useStyles() {
           borderRadius: 3,
         },
         statusBadgeText: {
-          color: isDark ? '#CBD5E1' : '#334155',
+          color: isDark ? '#A7AEBB' : '#4F5663',
           fontSize: 11,
           fontWeight: '500',
         },
@@ -741,25 +737,25 @@ function useStyles() {
           borderRadius: 6,
         },
         ratingBadgeText: {
-          color: isDark ? '#F1F5F9' : '#0F172A',
+          color: isDark ? '#F5F7FA' : '#08090C',
           fontSize: 11,
-          fontWeight: '700',
+          fontWeight: '600',
         },
         heroTitle: {
-          fontSize: 18,
-          fontWeight: '700',
-          lineHeight: 24,
-          color: isDark ? '#F8FAFC' : '#0F172A',
-          letterSpacing: -0.2,
+          fontSize: 21,
+          fontWeight: '800',
+          lineHeight: 25,
+          color: isDark ? '#F5F7FA' : '#08090C',
+          letterSpacing: -0.3,
         },
         altTitle: {
           fontSize: 12,
-          color: isDark ? '#94A3B8' : '#64748B',
+          color: isDark ? '#A7AEBB' : '#4F5663',
           fontWeight: '500',
         },
         studioText: {
           fontSize: 11.5,
-          color: isDark ? '#94A3B8' : '#64748B',
+          color: isDark ? '#A7AEBB' : '#4F5663',
           fontWeight: '500',
           marginTop: 1,
         },
@@ -784,7 +780,7 @@ function useStyles() {
         infoCapsuleText: {
           fontSize: 11.5,
           fontWeight: '600',
-          color: isDark ? '#CBD5E1' : '#334155',
+          color: isDark ? '#A7AEBB' : '#4F5663',
         },
         actionRow: {
           flexDirection: 'row',
@@ -797,7 +793,7 @@ function useStyles() {
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: '#2563EB',
+          backgroundColor: '#1D4ED8',
           borderRadius: 10,
           paddingVertical: 12,
           elevation: 2,
@@ -809,7 +805,7 @@ function useStyles() {
         primaryPlayButtonText: {
           color: '#FFFFFF',
           fontSize: 14,
-          fontWeight: '700',
+          fontWeight: '600',
         },
         secondaryActionButton: {
           flex: 1,
@@ -829,7 +825,7 @@ function useStyles() {
         secondaryActionText: {
           fontSize: 13,
           fontWeight: '600',
-          color: isDark ? '#E2E8F0' : '#1E293B',
+          color: isDark ? '#F5F7FA' : '#08090C',
         },
         genreRow: {
           flexDirection: 'row',
@@ -849,7 +845,7 @@ function useStyles() {
         genrePillText: {
           fontSize: 11,
           fontWeight: '600',
-          color: isDark ? '#94A3B8' : '#475569',
+          color: isDark ? '#A7AEBB' : '#4F5663',
         },
         synopsisCard: {
           marginHorizontal: 16,
@@ -868,14 +864,14 @@ function useStyles() {
         },
         sectionTitle: {
           fontSize: 15,
-          fontWeight: '700',
-          color: isDark ? '#F1F5F9' : '#0F172A',
+          fontWeight: '600',
+          color: isDark ? '#F5F7FA' : '#08090C',
           marginBottom: 8,
         },
         synopsisParagraph: {
           fontSize: 13,
           lineHeight: 20,
-          color: isDark ? '#94A3B8' : '#475569',
+          color: isDark ? '#A7AEBB' : '#4F5663',
         },
         expandSynopsisBtn: {
           flexDirection: 'row',
@@ -883,9 +879,9 @@ function useStyles() {
           marginTop: 6,
         },
         expandSynopsisText: {
-          color: isDark ? '#60A5FA' : '#2563EB',
+          color: isDark ? '#60A5FA' : '#1D4ED8',
           fontSize: 12.5,
-          fontWeight: '700',
+          fontWeight: '600',
         },
         episodeHeaderRow: {
           flexDirection: 'row',
@@ -904,7 +900,7 @@ function useStyles() {
         epCountBadgeText: {
           fontSize: 11,
           fontWeight: '600',
-          color: isDark ? '#94A3B8' : '#64748B',
+          color: isDark ? '#A7AEBB' : '#4F5663',
         },
         searchbar: {
           backgroundColor: isDark ? 'rgba(255, 255, 255, 0.03)' : '#FFFFFF',
@@ -916,7 +912,7 @@ function useStyles() {
         },
         searchbarInput: {
           minHeight: 0,
-          color: isDark ? '#F8FAFC' : '#0F172A',
+          color: isDark ? '#F5F7FA' : '#08090C',
           fontSize: 13,
         },
         activeDlPill: {
@@ -925,9 +921,9 @@ function useStyles() {
           paddingHorizontal: 12,
           paddingVertical: 9,
           borderRadius: 10,
-          backgroundColor: isDark ? '#121D33' : '#EFF6FF',
+          backgroundColor: isDark ? '#0E1014' : '#EEF0F4',
           borderWidth: 1,
-          borderColor: isDark ? '#1E3A8A' : '#BFDBFE',
+          borderColor: isDark ? '#22252E' : '#C7D7FF',
         },
         activeDlPillRow: {
           flexDirection: 'row',
@@ -937,20 +933,20 @@ function useStyles() {
         },
         activeDlPillText: {
           fontSize: 12,
-          fontWeight: '700',
-          color: isDark ? '#93C5FD' : '#1E40AF',
+          fontWeight: '600',
+          color: isDark ? '#7FB0FF' : '#1D4ED8',
           flex: 1,
         },
         activeDlPillTrack: {
           height: 3,
           borderRadius: 2,
-          backgroundColor: isDark ? 'rgba(59, 130, 246, 0.25)' : '#DBEAFE',
+          backgroundColor: isDark ? 'rgba(47, 107, 255, 0.25)' : '#E7EDFF',
           marginTop: 6,
           overflow: 'hidden',
         },
         activeDlPillFill: {
           height: '100%',
-          backgroundColor: '#3B82F6',
+          backgroundColor: '#2F6BFF',
           borderRadius: 2,
         },
       }),

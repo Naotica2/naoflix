@@ -1,20 +1,19 @@
-import Icon from '@react-native-vector-icons/fontawesome';
-import MaterialIcon from '@react-native-vector-icons/material-icons';
+import MDIcon from '@react-native-vector-icons/material-design-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import React, { memo, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  ToastAndroid,
-  useColorScheme,
-  View,
-  ScrollView,
-} from 'react-native';
-import { TouchableNativeFeedback } from 'react-native-gesture-handler';
-import useGlobalStyles from '../../../assets/style';
+import React, { memo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, ToastAndroid, View } from 'react-native';
 import { tSync, useLanguage } from '../../../misc/LanguageContext';
 import ImageLoading from '../../misc/ImageLoading';
+import {
+  AppText,
+  Badge,
+  Button,
+  Chip,
+  EmptyState,
+  SectionHeader,
+  Surface,
+  useTheme,
+} from '../../../ui';
 
 interface TagConfidence {
   label: string;
@@ -40,13 +39,11 @@ interface FruatreFinderResult {
 }
 
 function SearchAnimeByImage() {
-  const globalStyles = useGlobalStyles();
   const { t } = useLanguage();
+  const { colors, spacing, radius } = useTheme();
   const [searchResult, setSearchResult] = useState<FruatreFinderResult | null>(null);
   const [choosenImage, setChoosenImage] = useState<string | undefined>(undefined);
   const [isLoading, setIsLoading] = useState(false);
-  const styles = useStyles();
-  const colorScheme = useColorScheme();
 
   const handlePickImage = async () => {
     try {
@@ -91,218 +88,151 @@ function SearchAnimeByImage() {
     : undefined;
 
   return (
-    <View style={styles.container}>
-      <View style={styles.card}>
-        <TouchableNativeFeedback
-          background={TouchableNativeFeedback.Ripple(
-            colorScheme === 'dark' ? '#3a3a3a' : '#e0e0e0',
-            false,
-          )}
-          onPress={handlePickImage}>
-          <View style={styles.imagePicker}>
-            <Icon
-              name="image"
-              size={32}
-              color={colorScheme === 'dark' ? '#BB86FC' : '#6200EE'}
-            />
-            <Text style={styles.imagePickerText}>{t('utils.imgSearchPick')}</Text>
-            <Text style={styles.imagePickerSubtext}>{t('utils.imgSearchSub')}</Text>
-          </View>
-        </TouchableNativeFeedback>
-      </View>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.canvas }}
+      contentContainerStyle={{
+        paddingHorizontal: spacing.lg,
+        paddingTop: spacing.lg,
+        paddingBottom: spacing.xxxl,
+      }}
+      showsVerticalScrollIndicator={false}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('utils.imgSearchPick')}
+        onPress={handlePickImage}
+        style={({ pressed }) => ({
+          borderRadius: radius.lg,
+          borderWidth: 1,
+          borderStyle: 'dashed',
+          borderColor: colors.hairline,
+          backgroundColor: colors.surface2,
+          padding: 18,
+          alignItems: 'center',
+          opacity: pressed ? 0.8 : 1,
+        })}>
+        <MDIcon name="image-plus" size={32} color={colors.accentText} />
+        <AppText variant="bodyMedium" style={{ marginTop: 6 }}>
+          {t('utils.imgSearchPick')}
+        </AppText>
+        <AppText variant="meta" color="secondary" style={{ marginTop: 2, textAlign: 'center' }}>
+          {t('utils.imgSearchSub')}
+        </AppText>
+      </Pressable>
 
-      <View style={styles.imagePreviewContainer}>
+      <View
+        style={{
+          width: '100%',
+          height: 180,
+          backgroundColor: colors.surface1,
+          borderRadius: radius.md,
+          marginTop: spacing.md,
+          marginBottom: spacing.md,
+          justifyContent: 'center',
+          alignItems: 'center',
+          overflow: 'hidden',
+          borderWidth: 1,
+          borderColor: colors.hairline,
+        }}>
         {choosenImage ? (
           <ImageLoading
             source={{ uri: choosenImage }}
-            style={styles.selectedImage}
+            style={{ width: '100%', height: '100%' }}
             resizeMode="contain"
           />
         ) : (
-          <View style={styles.placeholderContainer}>
-            <Icon name="image" size={48} color={colorScheme === 'dark' ? '#555' : '#aaa'} />
-            <Text style={styles.placeholderText}>{t('utils.imgSearchPlaceholder')}</Text>
+          <View style={{ alignItems: 'center', padding: 20 }}>
+            <MDIcon name="image-outline" size={44} color={colors.textMuted} />
+            <AppText
+              variant="meta"
+              color="secondary"
+              style={{ marginTop: 10, textAlign: 'center' }}>
+              {t('utils.imgSearchPlaceholder')}
+            </AppText>
           </View>
         )}
       </View>
 
-      {isLoading && (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colorScheme === 'dark' ? '#BB86FC' : '#6200EE'} />
-          <Text style={styles.loadingText}>{t('utils.imgSearchAnalyzing')}</Text>
+      {isLoading ? (
+        <View style={{ alignItems: 'center', paddingVertical: spacing.xxl }}>
+          <ActivityIndicator size="large" color={colors.accent} />
+          <AppText variant="body" color="secondary" style={{ marginTop: spacing.md }}>
+            {t('utils.imgSearchAnalyzing')}
+          </AppText>
         </View>
-      )}
+      ) : null}
 
-      {searchResult?.result && !isLoading && (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 20 }}>
-            <View style={styles.resultContainer}>
-              <Text style={styles.sectionTitle}>{t('utils.imgSearchChars')}</Text>
+      {searchResult?.result && !isLoading ? (
+        <View>
+          <View style={{ marginTop: spacing.sm }}>
+            <AppText variant="overline" color="muted">
+              {t('utils.imgSearchChars')}
+            </AppText>
+            <Surface radius="lg" style={{ padding: spacing.md, marginTop: spacing.sm }}>
               {searchResult.result!.character?.list?.length > 0 ? (
                 searchResult.result!.character.list.slice(0, 5).map((char, i) => (
-                  <View key={i} style={styles.tagRow}>
-                    <Text style={styles.tagLabel}>{char.label}</Text>
-                    <Text style={styles.tagConfidence}>{(char.confidence * 100).toFixed(1)}%</Text>
+                  <View
+                    key={i}
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      paddingVertical: 6,
+                    }}>
+                    <AppText variant="bodyMedium" style={{ flex: 1 }}>
+                      {char.label}
+                    </AppText>
+                    <Badge label={`${(char.confidence * 100).toFixed(1)}%`} variant="accent" />
                   </View>
                 ))
               ) : (
-                <Text style={styles.unknownText}>{t('utils.imgSearchNoChars')}</Text>
+                <AppText variant="meta" color="muted">
+                  {t('utils.imgSearchNoChars')}
+                </AppText>
               )}
+            </Surface>
+          </View>
 
-              <View style={styles.divider} />
+          <SectionHeader title={t('utils.imgSearchRating')} style={{ marginTop: spacing.xl }} />
+          <Surface
+            radius="lg"
+            style={{
+              padding: spacing.md,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}>
+            <AppText variant="bodyMedium" style={{ flex: 1 }}>
+              {highestRating?.label || t('common.unknown')}
+            </AppText>
+            <Badge
+              label={`${((highestRating?.confidence || 0) * 100).toFixed(1)}%`}
+              variant={highestRating?.label === 'explicit' ? 'danger' : 'accent'}
+            />
+          </Surface>
 
-              <Text style={styles.sectionTitle}>{t('utils.imgSearchRating')}</Text>
-              <View style={styles.tagRow}>
-                <Text style={[styles.tagLabel, { textTransform: 'capitalize', color: highestRating?.label === 'explicit' ? '#ef4444' : globalStyles.text.color }]}>
-                  {highestRating?.label || t('common.unknown')}
-                </Text>
-                <Text style={styles.tagConfidence}>{((highestRating?.confidence || 0) * 100).toFixed(1)}%</Text>
-              </View>
+          <SectionHeader title={t('utils.imgSearchTags')} style={{ marginTop: spacing.xl }} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {searchResult.result!.tags?.list?.slice(0, 15).map((tag: TagConfidence, i: number) => (
+              <Chip key={i} label={tag.label} />
+            ))}
+          </View>
+        </View>
+      ) : null}
 
-              <View style={styles.divider} />
+      {!isLoading && !searchResult?.result && !choosenImage ? (
+        <EmptyState
+          icon="image-search-outline"
+          title={t('utils.imgSearchPick')}
+          message={t('utils.imgSearchPlaceholder')}
+        />
+      ) : null}
 
-              <Text style={styles.sectionTitle}>{t('utils.imgSearchTags')}</Text>
-              <View style={styles.tagsWrapper}>
-                {searchResult.result!.tags?.list?.slice(0, 15).map((tag, i) => (
-                  <View key={i} style={styles.chip}>
-                    <Text style={styles.chipText}>{tag.label}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-        </ScrollView>
-      )}
-    </View>
-  );
-}
-
-function useStyles() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
-
-  return useMemo(
-    () =>
-      StyleSheet.create({
-        container: {
-          flex: 1,
-          paddingHorizontal: 16,
-          backgroundColor: isDark ? '#121212' : '#f5f5f7',
-        },
-        card: {
-          backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-          borderRadius: 12,
-          overflow: 'hidden',
-          elevation: 2,
-          marginBottom: 16,
-          marginTop: 16,
-        },
-        imagePicker: {
-          padding: 14,
-          alignItems: 'center',
-          justifyContent: 'center',
-        },
-        imagePickerText: {
-          fontSize: 18,
-          fontWeight: '500',
-          color: isDark ? '#E0E0E0' : '#333',
-          marginTop: 4,
-        },
-        imagePickerSubtext: {
-          fontSize: 12,
-          color: isDark ? '#AAA' : '#777',
-          marginTop: 2,
-        },
-        imagePreviewContainer: {
-          width: '100%',
-          height: 180,
-          backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-          borderRadius: 12,
-          marginBottom: 16,
-          justifyContent: 'center',
-          alignItems: 'center',
-          overflow: 'hidden',
-          elevation: 2,
-        },
-        selectedImage: {
-          width: '100%',
-          height: '100%',
-        },
-        placeholderContainer: {
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 20,
-        },
-        placeholderText: {
-          fontSize: 14,
-          color: isDark ? '#777' : '#AAA',
-          marginTop: 12,
-          textAlign: 'center',
-        },
-        loadingContainer: {
-          alignItems: 'center',
-          padding: 24,
-        },
-        loadingText: {
-          marginTop: 12,
-          color: isDark ? '#E0E0E0' : '#555',
-          fontSize: 14,
-        },
-        resultContainer: {
-          backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF',
-          borderRadius: 12,
-          padding: 16,
-          marginBottom: 24,
-          elevation: 2,
-        },
-        sectionTitle: {
-          fontSize: 15,
-          fontWeight: 'bold',
-          color: isDark ? '#E0E0E0' : '#333',
-          marginBottom: 10,
-        },
-        tagRow: {
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 8,
-        },
-        tagLabel: {
-          fontSize: 14,
-          color: isDark ? '#ccc' : '#444',
-          flex: 1,
-          textTransform: 'capitalize',
-        },
-        tagConfidence: {
-          fontSize: 13,
-          fontWeight: 'bold',
-          color: isDark ? '#BB86FC' : '#6200EE',
-        },
-        unknownText: {
-          fontSize: 13,
-          color: isDark ? '#888' : '#aaa',
-          fontStyle: 'italic',
-        },
-        divider: {
-          height: 1,
-          backgroundColor: isDark ? '#333' : '#eee',
-          marginVertical: 12,
-        },
-        tagsWrapper: {
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          gap: 8,
-        },
-        chip: {
-          backgroundColor: isDark ? '#2C2C2C' : '#EAEAEA',
-          paddingHorizontal: 10,
-          paddingVertical: 5,
-          borderRadius: 16,
-        },
-        chipText: {
-          fontSize: 12,
-          color: isDark ? '#E0E0E0' : '#333',
-        },
-      }),
-    [isDark],
+      {choosenImage && !isLoading && searchResult && !searchResult.result ? (
+        <View style={{ alignItems: 'center', marginTop: spacing.lg }}>
+          <Button title={t('utils.imgSearchPick')} onPress={handlePickImage} />
+        </View>
+      ) : null}
+    </ScrollView>
   );
 }
 

@@ -15,7 +15,7 @@ import { runBilingualAnimeSearch } from '../animeSearchAliases';
 import getStreamHeaders from '../streamHeaders';
 
 export const __ALIAS = 'otakudesu';
-export let DOMAIN = 'otakudesu.blog';
+export let DOMAIN = 'otakudesu.show';
 const BASE = () => `https://${DOMAIN}`;
 
 const LEGACY_DOMAINS = ['anime-indo.lol', 'anime-indo.org'];
@@ -35,12 +35,15 @@ export async function fetchLatestAnimeIndoDomain(signal?: AbortSignal) {
         DOMAIN = domain;
         break;
       }
-    } catch {
-    }
+    } catch {}
   }
 }
 
-async function fetchPage(url: string, signal?: AbortSignal, customTimeout: number = 10000): Promise<string> {
+async function fetchPage(
+  url: string,
+  signal?: AbortSignal,
+  customTimeout: number = 10000,
+): Promise<string> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), customTimeout);
   const onAbort = () => controller.abort();
@@ -171,7 +174,6 @@ async function getIframeFromMirror(
   }
 }
 
-
 function unpackJS(packed: string): string | null {
   const match = packed.match(
     /eval\(function\(p,a,c,k,e,[dr]\)\{.*?\}\('((?:[^'\\]|\\.)*)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*'([^']*)'/s,
@@ -209,7 +211,11 @@ export async function extractVideoFromEmbed(
   embedUrl: string,
   signal?: AbortSignal,
   preferredQuality: string = '360',
-): Promise<{ url: string; type: 'mp4' | 'hls'; resolutions?: { resolution: string; url: string }[] } | null> {
+): Promise<{
+  url: string;
+  type: 'mp4' | 'hls';
+  resolutions?: { resolution: string; url: string }[];
+} | null> {
   try {
     const html = await fetchPage(embedUrl, signal, 8000);
 
@@ -268,8 +274,11 @@ export async function extractVideoFromEmbed(
       const dataPageMatch = html.match(/data-page="([^"]+)"/);
       if (dataPageMatch) {
         try {
-          const pageData = JSON.parse(dataPageMatch[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
-          const fileUrl = pageData?.props?.url || pageData?.props?.file?.url || pageData?.props?.files?.url;
+          const pageData = JSON.parse(
+            dataPageMatch[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'),
+          );
+          const fileUrl =
+            pageData?.props?.url || pageData?.props?.file?.url || pageData?.props?.files?.url;
           if (typeof fileUrl === 'string' && fileUrl.startsWith('http')) {
             return { url: normalizeDirectDownloadUrl(fileUrl), type: 'mp4' };
           }
@@ -282,19 +291,31 @@ export async function extractVideoFromEmbed(
     if (jwFileMatch?.[1]) {
       const fileUrl = jwFileMatch[1];
       if (fileUrl.includes('.m3u8')) {
-        return { url: fileUrl.includes('?') ? `${fileUrl}&is_hls=1` : `${fileUrl}?is_hls=1`, type: 'hls' };
+        return {
+          url: fileUrl.includes('?') ? `${fileUrl}&is_hls=1` : `${fileUrl}?is_hls=1`,
+          type: 'hls',
+        };
       }
-      if (fileUrl.includes('.mp4') || fileUrl.includes('video') || fileUrl.includes('archive.org')) {
+      if (
+        fileUrl.includes('.mp4') ||
+        fileUrl.includes('video') ||
+        fileUrl.includes('archive.org')
+      ) {
         return { url: fileUrl, type: 'mp4' };
       }
     }
 
     // Video tag or Source tag
-    const sourceMatch = html.match(/<source\s+[^>]*src=["']([^"']+)["']/i) || html.match(/<video\s+[^>]*src=["']([^"']+)["']/i);
+    const sourceMatch =
+      html.match(/<source\s+[^>]*src=["']([^"']+)["']/i) ||
+      html.match(/<video\s+[^>]*src=["']([^"']+)["']/i);
     if (sourceMatch?.[1]) {
       const videoUrl = sourceMatch[1];
       if (videoUrl.includes('.m3u8')) {
-        return { url: videoUrl.includes('?') ? `${videoUrl}&is_hls=1` : `${videoUrl}?is_hls=1`, type: 'hls' };
+        return {
+          url: videoUrl.includes('?') ? `${videoUrl}&is_hls=1` : `${videoUrl}?is_hls=1`,
+          type: 'hls',
+        };
       }
       if (videoUrl.endsWith('.mp4') || videoUrl.includes('video')) {
         return { url: videoUrl, type: 'mp4' };
@@ -339,7 +360,8 @@ async function getBloggerVideo(
         if (resName && s.play_url) resolutions.push({ resolution: resName, url: s.play_url });
       }
       if (resolutions.length > 0) {
-        const mainUrl = resolutions.find(r => r.resolution === `${quality}p`)?.url || resolutions[0].url;
+        const mainUrl =
+          resolutions.find(r => r.resolution === `${quality}p`)?.url || resolutions[0].url;
         return { url: mainUrl, resolutions };
       }
     }
@@ -416,7 +438,11 @@ export async function home(signal?: AbortSignal): Promise<EpisodeBaruHome> {
     const detpost = $li.find('.detpost');
     if (detpost.length === 0) return;
 
-    const episode = detpost.find('.epz').text().replace(/[\s\n]+/g, ' ').trim();
+    const episode = detpost
+      .find('.epz')
+      .text()
+      .replace(/[\s\n]+/g, ' ')
+      .trim();
     const day = detpost.find('.epztipe').text().trim();
     const date = detpost.find('.newnime').text().trim();
 
@@ -424,8 +450,8 @@ export async function home(signal?: AbortSignal): Promise<EpisodeBaruHome> {
     let link = a.attr('href') || '';
     if (link.startsWith('/')) link = `${BASE()}${link}`;
 
-    const title = detpost.find('.jdlflm').text().trim() ||
-                  detpost.find('.thumbz img').attr('alt') || '';
+    const title =
+      detpost.find('.jdlflm').text().trim() || detpost.find('.thumbz img').attr('alt') || '';
     const poster = detpost.find('.thumbz img').attr('src') || '';
 
     if (title && link) {
@@ -464,7 +490,7 @@ export async function getAnimeByGenre(
     const poster = $el.find('img').attr('src') || '';
     const episode = $el.find('.col-anime-eps').text().trim();
     const studio = $el.find('.col-anime-studio').text().trim();
-    
+
     if (title && link) {
       results.push({
         title,
@@ -480,10 +506,7 @@ export async function getAnimeByGenre(
   return results;
 }
 
-export async function latestAnime(
-  page: number = 1,
-  signal?: AbortSignal,
-): Promise<NewAnimeList[]> {
+export async function latestAnime(page: number = 1, signal?: AbortSignal): Promise<NewAnimeList[]> {
   const url = page <= 1 ? BASE() : `${BASE()}/page/${page}/`;
   const html = await fetchPage(url, signal);
   const $ = cheerio.load(html);
@@ -495,7 +518,11 @@ export async function latestAnime(
     const detpost = $li.find('.detpost');
     if (detpost.length === 0) return;
 
-    const episode = detpost.find('.epz').text().replace(/[\s\n]+/g, ' ').trim();
+    const episode = detpost
+      .find('.epz')
+      .text()
+      .replace(/[\s\n]+/g, ' ')
+      .trim();
     const day = detpost.find('.epztipe').text().trim();
     const date = detpost.find('.newnime').text().trim();
 
@@ -503,8 +530,8 @@ export async function latestAnime(
     let link = a.attr('href') || '';
     if (link.startsWith('/')) link = `${BASE()}${link}`;
 
-    const title = detpost.find('.jdlflm').text().trim() ||
-                  detpost.find('.thumbz img').attr('alt') || '';
+    const title =
+      detpost.find('.jdlflm').text().trim() || detpost.find('.thumbz img').attr('alt') || '';
     const poster = detpost.find('.thumbz img').attr('src') || '';
 
     if (title && link) {
@@ -521,7 +548,6 @@ export async function latestAnime(
 
   return results;
 }
-
 
 function parseSearchResults(html: string): SearchAnime['result'] {
   const $ = cheerio.load(html);
@@ -580,11 +606,8 @@ export async function search(query: string, signal?: AbortSignal): Promise<Searc
 
 export async function searchMovies(page: number = 1, signal?: AbortSignal): Promise<SearchAnime> {
   const pagePath = page <= 1 ? '' : `/page/${page}/`;
-  const html = await fetchPage(
-    `${BASE()}/anime-movie${pagePath}`,
-    signal,
-  ).catch(() => '');
-  
+  const html = await fetchPage(`${BASE()}/anime-movie${pagePath}`, signal).catch(() => '');
+
   const searchResults = parseSearchResults(html);
   if (searchResults.length > 0) {
     return { result: searchResults };
@@ -621,10 +644,11 @@ export async function detail(animeUrl: string, signal?: AbortSignal): Promise<An
   const html = await fetchPage(animeUrl, signal);
   const $ = cheerio.load(html);
 
-  const title = $('h1.entry-title')
-    .text()
-    .replace(/Subtitle Indonesia/i, '')
-    .trim() ||
+  const title =
+    $('h1.entry-title')
+      .text()
+      .replace(/Subtitle Indonesia/i, '')
+      .trim() ||
     $('title')
       .text()
       .replace(/\s*\|.*$/, '')
@@ -646,9 +670,11 @@ export async function detail(animeUrl: string, signal?: AbortSignal): Promise<An
     else if (text.startsWith('Status:')) status = text.replace('Status:', '').trim();
     else if (text.startsWith('Studio:')) studio = text.replace('Studio:', '').trim();
     else if (text.startsWith('Tipe:')) animeType = text.replace('Tipe:', '').trim();
-    else if (text.startsWith('Total Episode:')) epsTotal = text.replace('Total Episode:', '').trim();
+    else if (text.startsWith('Total Episode:'))
+      epsTotal = text.replace('Total Episode:', '').trim();
     else if (text.startsWith('Durasi:')) minutesPerEp = text.replace('Durasi:', '').trim();
-    else if (text.startsWith('Tanggal Rilis:')) releaseYear = text.replace('Tanggal Rilis:', '').trim();
+    else if (text.startsWith('Tanggal Rilis:'))
+      releaseYear = text.replace('Tanggal Rilis:', '').trim();
   });
 
   const sinopsisSelectors = ['.sinopc', '.sino498', '.sino'];
@@ -674,9 +700,7 @@ export async function detail(animeUrl: string, signal?: AbortSignal): Promise<An
   });
 
   let thumbnailUrl =
-    $('meta[property="og:image"]').attr('content') ||
-    $('.fotoanime img').attr('src') ||
-    '';
+    $('meta[property="og:image"]').attr('content') || $('.fotoanime img').attr('src') || '';
 
   const episodeList: AniDetailEpsList[] = [];
   const seenEpLinks = new Set<string>();
@@ -698,7 +722,7 @@ export async function detail(animeUrl: string, signal?: AbortSignal): Promise<An
       if (epMatch) {
         cleanedEp = epMatch[0];
       }
-      
+
       episodeList.push({
         title: cleanedEp,
         link,
@@ -735,10 +759,7 @@ export function normalizeDirectDownloadUrl(rawUrl: string): string {
     url.includes('workers-anime.berkasdrive.com/') &&
     !url.includes('workers-anime.berkasdrive.com/download/')
   ) {
-    return url.replace(
-      'workers-anime.berkasdrive.com/',
-      'workers-anime.berkasdrive.com/download/',
-    );
+    return url.replace('workers-anime.berkasdrive.com/', 'workers-anime.berkasdrive.com/download/');
   }
   return url;
 }
@@ -759,7 +780,10 @@ async function extractFiledonSinglePage(
           .replace(/&amp;/g, '&')
           .replace(/&#039;/g, "'"),
       );
-      if (typeof pageData?.props?.embed_url === 'string' && pageData.props.embed_url.startsWith('http')) {
+      if (
+        typeof pageData?.props?.embed_url === 'string' &&
+        pageData.props.embed_url.startsWith('http')
+      ) {
         embedUrl = pageData.props.embed_url;
       }
       const fileUrl =
@@ -913,6 +937,7 @@ export async function resolveOtakudesuDownloadUrl(
     normalized.includes('desustream') ||
     normalized.includes('desudrive') ||
     normalized.includes('desuarchive') ||
+    normalized.includes('otakudesu.show') ||
     normalized.includes('otakudesu.cloud') ||
     normalized.includes('otakudesu.blog');
 
@@ -953,27 +978,40 @@ export async function resolveOtakudesuDownloadUrl(
 
       const directFromFinal = await resolveDirectTarget(finalUrl);
       if (directFromFinal !== null) {
-        try { await res.body?.cancel?.(); } catch {}
+        try {
+          await res.body?.cancel?.();
+        } catch {}
         controller.abort();
         return directFromFinal;
       }
 
       const directFromLoc = await resolveDirectTarget(loc);
       if (directFromLoc !== null) {
-        try { await res.body?.cancel?.(); } catch {}
+        try {
+          await res.body?.cancel?.();
+        } catch {}
         controller.abort();
         return directFromLoc;
       }
 
       // Never read binary stream into res.text() (React Native would buffer an entire video file and hang)
       if (ctype.includes('video/') || ctype.includes('octet-stream')) {
-        try { await res.body?.cancel?.(); } catch {}
+        try {
+          await res.body?.cancel?.();
+        } catch {}
         controller.abort();
         return finalUrl;
       }
 
-      if (!ctype.includes('text/') && !ctype.includes('html') && !ctype.includes('javascript') && !ctype.includes('json')) {
-        try { await res.body?.cancel?.(); } catch {}
+      if (
+        !ctype.includes('text/') &&
+        !ctype.includes('html') &&
+        !ctype.includes('javascript') &&
+        !ctype.includes('json')
+      ) {
+        try {
+          await res.body?.cancel?.();
+        } catch {}
         controller.abort();
         return finalUrl && finalUrl !== normalized ? finalUrl : '';
       }
@@ -981,20 +1019,25 @@ export async function resolveOtakudesuDownloadUrl(
       const bodyText = await res.text().catch(() => '');
 
       const pdMatch =
-        bodyText.match(/content="https?:\/\/pixeldrain\.com\/(?:u|api\/file)\/([a-zA-Z0-9_-]+)"/i) ||
-        bodyText.match(/https?:\/\/pixeldrain\.com\/(?:u|api\/file)\/([a-zA-Z0-9_-]+)/i);
+        bodyText.match(
+          /content="https?:\/\/pixeldrain\.com\/(?:u|api\/file)\/([a-zA-Z0-9_-]+)"/i,
+        ) || bodyText.match(/https?:\/\/pixeldrain\.com\/(?:u|api\/file)\/([a-zA-Z0-9_-]+)/i);
       if (pdMatch && pdMatch[1]) {
         return `https://pixeldrain.com/api/file/${pdMatch[1]}`;
       }
 
-      const filedonMatch = bodyText.match(/https?:\/\/filedon\.co\/(?:embed|view)\/[a-zA-Z0-9_-]+/i);
+      const filedonMatch = bodyText.match(
+        /https?:\/\/filedon\.co\/(?:embed|view)\/[a-zA-Z0-9_-]+/i,
+      );
       if (filedonMatch?.[0]) {
         const extracted = await extractFiledonVideoUrl(filedonMatch[0], signal);
         return extracted || '';
       }
 
       const match =
-        bodyText.match(/href="([^"]*(?:pixeldrain|filedon|googlevideo|googleusercontent|odcloud|desustream)[^"]*)"/i) ||
+        bodyText.match(
+          /href="([^"]*(?:pixeldrain|filedon|googlevideo|googleusercontent|odcloud|desustream)[^"]*)"/i,
+        ) ||
         bodyText.match(/window\.location(?:\.href)?\s*=\s*['"]([^'"]+)['"]/i) ||
         bodyText.match(/url=([^"'>\s]+)/i);
       if (match && match[1]) {
@@ -1120,11 +1163,7 @@ export async function resolveBestOtakudesuDownload(
       batch1Tasks.push(
         (async () => {
           if (raceSignal.aborted) return '';
-          const ok = await probeDirectVideoUrl(
-            candidate,
-            getStreamHeaders(candidate),
-            raceSignal,
-          );
+          const ok = await probeDirectVideoUrl(candidate, getStreamHeaders(candidate), raceSignal);
           return ok ? candidate : '';
         })(),
       );
@@ -1232,13 +1271,15 @@ export async function streaming(
     else if (rawQuality.includes('720')) resClean = '720p';
     else if (rawQuality.includes('1080')) resClean = '1080p';
 
-    $(el).find('a').each((_, a) => {
-      const server = $(a).text().trim();
-      const href = $(a).attr('href');
-      if (href) {
-        downloadOptions.push({ resolution: resClean, server, url: href });
-      }
-    });
+    $(el)
+      .find('a')
+      .each((_, a) => {
+        const server = $(a).text().trim();
+        const href = $(a).attr('href');
+        if (href) {
+          downloadOptions.push({ resolution: resClean, server, url: href });
+        }
+      });
   });
 
   const serverPriority: Record<string, number> = {
@@ -1277,7 +1318,9 @@ export async function streaming(
       !m.serverName.toLowerCase().includes('vidhide'),
   );
 
-  const defaultIframeSrc = $('.responsive-embed-stream iframe, .player-embed iframe, #pembed iframe').attr('src');
+  const defaultIframeSrc = $(
+    '.responsive-embed-stream iframe, .player-embed iframe, #pembed iframe',
+  ).attr('src');
   if (!hasPreferredMirror && defaultIframeSrc) {
     const extracted = await extractVideoFromEmbed(defaultIframeSrc, signal, defaultTargetRes);
     if (extracted) {
@@ -1303,7 +1346,11 @@ export async function streaming(
       const iframeSrc = await getIframeFromMirror(mirror.decoded, nonce, episodeUrl, signal);
       if (!iframeSrc) continue;
 
-      const extracted = await extractVideoFromEmbed(iframeSrc, signal, mirror.quality || defaultTargetRes);
+      const extracted = await extractVideoFromEmbed(
+        iframeSrc,
+        signal,
+        mirror.quality || defaultTargetRes,
+      );
       if (extracted) {
         primaryStreamUrl = extracted.url;
         streamIsHls = extracted.type === 'hls';
@@ -1398,7 +1445,9 @@ export async function streaming(
   });
 
   if (!episodeData.animeDetail) {
-    const breadcrumbLink = $('.flir a, .breadcum a, .breadcrumbs a, .cukder a, .naveps a, .venser a')
+    const breadcrumbLink = $(
+      '.flir a, .breadcum a, .breadcrumbs a, .cukder a, .naveps a, .venser a',
+    )
       .filter((_, el) => {
         const href = $(el).attr('href') || '';
         return href.includes('/anime/') && !href.includes('anime-list');
@@ -1406,7 +1455,9 @@ export async function streaming(
       .first()
       .attr('href');
     if (breadcrumbLink) {
-      episodeData.animeDetail = breadcrumbLink.startsWith('/') ? `${BASE()}${breadcrumbLink}` : breadcrumbLink;
+      episodeData.animeDetail = breadcrumbLink.startsWith('/')
+        ? `${BASE()}${breadcrumbLink}`
+        : breadcrumbLink;
     }
   }
 
@@ -1536,7 +1587,12 @@ export async function jadwalAnime(
       let link = $og(el).find('.thumb a').first().attr('href') || '';
       if (link.startsWith('/')) link = `${BASE()}${link}`;
       const img = $og(el).find('.thumb img').first().attr('src') || '';
-      const ep = $og(el).find('.epz').first().text().replace(/[\s\n]+/g, ' ').trim();
+      const ep = $og(el)
+        .find('.epz')
+        .first()
+        .text()
+        .replace(/[\s\n]+/g, ' ')
+        .trim();
       const title = $og(el).find('.jdlflm').first().text().trim().toLowerCase();
       const linkKey = link ? normalizeHrefKey(link) : '';
       if (linkKey && (img || ep)) metaMap[linkKey] = { img, ep: ep || undefined };

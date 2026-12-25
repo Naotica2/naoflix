@@ -7,11 +7,9 @@ import {
   Text,
   ToastAndroid,
   TouchableOpacity,
-  useColorScheme,
   useWindowDimensions,
   View,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { GOOGLE_WEB_CLIENT_ID } from '@env';
 import { supabase } from '../config/supabaseClient';
@@ -22,6 +20,7 @@ import { RootStackNavigator } from '../types/navigation';
 import { useAuth } from '../misc/AuthContext';
 import { tSync, useLanguage } from '../misc/LanguageContext';
 import NaoFlixLogo from '../component/misc/NaoFlixLogo';
+import { useTheme } from '../ui';
 
 GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
 
@@ -30,7 +29,7 @@ function LoginScreen() {
   const { t } = useLanguage();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackNavigator>>();
   const { user, hasProfile, confirmedNoProfile } = useAuth();
-  const isDark = useColorScheme() === 'dark';
+  const { colors, radius, spacing, type, weight } = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
 
@@ -91,12 +90,67 @@ function LoginScreen() {
     }
   }, []);
 
-  const bgColors = isDark
-    ? (['#0b1526', '#060911', '#040508'] as const)
-    : (['#eef4fc', '#f8fafc', '#ffffff'] as const);
+  const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.canvas },
+    scrollContent: {
+      flexGrow: 1,
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    brandSection: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: '100%',
+      maxWidth: 340,
+      paddingVertical: spacing.lg,
+    },
+    logoMargin: { marginBottom: 18 },
+    appName: {
+      fontWeight: weight.semibold,
+      letterSpacing: 0.4,
+      marginBottom: 6,
+      color: colors.textPrimary,
+    },
+    tagline: {
+      fontSize: type.body.fontSize,
+      textAlign: 'center',
+      lineHeight: type.body.lineHeight,
+      color: colors.textSecondary,
+    },
+    bottomSection: {
+      width: '100%',
+      maxWidth: 360,
+      alignItems: 'center',
+      paddingBottom: 12,
+    },
+    googleButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.accentSoft,
+      borderRadius: radius.pill,
+      paddingVertical: 14,
+      paddingHorizontal: spacing.xxl,
+      width: '100%',
+    },
+    googleButtonDisabled: { opacity: 0.6 },
+    googleIcon: { width: 20, height: 20, marginRight: spacing.md - 4 },
+    googleButtonText: {
+      fontSize: 15,
+      fontWeight: weight.medium,
+      color: colors.accentText,
+    },
+    disclaimer: {
+      fontSize: type.meta.fontSize,
+      marginTop: spacing.md,
+      textAlign: 'center',
+      lineHeight: type.meta.lineHeight,
+      color: colors.textMuted,
+    },
+  });
 
   return (
-    <LinearGradient colors={bgColors} style={styles.container}>
+    <View style={styles.container}>
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
@@ -108,37 +162,20 @@ function LoginScreen() {
         ]}
         showsVerticalScrollIndicator={false}
         bounces={false}>
-        <View style={styles.topSpacer} />
-
         <View style={styles.brandSection}>
           <NaoFlixLogo size={logoSize} style={styles.logoMargin} />
-          <Text
-            style={[
-              styles.appName,
-              {
-                fontSize: isCompact ? 26 : 30,
-                color: isDark ? '#f8fafc' : '#0f172a',
-              },
-            ]}>
-            NaoFlix
-          </Text>
-          <Text style={[styles.tagline, { color: isDark ? '#94a3b8' : '#64748b' }]}>
-            {t('auth.loginSubtitle')}
-          </Text>
+          <Text style={[styles.appName, { fontSize: isCompact ? 26 : 30 }]}>NaoFlix</Text>
+          <Text style={styles.tagline}>{t('auth.loginSubtitle')}</Text>
         </View>
 
         <View style={styles.bottomSection}>
           <TouchableOpacity
-            style={[
-              styles.googleButton,
-              loading && styles.googleButtonDisabled,
-              !isDark && styles.googleButtonLight,
-            ]}
+            style={[styles.googleButton, loading && styles.googleButtonDisabled]}
             onPress={handleGoogleSignIn}
             disabled={loading}
             activeOpacity={0.78}>
             {loading ? (
-              <ActivityIndicator color="#111827" size="small" />
+              <ActivityIndicator color={colors.accentText} size="small" />
             ) : (
               <>
                 <Image
@@ -149,77 +186,11 @@ function LoginScreen() {
               </>
             )}
           </TouchableOpacity>
-          <Text style={[styles.disclaimer, { color: isDark ? '#64748b' : '#94a3b8' }]}>
-            {t('auth.loginTerms')}
-          </Text>
+          <Text style={styles.disclaimer}>{t('auth.loginTerms')}</Text>
         </View>
       </ScrollView>
-    </LinearGradient>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  scrollContent: {
-    flexGrow: 1,
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  topSpacer: {
-    height: 16,
-  },
-  brandSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-    maxWidth: 340,
-    paddingVertical: 16,
-  },
-  logoMargin: {
-    marginBottom: 18,
-  },
-  appName: {
-    fontWeight: '800',
-    letterSpacing: 0.4,
-    marginBottom: 6,
-  },
-  tagline: {
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-  bottomSection: {
-    width: '100%',
-    maxWidth: 360,
-    alignItems: 'center',
-    paddingBottom: 12,
-  },
-  googleButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#ffffff',
-    borderRadius: 28,
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    width: '100%',
-    elevation: 2,
-  },
-  googleButtonLight: {
-    backgroundColor: '#f1f5f9',
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    elevation: 0,
-  },
-  googleButtonDisabled: { opacity: 0.6 },
-  googleIcon: { width: 20, height: 20, marginRight: 12 },
-  googleButtonText: { fontSize: 15, fontWeight: '700', color: '#111827' },
-  disclaimer: {
-    fontSize: 11,
-    marginTop: 14,
-    textAlign: 'center',
-    lineHeight: 16,
-  },
-});
 
 export default memo(LoginScreen);

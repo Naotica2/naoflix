@@ -7,6 +7,7 @@ import * as luvyaa from './luvyaa';
 import * as komikcast from './komikcast';
 import { normalizeSearchText, runBilingualMediaSearch } from '../animeSearchAliases';
 import { getSourcePreferences, isSourceActive } from '../sourcePreferences';
+import { cachedRequest } from '../requestCache';
 
 export type LatestComicsRelease = comics2.LatestKomikuRelease;
 export type ComicsDetail = comics2.KomikuDetail;
@@ -27,7 +28,7 @@ export async function getActiveComicSource(): Promise<
   return 'komiku';
 }
 
-export async function getLatestComicsReleases(
+async function getLatestComicsReleasesRaw(
   page: number = 1,
   signal?: AbortSignal,
 ): Promise<LatestComicsRelease[]> {
@@ -83,7 +84,7 @@ export async function getLatestComicsReleases(
   return await comics2.getLatestKomikuReleases(page, signal);
 }
 
-export async function getPopularComicsReleases(
+async function getPopularComicsReleasesRaw(
   page: number = 1,
   signal?: AbortSignal,
 ): Promise<LatestComicsRelease[]> {
@@ -139,7 +140,7 @@ export async function getPopularComicsReleases(
   return await comics2.getPopularKomikuReleases(page, signal);
 }
 
-export async function getManhwaWebtoonReleases(
+async function getManhwaWebtoonReleasesRaw(
   page: number = 1,
   signal?: AbortSignal,
 ): Promise<LatestComicsRelease[]> {
@@ -185,7 +186,7 @@ export async function getManhwaWebtoonReleases(
   return await comics2.getManhwaKomikuReleases(page, signal);
 }
 
-export async function getComicsByGenre(
+async function getComicsByGenreRaw(
   genre: string,
   page: number = 1,
   signal?: AbortSignal,
@@ -242,10 +243,7 @@ export async function getComicsByGenre(
   return await comics2.getKomikuByGenre(genre, page, signal);
 }
 
-export async function getComicsDetailFromUrl(
-  url: string,
-  signal?: AbortSignal,
-): Promise<ComicsDetail> {
+async function getComicsDetailFromUrlRaw(url: string, signal?: AbortSignal): Promise<ComicsDetail> {
   if (url.startsWith('shinigami://')) {
     return await shinigami.getComicsDetail(url, signal);
   }
@@ -454,13 +452,7 @@ export async function getComicsReading(url: string, signal?: AbortSignal): Promi
 }
 
 export type ActiveComicSource =
-  | 'komiku'
-  | 'mynimeku'
-  | 'bacakomik'
-  | 'shinigami'
-  | 'komikindo'
-  | 'luvyaa'
-  | 'komikcast';
+  'komiku' | 'mynimeku' | 'bacakomik' | 'shinigami' | 'komikindo' | 'luvyaa' | 'komikcast';
 
 const COMIC_SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
 const MAX_COMIC_SEARCH_CACHE = 36;
@@ -815,4 +807,59 @@ export async function resolveComicDetailUrl(
   }
 
   return null;
+}
+
+/* ------------------------------------------------------------------ *
+ * Cache wrapper (TTL pendek + dedupe in-flight) untuk mengurangi
+ * request berulang ke sumber dan menghindari rate-limit/blokir.
+ * Stream/chapter reading tidak di-cache karena tautan media bisa kedaluwarsa.
+ * ------------------------------------------------------------------ */
+
+export async function getLatestComicsReleases(
+  page: number = 1,
+  _signal?: AbortSignal,
+): Promise<LatestComicsRelease[]> {
+  const source = await getActiveComicSource();
+  return cachedRequest(`comics:latest:${source}:${page}`, 60_000, () =>
+    getLatestComicsReleasesRaw(page),
+  );
+}
+
+export async function getPopularComicsReleases(
+  page: number = 1,
+  _signal?: AbortSignal,
+): Promise<LatestComicsRelease[]> {
+  const source = await getActiveComicSource();
+  return cachedRequest(`comics:popular:${source}:${page}`, 90_000, () =>
+    getPopularComicsReleasesRaw(page),
+  );
+}
+
+export async function getManhwaWebtoonReleases(
+  page: number = 1,
+  _signal?: AbortSignal,
+): Promise<LatestComicsRelease[]> {
+  const source = await getActiveComicSource();
+  return cachedRequest(`comics:manhwa:${source}:${page}`, 2 * 60_000, () =>
+    getManhwaWebtoonReleasesRaw(page),
+  );
+}
+
+export async function getComicsByGenre(
+  genre: string,
+  page: number = 1,
+  _signal?: AbortSignal,
+): Promise<LatestComicsRelease[]> {
+  const source = await getActiveComicSource();
+  return cachedRequest(`comics:genre:${source}:${genre}:${page}`, 60_000, () =>
+    getComicsByGenreRaw(genre, page),
+  );
+}
+
+export async function getComicsDetailFromUrl(
+  url: string,
+  _signal?: AbortSignal,
+): Promise<ComicsDetail> {
+  const key = `comics:detail:${url}`;
+  return cachedRequest(key, 5 * 60_000, () => getComicsDetailFromUrlRaw(url));
 }

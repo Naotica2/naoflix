@@ -57,11 +57,7 @@ export async function searchFilm(
   episode: number = 1,
   signal?: AbortSignal,
 ): Promise<VidboxResult[]> {
-  const result = await apiCall(
-    '/api/film/vidbox',
-    { query, limit, season, episode },
-    signal,
-  );
+  const result = await apiCall('/api/film/vidbox', { query, limit, season, episode }, signal);
   const items: any[] = result?.results || [];
   return items.map((item: any) => ({
     id: item.id,

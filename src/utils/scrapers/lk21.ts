@@ -17,12 +17,16 @@ import {
 export const __ALIAS = 'lk21';
 
 // Default URLs, overridden by Github Remote Config when available
-let BASE = 'https://tv13.lk21official.cc';
+let BASE = 'https://tv14.lk21official.cc';
 let DRAMAMU = 'https://tv1.nontondrama.vip';
 let SEARCH_API = 'https://gudangvape.com';
 const COVER_PREFIX = 'https://poster.assetsy.de/wp-content/uploads/';
 
-const BASE_FALLBACKS = ['https://tv13.lk21official.cc', 'https://lk21.de'];
+const BASE_FALLBACKS = [
+  'https://tv14.lk21official.cc',
+  'https://tv13.lk21official.cc',
+  'https://lk21.de',
+];
 const DRAMAMU_FALLBACKS = ['https://tv1.nontondrama.vip', 'https://dramamu.lk21.de'];
 
 function normalizeBaseUrl(rawUrl: string): string {
@@ -30,7 +34,10 @@ function normalizeBaseUrl(rawUrl: string): string {
 }
 
 function normalizeSearchApiUrl(rawUrl: string): string {
-  return rawUrl.trim().replace(/\/search\.php\/?$/i, '').replace(/\/+$/, '');
+  return rawUrl
+    .trim()
+    .replace(/\/search\.php\/?$/i, '')
+    .replace(/\/+$/, '');
 }
 
 function extractOrigin(rawUrl: string): string | null {
@@ -43,7 +50,10 @@ function extractOrigin(rawUrl: string): string | null {
 
 function isLegacyBrokenBase(url: string): boolean {
   const lower = url.toLowerCase();
-  return /^https?:\/\/tv([1-9]|1[0-2])\.lk21official\.cc\/?$/.test(lower) || lower.includes('lk21official.info');
+  return (
+    /^https?:\/\/tv([1-9]|1[0-3])\.lk21official\.cc\/?$/.test(lower) ||
+    lower.includes('lk21official.info')
+  );
 }
 
 function isLegacyBrokenDramamu(url: string): boolean {
@@ -194,9 +204,7 @@ function extractSlugFromHref(href: string): string {
   if (nontondramaMatch?.[1]) {
     return decodeURIComponent(nontondramaMatch[1]).replace(/^\/+|\/+$/g, '');
   }
-  return trimmed
-    .replace(/^https?:\/\/[^/]+/i, '')
-    .replace(/^\/+|\/+$/g, '');
+  return trimmed.replace(/^https?:\/\/[^/]+/i, '').replace(/^\/+|\/+$/g, '');
 }
 
 function extractSynopsis(root: any): string {
@@ -228,7 +236,10 @@ function parseArticle(el: any): FilmSearchItem {
   const href = aEl?.getAttribute('href') || '';
   const slug = extractSlugFromHref(href);
   const episodeText = el.querySelector('.episode strong')?.text?.trim() || '';
-  const seasonText = (el.querySelector('.duration:not([itemprop])')?.text?.trim() || '').replace('S.', '');
+  const seasonText = (el.querySelector('.duration:not([itemprop])')?.text?.trim() || '').replace(
+    'S.',
+    '',
+  );
   const isNontondramaHref = href.toLowerCase().includes('nontondrama');
 
   return {
@@ -237,10 +248,15 @@ function parseArticle(el: any): FilmSearchItem {
     poster: poster,
     type: episodeText || seasonText || isNontondramaHref ? 'TV' : 'Movie',
     quality: el.querySelector('.quality, .label')?.text?.trim() || '',
-    rating: el.querySelector('.poster .rating [itemprop="ratingValue"]')?.text?.trim() ||
-      (el.querySelector('.poster .rating')?.text?.match(/\d+(\.\d+)?/) || [''])[0] || '',
+    rating:
+      el.querySelector('.poster .rating [itemprop="ratingValue"]')?.text?.trim() ||
+      (el.querySelector('.poster .rating')?.text?.match(/\d+(\.\d+)?/) || [''])[0] ||
+      '',
     year: el.querySelector('.year')?.text?.trim() || '',
-    genres: (el.querySelector('meta[itemprop="genre"]')?.getAttribute('content') || '').split(',').map((s: string) => s.trim()).filter(Boolean),
+    genres: (el.querySelector('meta[itemprop="genre"]')?.getAttribute('content') || '')
+      .split(',')
+      .map((s: string) => s.trim())
+      .filter(Boolean),
     source: 'lk21',
   };
 }
@@ -258,7 +274,8 @@ const filmSearchCache = new Map<
   { value: { items: FilmSearchItem[]; totalCount: number; hasMore: boolean }; createdAt: number }
 >();
 
-const LK21_LOW_PRIORITY_RE = /\b(live on stage|behind the scenes|making of|the phenomenon|recap)\b/i;
+const LK21_LOW_PRIORITY_RE =
+  /\b(live on stage|behind the scenes|making of|the phenomenon|recap)\b/i;
 
 function parseLk21TitleParts(rawTitle: string): { mainTitle: string; parenAliases: string[] } {
   const withoutTrailingMeta = rawTitle
@@ -274,7 +291,10 @@ function parseLk21TitleParts(rawTitle: string): { mainTitle: string; parenAliase
     parenAliases.push(inner);
   }
 
-  const mainTitle = withoutTrailingMeta.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const mainTitle = withoutTrailingMeta
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   return { mainTitle, parenAliases };
 }
 
@@ -405,7 +425,9 @@ export async function searchFilm(
   const cleaned = normalizeSearchText(keyword);
   if (!cleaned) return { items: [], totalCount: 0, hasMore: false };
 
-  const cacheKey = page <= 1 ? `p1::${cleaned.toLowerCase()}` : '';
+  // FilmAPI/SearchScreen bisa memanggil dengan page=0; API LK21 memakai halaman mulai 1.
+  const safePage = page > 1 ? page : 1;
+  const cacheKey = safePage === 1 ? `p1::${cleaned.toLowerCase()}` : '';
   if (cacheKey) {
     const cached = filmSearchCache.get(cacheKey);
     if (cached) {
@@ -421,19 +443,49 @@ export async function searchFilm(
   await fetchRemoteConfig();
 
   try {
-    const primary = await fetchLk21SearchRaw(cleaned, page, signal);
+    const primary = await fetchLk21SearchRaw(cleaned, safePage, signal);
     let combinedItems = primary.items;
     let hasMore = primary.hasMore;
     const referenceQueries = [cleaned];
 
     let { ranked, topScore } = rankLk21Items(combinedItems, referenceQueries);
 
-    if (page <= 1 && !signal?.aborted && (ranked.length === 0 || topScore < 50)) {
+    // Pencarian LK21 mengurutkan hasil berdasarkan popularitas/terbaru, bukan exact match.
+    // Judul lama seperti "Dark (2017) - Series" bisa berada di halaman 2-4 dari API.
+    // Scan beberapa halaman lanjutan saat belum ada exact match (dibatasi agar hemat request).
+    if (safePage === 1 && !signal?.aborted && topScore < 120 && hasMore) {
+      const MAX_DEEP_SEARCH_PAGES = 6;
+      let nextPage = 2;
+      let deepTotalPages = Number.MAX_SAFE_INTEGER;
+      while (
+        nextPage <= MAX_DEEP_SEARCH_PAGES &&
+        nextPage <= deepTotalPages &&
+        !signal?.aborted &&
+        topScore < 120
+      ) {
+        try {
+          const more = await fetchLk21SearchRaw(cleaned, nextPage, signal);
+          if (more.items.length === 0) break;
+          combinedItems = [...combinedItems, ...more.items];
+          hasMore = hasMore || more.hasMore;
+          const res = rankLk21Items(combinedItems, referenceQueries);
+          ranked = res.ranked;
+          topScore = res.topScore;
+          if (!more.hasMore) break;
+        } catch {
+          break;
+        }
+        nextPage += 1;
+      }
+    }
+
+    if (safePage === 1 && !signal?.aborted && (ranked.length === 0 || topScore < 80)) {
       const tried = new Set<string>([cleaned.toLowerCase()]);
       const stripped = cleaned.replace(/'/g, '').replace(/\s+/g, ' ').trim();
       const concise = extractConciseTitle(cleaned);
+      const withoutKind = cleaned.replace(/\s+(-\s*)?(series|movie|film|tv\s*series)$/i, '').trim();
 
-      for (const localCand of [stripped, concise]) {
+      for (const localCand of [stripped, concise, withoutKind]) {
         if (!localCand || signal?.aborted) break;
         if (tried.has(localCand.toLowerCase())) continue;
         tried.add(localCand.toLowerCase());
@@ -453,8 +505,8 @@ export async function searchFilm(
 
       if (!signal?.aborted && (ranked.length === 0 || topScore < 50)) {
         const aliasInfo = await getAnimeSearchAliases(cleaned, signal, 'ANIME');
-        const aliasRef = [aliasInfo.romaji, aliasInfo.english].filter(
-          (t): t is string => Boolean(t),
+        const aliasRef = [aliasInfo.romaji, aliasInfo.english].filter((t): t is string =>
+          Boolean(t),
         );
         for (const cand of aliasInfo.candidates) {
           if (signal?.aborted || tried.has(cand.toLowerCase())) continue;
@@ -519,9 +571,7 @@ export async function getTrending(
   const root = parseHTML(html);
 
   const items: FilmSearchItem[] = [];
-  const articles = root.querySelectorAll(
-    '#post-container article, .gallery-grid article',
-  );
+  const articles = root.querySelectorAll('#post-container article, .gallery-grid article');
   for (const el of articles) {
     items.push(parseArticle(el));
   }
@@ -542,10 +592,7 @@ export async function getTrending(
 /**
  * Search suggest — LK21 doesn't have this, returns empty.
  */
-export async function searchSuggest(
-  _keyword: string,
-  _signal?: AbortSignal,
-): Promise<string[]> {
+export async function searchSuggest(_keyword: string, _signal?: AbortSignal): Promise<string[]> {
   return [];
 }
 
@@ -706,7 +753,11 @@ async function resolveVideonodeUrl(videonodeUrl: string, signal?: AbortSignal): 
   return videonodeUrl;
 }
 
-async function parsePlayerUrls(html: string, sourceUrl: string, signal?: AbortSignal): Promise<FilmStream[]> {
+async function parsePlayerUrls(
+  html: string,
+  sourceUrl: string,
+  signal?: AbortSignal,
+): Promise<FilmStream[]> {
   const root = parseHTML(html);
   const streams: FilmStream[] = [];
   const resolvePromises: { stream: FilmStream; videonodeUrl: string }[] = [];
@@ -758,7 +809,8 @@ async function parsePlayerUrls(html: string, sourceUrl: string, signal?: AbortSi
     for (let i = 0; i < resolvePromises.length; i++) {
       const result = resolved[i];
       if (result.status === 'fulfilled' && result.value !== resolvePromises[i].videonodeUrl) {
-        const wrapperOrigin = extractOrigin(resolvePromises[i].videonodeUrl) || 'https://videonode.de';
+        const wrapperOrigin =
+          extractOrigin(resolvePromises[i].videonodeUrl) || 'https://videonode.de';
         resolvePromises[i].stream.url = result.value;
         resolvePromises[i].stream.headers = { Referer: `${wrapperOrigin}/` };
       }
@@ -848,10 +900,7 @@ export async function getSeasonInfo(
   if (seasons.length > 0) {
     sessionSeasonCache.set(cacheKey, seasons);
     try {
-      await AsyncStorage.setItem(
-        cacheKey,
-        JSON.stringify({ data: seasons, ts: Date.now() }),
-      );
+      await AsyncStorage.setItem(cacheKey, JSON.stringify({ data: seasons, ts: Date.now() }));
     } catch {}
   }
 
@@ -919,7 +968,5 @@ export function getIndonesianDetailPath(item: FilmSearchItem): string {
 export function getLanguageOptions(
   item: FilmSearchItem,
 ): { label: string; detailPath: string; isIndonesian: boolean }[] {
-  return [
-    { label: 'Original', detailPath: item.id, isIndonesian: true },
-  ];
+  return [{ label: 'Original', detailPath: item.id, isIndonesian: true }];
 }

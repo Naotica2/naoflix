@@ -1,13 +1,6 @@
 import MaterialIcons from '@react-native-vector-icons/material-icons';
 import React, { memo, useMemo, useState } from 'react';
-import {
-  Dimensions,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  useColorScheme,
-  View,
-} from 'react-native';
+import { Dimensions, StyleSheet, Text, TouchableOpacity, useColorScheme, View } from 'react-native';
 import { useLanguage } from '../../misc/LanguageContext';
 import {
   countCommentSubtree,
@@ -72,7 +65,7 @@ function NestedCommentItem({
   const indentStep = isCompact ? 10 : 14;
   const hasThreadLine = visualDepth > 0;
   const guideColor =
-    visualDepth === 1 ? (isDark ? '#2e3a59' : '#bfdbfe') : isDark ? '#23232b' : '#d4d4d8';
+    visualDepth === 1 ? (isDark ? '#2e3a59' : '#C7D7FF') : isDark ? '#23232b' : '#d4d4d8';
 
   const hitMaxDepth = visualDepth >= 4 && node.replies.length > 0;
 
@@ -88,7 +81,7 @@ function NestedCommentItem({
         },
         visualDepth === 0 && {
           borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: isDark ? '#1a1a20' : '#e4e4e7',
+          borderBottomColor: isDark ? '#1a1a20' : '#DEE2E8',
           paddingVertical: 10,
         },
       ]}>
@@ -99,7 +92,7 @@ function NestedCommentItem({
         <TouchableOpacity
           activeOpacity={0.75}
           disabled={isDeleted}
-          onPress={() => navigation.navigate('UserProfile', { userId: node.author_id })}
+          onPress={() => navigation.push('UserProfile', { userId: node.author_id })}
           style={styles.authorLeft}>
           {!isDeleted && node.author_avatar_url ? (
             <ForumImage
@@ -112,13 +105,13 @@ function NestedCommentItem({
               style={[
                 styles.avatar,
                 {
-                  backgroundColor: isDark ? '#1c1c22' : '#e4e4e7',
+                  backgroundColor: isDark ? '#1c1c22' : '#DEE2E8',
                   justifyContent: 'center',
                   alignItems: 'center',
                 },
               ]}>
               <Text
-                style={{ fontSize: 10, fontWeight: '700', color: isDark ? '#a1a1aa' : '#52525b' }}>
+                style={{ fontSize: 10, fontWeight: '600', color: isDark ? '#A7AEBB' : '#4F5663' }}>
                 {isDeleted
                   ? '-'
                   : (node.author_display_name || node.author_username || '?')[0].toUpperCase()}
@@ -130,7 +123,7 @@ function NestedCommentItem({
             style={{
               fontSize: 12.5,
               fontWeight: '600',
-              color: isDeleted ? '#71717a' : isDark ? '#e4e4e7' : '#18181b',
+              color: isDeleted ? '#7F8796' : isDark ? '#F5F7FA' : '#08090C',
             }}
             numberOfLines={1}>
             {isDeleted ? t('common.user') : node.author_display_name || node.author_username}
@@ -140,7 +133,7 @@ function NestedCommentItem({
             <Text
               style={{
                 fontSize: 10.5,
-                fontWeight: '700',
+                fontWeight: '600',
                 color: getLevelColor(node.author_level),
                 marginLeft: 5,
               }}>
@@ -148,7 +141,7 @@ function NestedCommentItem({
             </Text>
           )}
 
-          <Text style={{ fontSize: 11, color: '#71717a' }}>
+          <Text style={{ fontSize: 11, color: '#7F8796' }}>
             {' \u00b7 '}
             {relTime}
           </Text>
@@ -156,8 +149,8 @@ function NestedCommentItem({
 
         {collapsed && (
           <View
-            style={[styles.collapsedBadge, { backgroundColor: isDark ? '#1e293b' : '#dbeafe' }]}>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: '#3b82f6' }}>
+            style={[styles.collapsedBadge, { backgroundColor: isDark ? '#22252E' : '#EEF0F4' }]}>
+            <Text style={{ fontSize: 11, fontWeight: '600', color: '#2F6BFF' }}>
               +{totalInBranch}
             </Text>
           </View>
@@ -168,7 +161,7 @@ function NestedCommentItem({
         <>
           {isDeleted ? (
             <Text
-              style={{ fontSize: 13, color: '#71717a', fontStyle: 'italic', marginVertical: 4 }}>
+              style={{ fontSize: 13, color: '#7F8796', fontStyle: 'italic', marginVertical: 4 }}>
               {t('forumFeed.deletedComment')}
             </Text>
           ) : node.is_spoiler && !spoilerRevealed ? (
@@ -178,12 +171,12 @@ function NestedCommentItem({
               style={[
                 styles.spoilerPill,
                 {
-                  backgroundColor: isDark ? '#18181c' : '#f4f4f5',
-                  borderColor: isDark ? '#27272f' : '#e4e4e7',
+                  backgroundColor: isDark ? '#0E1014' : '#EEF0F4',
+                  borderColor: isDark ? '#22252E' : '#DEE2E8',
                 },
               ]}>
               <MaterialIcons name="visibility" size={14} color="#eab308" />
-              <Text style={{ fontSize: 12.5, color: isDark ? '#cbd5e1' : '#3f3f46' }}>
+              <Text style={{ fontSize: 12.5, color: isDark ? '#A7AEBB' : '#4F5663' }}>
                 {t('forumFeed.spoilerBadge')} - {t('forumFeed.spoilerRevealHint')}
               </Text>
             </TouchableOpacity>
@@ -193,7 +186,7 @@ function NestedCommentItem({
                 <ForumRichText
                   text={node.body}
                   isDark={isDark}
-                  style={[styles.bodyText, { color: isDark ? '#d4d4d8' : '#27272a' }]}
+                  style={[styles.bodyText, { color: isDark ? '#A7AEBB' : '#27272a' }]}
                 />
               ) : null}
 
@@ -221,21 +214,21 @@ function NestedCommentItem({
                 <MaterialIcons
                   name={upActive ? 'thumb-up-alt' : 'thumb-up-off-alt'}
                   size={15}
-                  color={upActive ? '#f97316' : '#71717a'}
+                  color={upActive ? '#f97316' : '#7F8796'}
                 />
               </TouchableOpacity>
 
               <Text
                 style={{
                   fontSize: 12,
-                  fontWeight: '700',
+                  fontWeight: '600',
                   color: upActive
                     ? '#f97316'
                     : downActive
-                      ? '#6366f1'
+                      ? '#2F6BFF'
                       : isDark
-                        ? '#a1a1aa'
-                        : '#52525b',
+                        ? '#A7AEBB'
+                        : '#4F5663',
                   minWidth: 14,
                   textAlign: 'center',
                 }}>
@@ -249,7 +242,7 @@ function NestedCommentItem({
                 <MaterialIcons
                   name={downActive ? 'thumb-down-alt' : 'thumb-down-off-alt'}
                   size={15}
-                  color={downActive ? '#6366f1' : '#71717a'}
+                  color={downActive ? '#2F6BFF' : '#7F8796'}
                 />
               </TouchableOpacity>
 
@@ -257,8 +250,8 @@ function NestedCommentItem({
                 onPress={() => onReply(node)}
                 hitSlop={6}
                 style={[styles.actionItem, { flexDirection: 'row', gap: 4, marginLeft: 8 }]}>
-                <MaterialIcons name="reply" size={15} color="#71717a" />
-                <Text style={{ fontSize: 12, fontWeight: '600', color: '#71717a' }}>
+                <MaterialIcons name="reply" size={15} color="#7F8796" />
+                <Text style={{ fontSize: 12, fontWeight: '600', color: '#7F8796' }}>
                   {t('comments.reply')}
                 </Text>
               </TouchableOpacity>
@@ -276,13 +269,13 @@ function NestedCommentItem({
                     onPress={() => onReportComment(node.id)}
                     hitSlop={6}
                     style={[styles.actionItem, { marginLeft: 6 }]}>
-                    <MaterialIcons name="flag" size={14} color="#71717a" />
+                    <MaterialIcons name="flag" size={14} color="#7F8796" />
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => onBlockAuthor(node.author_id, node.author_username)}
                     hitSlop={6}
                     style={[styles.actionItem, { marginLeft: 2 }]}>
-                    <MaterialIcons name="block" size={14} color="#71717a" />
+                    <MaterialIcons name="block" size={14} color="#7F8796" />
                   </TouchableOpacity>
                 </>
               )}
@@ -291,10 +284,10 @@ function NestedCommentItem({
 
           {hitMaxDepth ? (
             <TouchableOpacity onPress={() => onContinueThread(node.id)} style={styles.continueBtn}>
-              <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#3b82f6' }}>
+              <Text style={{ fontSize: 12.5, fontWeight: '600', color: '#2F6BFF' }}>
                 {t('forumFeed.continueThread', { count: totalInBranch - 1 })}
               </Text>
-              <MaterialIcons name="arrow-forward" size={14} color="#3b82f6" />
+              <MaterialIcons name="arrow-forward" size={14} color="#2F6BFF" />
             </TouchableOpacity>
           ) : (
             node.replies.map(child => (

@@ -2,7 +2,6 @@ import FontAwesomeIcon from '@react-native-vector-icons/fontawesome';
 import Icon from '@react-native-vector-icons/material-design-icons';
 import { StackActions, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { NavigationProp } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   FlashList,
   FlashListRef,
@@ -11,16 +10,7 @@ import {
 } from '@shopify/flash-list';
 import moment from 'moment';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-  useColorScheme,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useColorScheme } from 'react-native';
 import { useTheme } from 'react-native-paper';
 import Animated, {
   useAnimatedProps,
@@ -38,6 +28,7 @@ import { RootStackNavigator } from '../../types/navigation';
 import { DatabaseManager, useModifiedKeyValueIfFocused } from '../../utils/DatabaseManager';
 import DialogManager from '../../utils/dialogManager';
 import ImageLoading from '../misc/ImageLoading';
+import { AppBar, Chip, SearchField, SegmentedControl, useTheme as useUiTheme } from '../../ui';
 import watchLaterJSON from '../../types/watchLaterJSON';
 import controlWatchLater from '../../utils/watchLaterControl';
 import DownloadsTab from './DownloadsTab';
@@ -98,112 +89,25 @@ const CategoryFilterBar = memo(function CategoryFilterBar({
   onSelect: (category: ContentCategory) => void;
   counts: { all: number; anime: number; film: number; comics: number };
 }) {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
   const { t } = useLanguage();
+  const { spacing } = useUiTheme();
 
   return (
     <View style={{ marginBottom: 8 }}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 12, gap: 8, flexDirection: 'row' }}>
-        {CATEGORY_ITEMS.map(cat => {
-          const isActive = selected === cat.key;
-          const count = counts[cat.key];
-
-          return (
-            <TouchableOpacity
-              key={cat.key}
-              onPress={() => onSelect(cat.key)}
-              activeOpacity={0.7}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingVertical: 7,
-                paddingHorizontal: 12,
-                borderRadius: 20,
-                backgroundColor: isActive
-                  ? '#3b82f6'
-                  : isDark
-                  ? '#1f1f1f'
-                  : '#f1f3f5',
-                borderWidth: 1,
-                borderColor: isActive
-                  ? '#2563eb'
-                  : isDark
-                  ? '#2e2e2e'
-                  : '#e2e8f0',
-              }}>
-              <Icon
-                name={cat.icon as any}
-                size={16}
-                color={isActive ? '#ffffff' : isDark ? '#9ca3af' : '#64748b'}
-                style={{ marginRight: 6 }}
-              />
-              <Text
-                style={{
-                  fontSize: 13,
-                  fontWeight: isActive ? '700' : '500',
-                  color: isActive ? '#ffffff' : isDark ? '#d1d5db' : '#334155',
-                }}>
-                {t(cat.labelKey)}
-              </Text>
-              <View
-                style={{
-                  marginLeft: 6,
-                  paddingHorizontal: 6,
-                  paddingVertical: 1,
-                  borderRadius: 10,
-                  backgroundColor: isActive
-                    ? 'rgba(255, 255, 255, 0.25)'
-                    : isDark
-                    ? '#2d2d2d'
-                    : '#e2e8f0',
-                }}>
-                <Text
-                  style={{
-                    fontSize: 11,
-                    fontWeight: '700',
-                    color: isActive ? '#ffffff' : isDark ? '#9ca3af' : '#64748b',
-                  }}>
-                  {count}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          );
-        })}
+        contentContainerStyle={{ paddingHorizontal: spacing.md, gap: 8, flexDirection: 'row' }}>
+        {CATEGORY_ITEMS.map(cat => (
+          <Chip
+            key={cat.key}
+            icon={cat.icon}
+            label={`${t(cat.labelKey)} (${counts[cat.key]})`}
+            active={selected === cat.key}
+            onPress={() => onSelect(cat.key)}
+          />
+        ))}
       </ScrollView>
-    </View>
-  );
-});
-
-const ActiveDownloadCountBadge = memo(function ActiveDownloadCountBadge() {
-  const [activeDownloadCount, setActiveDownloadCount] = useState(0);
-
-  useEffect(() => {
-    return offlineDownloadManager.subscribeProgress(activeMap => {
-      const next = activeMap.size;
-      setActiveDownloadCount(prev => (prev === next ? prev : next));
-    });
-  }, []);
-
-  if (activeDownloadCount === 0) return null;
-
-  return (
-    <View
-      style={{
-        backgroundColor: '#3b82f6',
-        borderRadius: 9,
-        minWidth: 18,
-        height: 18,
-        paddingHorizontal: 5,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-      <Text style={{ color: '#ffffff', fontSize: 10, fontWeight: '700' }}>
-        {activeDownloadCount}
-      </Text>
     </View>
   );
 });
@@ -217,59 +121,25 @@ const SegmentTabs = memo(function SegmentTabs({
   onTabChange: (tab: TabKey) => void;
   offlineCount?: number;
 }) {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
   const { t } = useLanguage();
+  const { spacing } = useUiTheme();
 
   return (
-    <View style={{ flexDirection: 'row', marginHorizontal: 14, marginTop: 8, marginBottom: 4, backgroundColor: isDark ? '#1a1a1a' : '#f0f0f0', borderRadius: 12, padding: 4 }}>
-      <TouchableOpacity
-        onPress={() => onTabChange('history')}
-        style={{
-          flex: 1, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
-          backgroundColor: activeTab === 'history' ? (isDark ? '#2a2a2a' : '#fff') : 'transparent',
-          elevation: activeTab === 'history' ? 2 : 0,
-        }}>
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.85}
-          style={{ fontWeight: '700', fontSize: 13, color: activeTab === 'history' ? '#3b82f6' : (isDark ? '#888' : '#666') }}>
-          {t('lists.tabHistory')}
-        </Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        onPress={() => onTabChange('watchlater')}
-        style={{
-          flex: 1, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
-          backgroundColor: activeTab === 'watchlater' ? (isDark ? '#2a2a2a' : '#fff') : 'transparent',
-          elevation: activeTab === 'watchlater' ? 2 : 0,
-        }}>
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.85}
-          style={{ fontWeight: '700', fontSize: 13, color: activeTab === 'watchlater' ? '#3b82f6' : (isDark ? '#888' : '#666') }}>
-          {t('lists.tabWatchLater')}
-        </Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        onPress={() => onTabChange('downloads')}
-        style={{
-          flex: 1, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 10, alignItems: 'center',
-          flexDirection: 'row', justifyContent: 'center', gap: 4,
-          backgroundColor: activeTab === 'downloads' ? (isDark ? '#2a2a2a' : '#fff') : 'transparent',
-          elevation: activeTab === 'downloads' ? 2 : 0,
-        }}>
-        <Text
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.85}
-          style={{ fontWeight: '700', fontSize: 13, flexShrink: 1, color: activeTab === 'downloads' ? '#3b82f6' : (isDark ? '#888' : '#666') }}>
-          {t('lists.tabDownloads')}{offlineCount > 0 ? ` (${offlineCount})` : ''}
-        </Text>
-        <ActiveDownloadCountBadge />
-      </TouchableOpacity>
+    <View
+      style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.sm }}>
+      <SegmentedControl
+        items={[
+          { key: 'history', label: t('lists.tabHistory') },
+          { key: 'watchlater', label: t('lists.tabWatchLater') },
+          {
+            key: 'downloads',
+            label: `${t('lists.tabDownloads')}${offlineCount > 0 ? ` (${offlineCount})` : ''}`,
+          },
+        ]}
+        value={activeTab}
+        onChange={key => onTabChange(key as TabKey)}
+        scrollable={false}
+      />
     </View>
   );
 });
@@ -281,7 +151,9 @@ export function clearMyListsHistoryCache() {
   HistoryRawCache.clear();
 }
 
-const AnimatedFlashList = Animated.createAnimatedComponent(FlashList as typeof FlashList<HistoryItemKey>);
+const AnimatedFlashList = Animated.createAnimatedComponent(
+  FlashList as typeof FlashList<HistoryItemKey>,
+);
 
 function HistoryTab() {
   const styles = useHistoryStyles();
@@ -352,8 +224,14 @@ function HistoryTab() {
     transform: [{ scale: scrollToTopButtonScale.get() }],
   }));
 
-  const showScrollToTopButton = useCallback(() => { 'worklet'; scrollToTopButtonScale.set(withSpring(1)); }, [scrollToTopButtonScale]);
-  const hideScrollToTopButton = useCallback(() => { 'worklet'; scrollToTopButtonScale.set(withSpring(0)); }, [scrollToTopButtonScale]);
+  const showScrollToTopButton = useCallback(() => {
+    'worklet';
+    scrollToTopButtonScale.set(withSpring(1));
+  }, [scrollToTopButtonScale]);
+  const hideScrollToTopButton = useCallback(() => {
+    'worklet';
+    scrollToTopButtonScale.set(withSpring(0));
+  }, [scrollToTopButtonScale]);
 
   const scrollHandler = useAnimatedScrollHandler(
     event => {
@@ -418,7 +296,8 @@ function HistoryTab() {
       filteredData.length > 0 ? (
         <View style={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 6 }}>
           {searchKeywordDeferred.trim() !== '' && (
-            <Text style={[globalStyles.text, { opacity: 0.8, fontStyle: 'italic', marginBottom: 4 }]}>
+            <Text
+              style={[globalStyles.text, { opacity: 0.8, fontStyle: 'italic', marginBottom: 4 }]}>
               {t('lists.resultsFor', { query: searchKeywordDeferred, count: filteredData.length })}
             </Text>
           )}
@@ -433,30 +312,38 @@ function HistoryTab() {
 
   const historyEmptyComponent = useMemo(
     () => (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: 60, paddingHorizontal: 20 }}>
+      <View
+        style={{
+          flex: 1,
+          justifyContent: 'center',
+          alignItems: 'center',
+          paddingTop: 60,
+          paddingHorizontal: 20,
+        }}>
         <Icon
           name={
             selectedCategory === 'comics'
               ? 'book-open-page-variant-outline'
               : selectedCategory === 'film'
-              ? 'movie-open-outline'
-              : selectedCategory === 'anime'
-              ? 'television-play'
-              : 'history'
+                ? 'movie-open-outline'
+                : selectedCategory === 'anime'
+                  ? 'television-play'
+                  : 'history'
           }
           size={48}
           color="#888"
         />
-        <Text style={[globalStyles.text, { marginTop: 12, textAlign: 'center', fontWeight: '500' }]}>
+        <Text
+          style={[globalStyles.text, { marginTop: 12, textAlign: 'center', fontWeight: '500' }]}>
           {searchKeywordDeferred.trim() !== ''
             ? t('lists.noMatchSearch', { query: searchKeywordDeferred })
             : selectedCategory === 'anime'
-            ? t('lists.emptyHistoryAnime')
-            : selectedCategory === 'film'
-            ? t('lists.emptyHistoryFilm')
-            : selectedCategory === 'comics'
-            ? t('lists.emptyHistoryComics')
-            : t('lists.emptyHistory')}
+              ? t('lists.emptyHistoryAnime')
+              : selectedCategory === 'film'
+                ? t('lists.emptyHistoryFilm')
+                : selectedCategory === 'comics'
+                  ? t('lists.emptyHistoryComics')
+                  : t('lists.emptyHistory')}
         </Text>
       </View>
     ),
@@ -468,20 +355,13 @@ function HistoryTab() {
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={styles.searchInputView}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder={t('lists.searchPlaceholder')}
-          placeholderTextColor={globalStyles.text.color}
+      <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
+        <SearchField
           value={searchKeyword}
           onChangeText={setSearchKeyword}
+          onClear={() => setSearchKeyword('')}
+          placeholder={t('lists.searchPlaceholder')}
         />
-        {searchKeyword !== searchKeywordDeferred && <ActivityIndicator color={globalStyles.text.color} />}
-        {searchKeyword !== '' && (
-          <TouchableOpacity style={{ alignSelf: 'center', padding: 4 }} onPress={() => setSearchKeyword('')}>
-            <FontAwesomeIcon name="times" size={18} color={globalStyles.text.color} />
-          </TouchableOpacity>
-        )}
       </View>
 
       <CategoryFilterBar
@@ -502,7 +382,9 @@ function HistoryTab() {
           ListHeaderComponent={historyHeaderComponent}
           ListEmptyComponent={historyEmptyComponent}
         />
-        <Animated.View style={[styles.scrollToTopView, buttonTransformStyle]} animatedProps={scrollToTopButtonProps}>
+        <Animated.View
+          style={[styles.scrollToTopView, buttonTransformStyle]}
+          animatedProps={scrollToTopButtonProps}>
           <TouchableOpacity style={styles.scrollToTop} onPress={scrollToTop}>
             <View style={styles.scrollToTopIcon}>
               <Icon name="arrow-up" color={darkText} size={25} />
@@ -520,7 +402,11 @@ function formatTimeFromSeconds(seconds: number) {
 }
 
 const HistoryRenderItem = memo(function HistoryRenderItem({
-  keyItem, styles, globalStyles, navigation, deleteHistory,
+  keyItem,
+  styles,
+  globalStyles,
+  navigation,
+  deleteHistory,
 }: {
   keyItem: HistoryItemKey;
   navigation: NavigationProp<RootStackNavigator>;
@@ -558,11 +444,21 @@ const HistoryRenderItem = memo(function HistoryRenderItem({
     }, [keyItem, setItem]),
   );
 
-  const itemCategory = item?.isComics ? 'comics' : item?.isMovie ? 'film' : getHistoryItemCategory(keyItem);
+  const isFilmLink = typeof item?.link === 'string' && item.link.startsWith('film://');
+  const isSeriesHistory =
+    /^S\d+\s*E\d+/i.test(String(item?.episode || '')) ||
+    (typeof item?.link === 'string' && /[?&]se=\d+&ep=\d+/i.test(item.link));
+  const itemCategory = item?.isComics
+    ? 'comics'
+    : item?.isMovie || isFilmLink
+      ? 'film'
+      : getHistoryItemCategory(keyItem);
 
   const relativeDateText = useMemo(() => {
     if (!item?.date) return '';
-    const dur = moment.duration(moment(Date.now()).diff(item.date, 'seconds'), 'seconds').humanize();
+    const dur = moment
+      .duration(moment(Date.now()).diff(item.date, 'seconds'), 'seconds')
+      .humanize();
     return `${dur}${t('lists.agoFormat')}\n${moment(item.date).format(`DD-MMMM-YYYY [${t('lists.atClock')}] HH:mm`)}`;
   }, [item?.date, t]);
 
@@ -572,27 +468,31 @@ const HistoryRenderItem = memo(function HistoryRenderItem({
       disabled={!item}
       onPress={() => {
         const parsedHostname = URL.parse(item?.link ?? '').hostname || '';
-        navigation.dispatch(StackActions.push('FromUrl', {
-          title: item?.title,
-          link: item?.link,
-          historyData: item,
-          thumbnailUrl: item?.thumbnailUrl,
-          type: parsedHostname.includes('meionovel')
-            ? 'novel'
-            : item?.isMovie
-              ? 'movie'
-              : item?.isComics
-                ? 'comics'
-                : 'anime',
-        }));
+        navigation.dispatch(
+          StackActions.push('FromUrl', {
+            title: item?.title,
+            link: item?.link,
+            historyData: item,
+            thumbnailUrl: item?.thumbnailUrl,
+            type: parsedHostname.includes('meionovel')
+              ? 'novel'
+              : item?.isMovie
+                ? 'movie'
+                : item?.isComics
+                  ? 'comics'
+                  : 'anime',
+          }),
+        );
       }}>
-      <ImageLoading resizeMode="cover" source={{ uri: item?.thumbnailUrl }} style={styles.listImage} />
+      <ImageLoading
+        resizeMode="cover"
+        source={{ uri: item?.thumbnailUrl }}
+        style={styles.listImage}
+      />
       <View style={styles.listInfoContainer}>
         <View style={{ flexDirection: 'row' }}>
           <View style={styles.listWatchTime}>
-            <Text style={[globalStyles.text, styles.listDateText]}>
-              {relativeDateText}
-            </Text>
+            <Text style={[globalStyles.text, styles.listDateText]}>{relativeDateText}</Text>
           </View>
           <View style={styles.deleteContainer}>
             <TouchableOpacity
@@ -621,20 +521,49 @@ const HistoryRenderItem = memo(function HistoryRenderItem({
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
           <View style={styles.listEpisodeAndPart}>
             {itemCategory === 'comics' ? (
-              <View style={{ backgroundColor: '#059669', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, marginRight: 6 }}>
-                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 11 }}>{t('lists.filterComics')}</Text>
+              <View
+                style={{
+                  backgroundColor: 'rgba(16,185,129,0.16)',
+                  borderRadius: 4,
+                  paddingHorizontal: 6,
+                  paddingVertical: 2,
+                  marginRight: 6,
+                }}>
+                <Text style={{ color: '#34D399', fontWeight: '700', fontSize: 11 }}>
+                  {t('lists.filterComics')}
+                </Text>
               </View>
             ) : itemCategory === 'film' ? (
-              <View style={{ backgroundColor: '#ea580c', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, marginRight: 6 }}>
-                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 11 }}>{t('lists.filterFilms')}</Text>
+              <View
+                style={{
+                  backgroundColor: 'rgba(245,165,36,0.16)',
+                  borderRadius: 4,
+                  paddingHorizontal: 6,
+                  paddingVertical: 2,
+                  marginRight: 6,
+                }}>
+                <Text style={{ color: '#FBBF24', fontWeight: '700', fontSize: 11 }}>
+                  {isSeriesHistory ? t('player.tvSeriesBadge') : t('lists.filterFilms')}
+                </Text>
               </View>
             ) : (
-              <View style={{ backgroundColor: '#2563eb', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, marginRight: 6 }}>
-                <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 11 }}>{t('lists.filterAnime')}</Text>
+              <View
+                style={{
+                  backgroundColor: 'rgba(47,107,255,0.18)',
+                  borderRadius: 4,
+                  paddingHorizontal: 6,
+                  paddingVertical: 2,
+                  marginRight: 6,
+                }}>
+                <Text style={{ color: '#7FB0FF', fontWeight: '700', fontSize: 11 }}>
+                  {t('lists.filterAnime')}
+                </Text>
               </View>
             )}
             {item?.episode && (
-              <Text style={{ color: '#3b82f6', fontSize: 12, fontWeight: 'bold' }} numberOfLines={1}>
+              <Text
+                style={{ color: '#2F6BFF', fontSize: 12, fontWeight: 'bold' }}
+                numberOfLines={1}>
                 {item?.episode}
               </Text>
             )}
@@ -642,7 +571,11 @@ const HistoryRenderItem = memo(function HistoryRenderItem({
           {item?.lastDuration !== undefined && (
             <View style={styles.lastDuration}>
               <Text style={[globalStyles.text, styles.lastDurationText]}>
-                <FontAwesomeIcon name={itemCategory === 'comics' ? 'book' : 'clock-o'} size={14} color={globalStyles.text.color} />{' '}
+                <FontAwesomeIcon
+                  name={itemCategory === 'comics' ? 'book' : 'clock-o'}
+                  size={14}
+                  color={globalStyles.text.color}
+                />{' '}
                 {itemCategory === 'comics'
                   ? t('lists.pageLabel', { page: item?.lastDuration + 1 })
                   : formatTimeFromSeconds(item?.lastDuration)}
@@ -660,33 +593,64 @@ function useHistoryStyles() {
   const globalStyles = useGlobalStyles();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
-  return useMemo(() => StyleSheet.create({
-    historyContainer: { overflow: 'hidden', flex: 1 },
-    scrollToTopView: { position: 'absolute', bottom: 40, right: 10, zIndex: 1 },
-    scrollToTop: { height: 50, width: 50, borderRadius: 100, backgroundColor: 'rgb(0, 47, 109)', elevation: 3 },
-    scrollToTopIcon: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    listContainerButton: {
-      flexDirection: 'row', marginVertical: 4, marginHorizontal: 12,
-      backgroundColor: isDark ? '#1a1a1a' : '#fff', borderWidth: 1, borderColor: isDark ? '#2a2a2a' : '#e0e0e0',
-      borderRadius: 12, padding: 8,
-    },
-    listImage: { width: 80, height: 120, borderRadius: 8, marginRight: 10 },
-    listInfoContainer: { flexDirection: 'column', flex: 1, justifyContent: 'space-between' },
-    listTitle: { flexShrink: 1, marginVertical: 4 },
-    listEpisodeAndPart: { justifyContent: 'flex-start', flexDirection: 'row', alignItems: 'center', flex: 1 },
-    listWatchTime: { flex: 1 },
-    listDateText: { color: theme.colors.onSecondaryContainer, opacity: 0.8, fontSize: 11, fontWeight: 'bold' },
-    deleteContainer: {},
-    deleteButton: { backgroundColor: '#ff4d4d', borderRadius: 6, padding: 4 },
-    deleteIcon: { color: '#ffffff' },
-    lastDuration: { justifyContent: 'flex-end', marginLeft: 4 },
-    lastDurationText: { fontSize: 12, fontStyle: 'italic' },
-    searchInputView: {
-      height: 42, backgroundColor: isDark ? '#1a1a1a' : '#f0f0f0', borderRadius: 21,
-      marginHorizontal: 12, marginTop: 8, marginBottom: 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center',
-    },
-    searchInput: { color: globalStyles.text.color, flex: 1, paddingVertical: 0, fontSize: 14 },
-  }), [globalStyles.text.color, theme, isDark]);
+  return useMemo(
+    () =>
+      StyleSheet.create({
+        historyContainer: { overflow: 'hidden', flex: 1 },
+        scrollToTopView: { position: 'absolute', bottom: 40, right: 10, zIndex: 1 },
+        scrollToTop: {
+          height: 46,
+          width: 46,
+          borderRadius: 23,
+          backgroundColor: '#2F6BFF',
+          elevation: 3,
+        },
+        scrollToTopIcon: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+        listContainerButton: {
+          flexDirection: 'row',
+          marginVertical: 4,
+          marginHorizontal: 12,
+          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+          borderWidth: 0,
+          borderRadius: 10,
+          padding: 8,
+        },
+        listImage: { width: 80, height: 120, borderRadius: 8, marginRight: 10 },
+        listInfoContainer: { flexDirection: 'column', flex: 1, justifyContent: 'space-between' },
+        listTitle: { flexShrink: 1, marginVertical: 4 },
+        listEpisodeAndPart: {
+          justifyContent: 'flex-start',
+          flexDirection: 'row',
+          alignItems: 'center',
+          flex: 1,
+        },
+        listWatchTime: { flex: 1 },
+        listDateText: {
+          color: theme.colors.onSecondaryContainer,
+          opacity: 0.8,
+          fontSize: 11,
+          fontWeight: 'bold',
+        },
+        deleteContainer: {},
+        deleteButton: { backgroundColor: '#F87171', borderRadius: 6, padding: 4 },
+        deleteIcon: { color: '#ffffff' },
+        lastDuration: { justifyContent: 'flex-end', marginLeft: 4 },
+        lastDurationText: { fontSize: 12, fontStyle: 'italic' },
+        searchInputView: {
+          height: 42,
+          backgroundColor: isDark ? '#0E1014' : '#EEF0F4',
+          borderRadius: 21,
+          marginHorizontal: 12,
+          marginTop: 8,
+          marginBottom: 8,
+          paddingHorizontal: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+        },
+        searchInput: { color: globalStyles.text.color, flex: 1, paddingVertical: 0, fontSize: 14 },
+      }),
+    [globalStyles.text.color, theme, isDark],
+  );
 }
 
 function WatchLaterTab() {
@@ -760,34 +724,42 @@ function WatchLaterTab() {
               const parts = filmPath.split('/');
               const subjectId = parts[0];
               const detailPath = parts.slice(1).join('/');
-              navigation.dispatch(StackActions.push('FilmDetail', {
-                data: {
-                  subjectId,
-                  detailPath,
-                  title: item.title,
-                  cover: { url: item.thumbnailUrl },
-                  imdbRatingValue: item.rating || '',
-                  releaseDate: item.releaseYear || '',
-                  genre: item.genre?.join(', ') || '',
-                  subjectType: item.isMovie ? 1 : 2,
-                  subtitles: '',
-                  dubs: [],
-                  hasResource: true,
-                  description: '',
-                  countryName: '',
-                },
-              }));
+              navigation.dispatch(
+                StackActions.push('FilmDetail', {
+                  data: {
+                    subjectId,
+                    detailPath,
+                    title: item.title,
+                    cover: { url: item.thumbnailUrl },
+                    imdbRatingValue: item.rating || '',
+                    releaseDate: item.releaseYear || '',
+                    genre: item.genre?.join(', ') || '',
+                    subjectType: item.isMovie ? 1 : 2,
+                    subtitles: '',
+                    dubs: [],
+                    hasResource: true,
+                    description: '',
+                    countryName: '',
+                  },
+                }),
+              );
               return;
             }
             const parsedHost = URL.parse(item.link || '').hostname || '';
-            navigation.dispatch(StackActions.push('FromUrl', {
-              title: item.title,
-              link: item.link,
-              thumbnailUrl: item.thumbnailUrl,
-              type: parsedHost.includes('idlix')
-                ? 'movie'
-                : item.isMovie ? 'movie' : item.isComics ? 'comics' : 'anime',
-            }));
+            navigation.dispatch(
+              StackActions.push('FromUrl', {
+                title: item.title,
+                link: item.link,
+                thumbnailUrl: item.thumbnailUrl,
+                type: parsedHost.includes('idlix')
+                  ? 'movie'
+                  : item.isMovie
+                    ? 'movie'
+                    : item.isComics
+                      ? 'comics'
+                      : 'anime',
+              }),
+            );
           }}>
           <View style={styles.thumbnailWrapper}>
             <ImageLoading source={{ uri: item.thumbnailUrl }} style={styles.thumbnail} />
@@ -796,21 +768,30 @@ function WatchLaterTab() {
                 styles.typeBadge,
                 {
                   backgroundColor:
-                    category === 'comics' ? '#059669' : category === 'film' ? '#ea580c' : '#2563eb',
+                    category === 'comics' ? '#059669' : category === 'film' ? '#ea580c' : '#1D4ED8',
                 },
               ]}>
               <Text style={styles.typeBadgeText}>
                 {category === 'comics'
                   ? t('lists.filterComics')
                   : category === 'film'
-                    ? t('lists.filterFilms')
+                    ? (item as any).subjectType === 2 ||
+                      (item as any).type === 'TV' ||
+                      (item as any).type === 'Series'
+                      ? t('player.tvSeriesBadge')
+                      : t('lists.filterFilms')
                     : t('lists.filterAnime')}
               </Text>
             </View>
           </View>
 
           <View style={styles.listInfoContainer}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}>
               <Text style={[globalStyles.text, styles.listDateText]}>
                 {moment(item.date).format('DD MMM YYYY, HH:mm')}
               </Text>
@@ -823,7 +804,9 @@ function WatchLaterTab() {
             </View>
 
             <View style={styles.titleContainer}>
-              <Text style={[globalStyles.text, { fontWeight: '600', fontSize: 14 }]} numberOfLines={2}>
+              <Text
+                style={[globalStyles.text, { fontWeight: '600', fontSize: 14 }]}
+                numberOfLines={2}>
                 {item.title}
               </Text>
             </View>
@@ -831,7 +814,9 @@ function WatchLaterTab() {
             <View style={styles.listBottom}>
               <View style={styles.listGenreContainer}>
                 <Text style={styles.listGenreText} numberOfLines={1}>
-                  {Array.isArray(item.genre) ? item.genre.join(', ') : String((item as any).genre || '')}
+                  {Array.isArray(item.genre)
+                    ? item.genre.join(', ')
+                    : String((item as any).genre || '')}
                 </Text>
               </View>
               <TouchableOpacity
@@ -842,7 +827,10 @@ function WatchLaterTab() {
                     t('lists.removeWatchLaterQuestion', { title: item.title }),
                     [
                       { text: t('common.cancel'), onPress: () => {} },
-                      { text: t('common.delete'), onPress: () => controlWatchLater('delete', originalIndex) },
+                      {
+                        text: t('common.delete'),
+                        onPress: () => controlWatchLater('delete', originalIndex),
+                      },
                     ],
                   );
                 }}
@@ -869,7 +857,10 @@ function WatchLaterTab() {
       <View style={{ paddingHorizontal: 14, paddingTop: 4, paddingBottom: 6 }}>
         {searchKeywordDeferred.trim() !== '' && (
           <Text style={[globalStyles.text, { opacity: 0.8, fontStyle: 'italic', marginBottom: 4 }]}>
-            {t('lists.resultsFor', { query: searchKeywordDeferred, count: filteredWatchLater.length })}
+            {t('lists.resultsFor', {
+              query: searchKeywordDeferred,
+              count: filteredWatchLater.length,
+            })}
           </Text>
         )}
         <Text style={[globalStyles.text, { fontSize: 13, opacity: 0.75 }]}>
@@ -878,7 +869,13 @@ function WatchLaterTab() {
         </Text>
       </View>
     ),
-    [filteredWatchLater.length, globalStyles.text, searchKeywordDeferred, selectedCategorySuffix, t],
+    [
+      filteredWatchLater.length,
+      globalStyles.text,
+      searchKeywordDeferred,
+      selectedCategorySuffix,
+      t,
+    ],
   );
 
   const watchLaterKeyExtractor = useCallback(
@@ -890,20 +887,13 @@ function WatchLaterTab() {
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={styles.searchInputView}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder={t('lists.searchPlaceholder')}
-          placeholderTextColor={globalStyles.text.color}
+      <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
+        <SearchField
           value={searchKeyword}
           onChangeText={setSearchKeyword}
+          onClear={() => setSearchKeyword('')}
+          placeholder={t('lists.searchPlaceholder')}
         />
-        {searchKeyword !== searchKeywordDeferred && <ActivityIndicator color={globalStyles.text.color} />}
-        {searchKeyword !== '' && (
-          <TouchableOpacity style={{ alignSelf: 'center', padding: 4 }} onPress={() => setSearchKeyword('')}>
-            <FontAwesomeIcon name="times" size={18} color={globalStyles.text.color} />
-          </TouchableOpacity>
-        )}
       </View>
 
       <CategoryFilterBar
@@ -913,30 +903,38 @@ function WatchLaterTab() {
       />
 
       {filteredWatchLater.length === 0 ? (
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: 60, paddingHorizontal: 20 }}>
+        <View
+          style={{
+            flex: 1,
+            justifyContent: 'center',
+            alignItems: 'center',
+            paddingTop: 60,
+            paddingHorizontal: 20,
+          }}>
           <Icon
             name={
               selectedCategory === 'comics'
                 ? 'book-open-page-variant-outline'
                 : selectedCategory === 'film'
-                ? 'movie-open-outline'
-                : selectedCategory === 'anime'
-                ? 'television-play'
-                : 'bookmark-outline'
+                  ? 'movie-open-outline'
+                  : selectedCategory === 'anime'
+                    ? 'television-play'
+                    : 'bookmark-outline'
             }
             size={48}
             color="#888"
           />
-          <Text style={[globalStyles.text, { marginTop: 12, textAlign: 'center', fontWeight: '500' }]}>
+          <Text
+            style={[globalStyles.text, { marginTop: 12, textAlign: 'center', fontWeight: '500' }]}>
             {searchKeywordDeferred.trim() !== ''
               ? t('lists.noMatchSearch', { query: searchKeywordDeferred })
               : selectedCategory === 'anime'
-              ? t('lists.emptyWatchLaterAnime')
-              : selectedCategory === 'film'
-              ? t('lists.emptyWatchLaterFilm')
-              : selectedCategory === 'comics'
-              ? t('lists.emptyWatchLaterComics')
-              : t('lists.emptyWatchLater')}
+                ? t('lists.emptyWatchLaterAnime')
+                : selectedCategory === 'film'
+                  ? t('lists.emptyWatchLaterFilm')
+                  : selectedCategory === 'comics'
+                    ? t('lists.emptyWatchLaterComics')
+                    : t('lists.emptyWatchLater')}
           </Text>
         </View>
       ) : (
@@ -957,46 +955,71 @@ function useWatchLaterStyles() {
   const globalStyles = useGlobalStyles();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
-  return useMemo(() => StyleSheet.create({
-    listContainer: {
-      flexDirection: 'row', marginVertical: 4, marginHorizontal: 12,
-      backgroundColor: isDark ? '#1a1a1a' : '#fff', borderWidth: 1, borderColor: isDark ? '#2a2a2a' : '#e0e0e0',
-      borderRadius: 12, padding: 8,
-    },
-    thumbnailWrapper: { position: 'relative', marginRight: 10 },
-    thumbnail: { height: 120, width: 80, borderRadius: 8 },
-    typeBadge: {
-      position: 'absolute', top: 4, left: 4, borderRadius: 4,
-      paddingHorizontal: 5, paddingVertical: 2,
-    },
-    typeBadgeText: { color: '#ffffff', fontSize: 10, fontWeight: '700' },
-    ratingBadge: {
-      flexDirection: 'row', alignItems: 'center', backgroundColor: isDark ? '#262626' : '#f1f5f9',
-      paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6,
-    },
-    ratingText: { fontSize: 11, fontWeight: '700', color: isDark ? '#e2e8f0' : '#1e293b' },
-    listInfoContainer: { flex: 1, flexDirection: 'column', justifyContent: 'space-between' },
-    titleContainer: { marginVertical: 4 },
-    listGenreText: { color: '#3b82f6', fontWeight: '500', fontSize: 12 },
-    listBottom: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-    listGenreContainer: { justifyContent: 'flex-start', flex: 1, marginRight: 6 },
-    listDateText: { color: isDark ? '#9ca3af' : '#64748b', fontSize: 11, fontWeight: '500' },
-    listDeleteContainer: { backgroundColor: '#ff4d4d', borderRadius: 6, padding: 5 },
-    listDeleteIcon: { color: '#fff' },
-    searchInputView: {
-      height: 42, backgroundColor: isDark ? '#1a1a1a' : '#f0f0f0', borderRadius: 21,
-      marginHorizontal: 12, marginTop: 8, marginBottom: 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center',
-    },
-    searchInput: { color: globalStyles.text.color, flex: 1, paddingVertical: 0, fontSize: 14 },
-  }), [globalStyles.text.color, isDark]);
+  return useMemo(
+    () =>
+      StyleSheet.create({
+        listContainer: {
+          flexDirection: 'row',
+          marginVertical: 4,
+          marginHorizontal: 12,
+          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+          borderWidth: 0,
+          borderRadius: 10,
+          padding: 8,
+        },
+        thumbnailWrapper: { position: 'relative', marginRight: 10 },
+        thumbnail: { height: 120, width: 80, borderRadius: 8 },
+        typeBadge: {
+          position: 'absolute',
+          top: 4,
+          left: 4,
+          borderRadius: 4,
+          paddingHorizontal: 5,
+          paddingVertical: 2,
+        },
+        typeBadgeText: { color: '#ffffff', fontSize: 10, fontWeight: '600' },
+        ratingBadge: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          backgroundColor: isDark ? '#22252E' : '#EEF0F4',
+          paddingHorizontal: 6,
+          paddingVertical: 2,
+          borderRadius: 6,
+        },
+        ratingText: { fontSize: 11, fontWeight: '600', color: isDark ? '#F5F7FA' : '#08090C' },
+        listInfoContainer: { flex: 1, flexDirection: 'column', justifyContent: 'space-between' },
+        titleContainer: { marginVertical: 4 },
+        listGenreText: { color: '#2F6BFF', fontWeight: '500', fontSize: 12 },
+        listBottom: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
+        listGenreContainer: { justifyContent: 'flex-start', flex: 1, marginRight: 6 },
+        listDateText: { color: isDark ? '#A7AEBB' : '#4F5663', fontSize: 11, fontWeight: '500' },
+        listDeleteContainer: { backgroundColor: '#F87171', borderRadius: 6, padding: 5 },
+        listDeleteIcon: { color: '#fff' },
+        searchInputView: {
+          height: 42,
+          backgroundColor: isDark ? '#0E1014' : '#EEF0F4',
+          borderRadius: 21,
+          marginHorizontal: 12,
+          marginTop: 8,
+          marginBottom: 8,
+          paddingHorizontal: 16,
+          flexDirection: 'row',
+          alignItems: 'center',
+        },
+        searchInput: { color: globalStyles.text.color, flex: 1, paddingVertical: 0, fontSize: 14 },
+      }),
+    [globalStyles.text.color, isDark],
+  );
 }
 
 function MyListsPage() {
+  const { t } = useLanguage();
   const route = useRoute<any>();
   const navigation = useNavigation<any>();
   const [activeTab, setActiveTab] = useState<TabKey>(route?.params?.initialTab || 'history');
-  const [offlineCount, setOfflineCount] = useState(() => offlineDownloadManager.getOfflineAnimeList().length);
-  const insets = useSafeAreaInsets();
+  const [offlineCount, setOfflineCount] = useState(
+    () => offlineDownloadManager.getOfflineAnimeList().length,
+  );
 
   useEffect(() => {
     const targetTab = route?.params?.initialTab;
@@ -1012,13 +1035,11 @@ function MyListsPage() {
     });
   }, []);
 
+  const { colors } = useUiTheme();
   return (
-    <View style={{ flex: 1, paddingTop: insets.top }}>
-      <SegmentTabs
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        offlineCount={offlineCount}
-      />
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <AppBar title={t('tabs.library')} />
+      <SegmentTabs activeTab={activeTab} onTabChange={setActiveTab} offlineCount={offlineCount} />
       {activeTab === 'history' ? (
         <HistoryTab />
       ) : activeTab === 'watchlater' ? (

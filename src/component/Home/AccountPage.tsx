@@ -1,19 +1,16 @@
 import MaterialIcons from '@react-native-vector-icons/material-icons';
-import MDIcon from '@react-native-vector-icons/material-design-icons';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { memo, useMemo, useState, useEffect, useCallback } from 'react';
 import {
   ActivityIndicator,
   InteractionManager,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
-  View,
-  useColorScheme,
-  useWindowDimensions,
-  Animated as RNAnimated,
   RefreshControl,
+  View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RootStackNavigator } from '../../types/navigation';
@@ -22,25 +19,19 @@ import { useLanguage } from '../../misc/LanguageContext';
 import { useLevel } from '../../misc/LevelContext';
 import { getFollowCounts, FollowCounts } from '../../utils/followSystem';
 import { formatExp, getLevelColor, getLevelBgColor, getLevelLabel } from '../../utils/LevelSystem';
+import { LinearGradient } from 'expo-linear-gradient';
 import ForumImage from '../Forum/ForumImage';
 import WatchHistoryGrid from '../Profile/WatchHistoryGrid';
+import { ActionRow, AppBar, EmptyState, SectionHeader, useTheme } from '../../ui';
 
 function AccountPage() {
   const { profile, user } = useAuth();
   const { t } = useLanguage();
   const { levelData } = useLevel();
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
   const navigation = useNavigation<NativeStackNavigationProp<RootStackNavigator>>();
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const scrollY = useMemo(() => new RNAnimated.Value(0), []);
-
-  const isCompact = width < 360;
-  const horizontalPad = isCompact ? 12 : 16;
-  const avatarSize = isCompact ? 76 : 86;
-  const bannerHeight = Math.min(Math.round(width * (9 / 16)), 230);
+  const { colors, radius, type, spacing, weight } = useTheme();
 
   const [followStats, setFollowStats] = useState<FollowCounts>({ followers: 0, following: 0 });
   const [refreshing, setRefreshing] = useState(false);
@@ -83,128 +74,232 @@ function AccountPage() {
     setRefreshing(false);
   }, [user]);
 
-  const styles = useMemo(
-    () => makeStyles(isDark, bannerHeight, avatarSize, horizontalPad, isCompact),
-    [isDark, bannerHeight, avatarSize, horizontalPad, isCompact],
-  );
   const levelColor = getLevelColor(levelData.level);
   const levelBgColor = getLevelBgColor(levelData.level);
 
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        container: { flex: 1, backgroundColor: colors.canvas },
+        bannerWrap: {
+          height: 148,
+          marginHorizontal: spacing.lg,
+          borderRadius: radius.lg,
+          overflow: 'hidden',
+          backgroundColor: colors.surface1,
+        },
+        bannerImg: { width: '100%', height: '100%' },
+        header: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+        avatarRow: { flexDirection: 'row', alignItems: 'center' },
+        avatar: {
+          width: 72,
+          height: 72,
+          borderRadius: 36,
+          backgroundColor: colors.surface2,
+        },
+        avatarPlaceholder: { justifyContent: 'center', alignItems: 'center' },
+        avatarText: {
+          fontSize: 28,
+          fontWeight: weight.semibold,
+          color: colors.textPrimary,
+        },
+        identity: { flex: 1, marginLeft: spacing.md },
+        displayName: {
+          fontSize: type.title1.fontSize,
+          lineHeight: type.title1.lineHeight,
+          fontWeight: weight.semibold,
+          color: colors.textPrimary,
+        },
+        username: {
+          fontSize: type.meta.fontSize,
+          color: colors.textSecondary,
+          marginTop: 2,
+        },
+        bio: {
+          fontSize: type.body.fontSize,
+          lineHeight: type.body.lineHeight,
+          color: colors.textSecondary,
+          marginTop: spacing.sm,
+        },
+        levelBadge: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          alignSelf: 'flex-start',
+          paddingHorizontal: spacing.sm,
+          paddingVertical: 4,
+          borderRadius: radius.pill,
+          gap: 6,
+          marginTop: spacing.sm,
+        },
+        levelDot: { width: 8, height: 8, borderRadius: 4 },
+        levelBadgeText: { fontSize: type.meta.fontSize, fontWeight: weight.medium },
+        expCard: {
+          backgroundColor: colors.surface2,
+          borderRadius: radius.md,
+          padding: spacing.lg,
+          marginHorizontal: spacing.lg,
+          marginTop: spacing.lg,
+        },
+        expHeader: {
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          marginBottom: spacing.sm,
+        },
+        expTitle: {
+          fontSize: type.body.fontSize,
+          fontWeight: weight.medium,
+          color: colors.textPrimary,
+        },
+        expText: {
+          fontSize: type.meta.fontSize,
+          color: colors.textSecondary,
+        },
+        expBarContainer: {
+          width: '100%',
+          height: 6,
+          backgroundColor: colors.hairline,
+          borderRadius: 3,
+          overflow: 'hidden',
+        },
+        expBarFill: { height: '100%', borderRadius: 3 },
+        historySection: { paddingHorizontal: spacing.lg, marginTop: spacing.xl },
+        centered: {
+          flex: 1,
+          justifyContent: 'center',
+          alignItems: 'center',
+          paddingHorizontal: spacing.xxl,
+        },
+        primaryBtn: {
+          marginTop: spacing.xl,
+          backgroundColor: colors.accent,
+          paddingHorizontal: spacing.xxl,
+          paddingVertical: 12,
+          borderRadius: radius.pill,
+        },
+        primaryBtnText: {
+          color: colors.onAccent,
+          fontSize: type.body.fontSize,
+          fontWeight: weight.medium,
+        },
+        settingsBtn: {
+          marginTop: spacing.xl,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.sm,
+          padding: spacing.sm,
+        },
+        settingsText: {
+          color: colors.textSecondary,
+          fontSize: type.body.fontSize,
+        },
+        loadingWrap: { paddingVertical: 28, alignItems: 'center' },
+      }),
+    [colors, radius, spacing, type, weight],
+  );
+
   if (!user) {
     return (
-      <View style={[styles.container, { justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 }]}>
-        <MDIcon name="account-circle-outline" size={80} color={isDark ? '#444' : '#ccc'} />
-        <Text style={[styles.username, { marginTop: 16 }]}>{t('account.notSignedIn')}</Text>
-        <Text style={[styles.bio, { textAlign: 'center', marginHorizontal: 16, marginTop: 8 }]}>
-          {t('account.signInToSync')}
-        </Text>
-        <TouchableOpacity
-          style={[styles.editButton, { marginTop: 24, backgroundColor: '#6366f1', borderColor: '#6366f1' }]}
-          onPress={() => navigation.navigate('LoginScreen')}>
-          <Text style={[styles.editButtonText, { color: '#fff' }]}>{t('auth.loginNow')}</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={{ marginTop: 32, flexDirection: 'row', alignItems: 'center', gap: 8 }}
-          onPress={() => navigation.navigate('Utils', { screen: 'Setting' })}>
-          <MaterialIcons name="settings" size={20} color={isDark ? '#888' : '#666'} />
-          <Text style={{ color: isDark ? '#888' : '#666', fontSize: 14 }}>{t('account.settings')}</Text>
-        </TouchableOpacity>
+      <View style={styles.container}>
+        <AppBar
+          title={t('tabs.account')}
+          right={
+            <TouchableOpacity
+              hitSlop={10}
+              onPress={() => navigation.navigate('Utils', { screen: 'Setting' })}>
+              <MaterialIcons name="settings" size={22} color={colors.textPrimary} />
+            </TouchableOpacity>
+          }
+        />
+        <View style={styles.centered}>
+          <EmptyState
+            icon="account-circle"
+            title={t('account.notSignedIn')}
+            message={t('account.signInToSync')}
+          />
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={styles.primaryBtn}
+            onPress={() => navigation.navigate('LoginScreen')}>
+            <Text style={styles.primaryBtnText}>{t('auth.loginNow')}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.settingsBtn}
+            onPress={() => navigation.navigate('Utils', { screen: 'Setting' })}>
+            <MaterialIcons name="settings" size={20} color={colors.textSecondary} />
+            <Text style={styles.settingsText}>{t('account.settings')}</Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <View style={[styles.headerOverlay, { top: insets.top + 10 }]}>
-        <View style={{ flex: 1 }} />
-        <TouchableOpacity
-          style={styles.iconButton}
-          onPress={() => navigation.navigate('Utils', { screen: 'Setting' })}>
-          <MaterialIcons name="settings" size={22} color="#fff" />
-        </TouchableOpacity>
-      </View>
+      <AppBar
+        title={t('tabs.account')}
+        right={
+          <TouchableOpacity
+            hitSlop={10}
+            onPress={() => navigation.navigate('Utils', { screen: 'Setting' })}>
+            <MaterialIcons name="settings" size={22} color={colors.textPrimary} />
+          </TouchableOpacity>
+        }
+      />
 
-      <RNAnimated.ScrollView
-        contentContainerStyle={{ paddingBottom: 100 }}
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 100 + insets.bottom }}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#6366f1']} tintColor="#6366f1" />
-        }
-        onScroll={RNAnimated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: true },
-        )}
-        scrollEventThrottle={16}>
-        <RNAnimated.View
-          style={[
-            styles.bannerContainer,
-            {
-              transform: [
-                {
-                  translateY: scrollY.interpolate({
-                    inputRange: [-100, 0, bannerHeight],
-                    outputRange: [-50, 0, bannerHeight * 0.5],
-                    extrapolate: 'clamp',
-                  }),
-                },
-                {
-                  scale: scrollY.interpolate({
-                    inputRange: [-100, 0],
-                    outputRange: [1.5, 1],
-                    extrapolateRight: 'clamp',
-                  }),
-                },
-              ],
-            },
-          ]}>
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={[colors.accent]}
+            tintColor={colors.accent}
+          />
+        }>
+        <View style={styles.bannerWrap}>
           {profile?.banner_url ? (
             <ForumImage
               uri={profile.banner_url}
               recyclingKey={profile.banner_url}
-              style={styles.banner}
+              style={styles.bannerImg}
             />
           ) : (
-            <View style={[styles.banner, { backgroundColor: isDark ? '#1e1e1e' : '#e0e0e0' }]} />
+            <LinearGradient
+              colors={['#12213D', '#0B1220', '#050608']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
           )}
-        </RNAnimated.View>
-
-        <View style={styles.content}>
+          <LinearGradient
+            colors={['rgba(5,6,8,0.05)', 'rgba(5,6,8,0.45)', 'rgba(5,6,8,0.82)']}
+            locations={[0, 0.55, 1]}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+        </View>
+        <View style={styles.header}>
           <View style={styles.avatarRow}>
-            <View style={styles.avatarWrapper}>
-              {profile?.avatar_url ? (
-                <ForumImage
-                  uri={profile.avatar_url}
-                  recyclingKey={profile.avatar_url}
-                  style={styles.avatar}
-                />
-              ) : (
-                <View style={[styles.avatar, styles.avatarPlaceholder]}>
-                  <Text style={styles.avatarText}>
-                    {(profile?.display_name || profile?.username || '?').charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-              )}
-            </View>
-            <TouchableOpacity
-              style={styles.editButton}
-              onPress={() => navigation.navigate('EditProfile')}>
-              <Text style={styles.editButtonText}>{t('profile.editProfile')}</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.infoSection}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            {profile?.avatar_url ? (
+              <ForumImage
+                uri={profile.avatar_url}
+                recyclingKey={profile.avatar_url}
+                style={styles.avatar}
+              />
+            ) : (
+              <View style={[styles.avatar, styles.avatarPlaceholder]}>
+                <Text style={styles.avatarText}>
+                  {(profile?.display_name || profile?.username || '?').charAt(0).toUpperCase()}
+                </Text>
+              </View>
+            )}
+            <View style={styles.identity}>
               <Text style={styles.displayName} numberOfLines={1}>
                 {profile?.display_name || profile?.username}
               </Text>
-            </View>
-            <Text style={styles.username}>@{profile?.username}</Text>
-
-            {profile?.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
-
-            <View style={styles.badgesRow}>
-              <View style={[styles.levelBadge, { backgroundColor: levelBgColor, borderColor: levelColor }]}>
+              <Text style={styles.username}>@{profile?.username}</Text>
+              <View style={[styles.levelBadge, { backgroundColor: levelBgColor }]}>
                 <View style={[styles.levelDot, { backgroundColor: levelColor }]} />
                 <Text style={[styles.levelBadgeText, { color: levelColor }]}>
                   Lv. {levelData.level} {getLevelLabel(levelData.level)}
@@ -213,299 +308,91 @@ function AccountPage() {
             </View>
           </View>
 
-          <View style={styles.statsRow}>
-            <TouchableOpacity
-              style={styles.statItem}
-              onPress={() => navigation.navigate('FollowList', { userId: user.id, initialTab: 'Following' })}>
-              <Text style={styles.statNumber}>{followStats.following}</Text>
-              <Text style={styles.statLabel}>{t('account.following')}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.statItem}
-              onPress={() => navigation.navigate('FollowList', { userId: user.id, initialTab: 'Followers' })}>
-              <Text style={styles.statNumber}>{followStats.followers}</Text>
-              <Text style={styles.statLabel}>{t('account.followers')}</Text>
-            </TouchableOpacity>
-          </View>
+          {profile?.bio ? <Text style={styles.bio}>{profile.bio}</Text> : null}
+        </View>
 
-          <View style={styles.forumQuickRow}>
-            <TouchableOpacity
-              activeOpacity={0.75}
-              style={styles.forumQuickBtn}
-              onPress={() =>
+        <ActionRow
+          actions={[
+            {
+              key: 'edit',
+              icon: 'pencil',
+              label: t('profile.editProfile'),
+              active: true,
+              onPress: () => navigation.navigate('EditProfile'),
+            },
+            {
+              key: 'posts',
+              icon: 'forum',
+              label: t('forumFeed.accountMyPosts'),
+              onPress: () =>
                 navigation.navigate('ForumUserFeed', {
                   mode: 'user_posts',
                   userId: user.id,
                   username: profile?.username,
-                })
-              }>
-              <MaterialIcons name="forum" size={16} color="#3b82f6" />
-              <Text style={styles.forumQuickText} numberOfLines={1}>
-                {t('forumFeed.accountMyPosts')}
-              </Text>
-            </TouchableOpacity>
+                }),
+            },
+            {
+              key: 'saved',
+              icon: 'bookmark-outline',
+              label: t('forumFeed.accountSavedPosts'),
+              onPress: () => navigation.navigate('ForumUserFeed', { mode: 'bookmarks' }),
+            },
+            {
+              key: 'following',
+              icon: 'account-plus-outline',
+              label: `${followStats.following} ${t('account.following')}`,
+              onPress: () =>
+                navigation.navigate('FollowList', {
+                  userId: user.id,
+                  initialTab: 'Following',
+                }),
+            },
+            {
+              key: 'followers',
+              icon: 'account-group-outline',
+              label: `${followStats.followers} ${t('account.followers')}`,
+              onPress: () =>
+                navigation.navigate('FollowList', {
+                  userId: user.id,
+                  initialTab: 'Followers',
+                }),
+            },
+          ]}
+        />
 
-            <TouchableOpacity
-              activeOpacity={0.75}
-              style={styles.forumQuickBtn}
-              onPress={() => navigation.navigate('ForumUserFeed', { mode: 'bookmarks' })}>
-              <MaterialIcons name="bookmark-border" size={16} color="#3b82f6" />
-              <Text style={styles.forumQuickText} numberOfLines={1}>
-                {t('forumFeed.accountSavedPosts')}
-              </Text>
-            </TouchableOpacity>
+        <View style={styles.expCard}>
+          <View style={styles.expHeader}>
+            <Text style={styles.expTitle}>{t('account.level', { level: levelData.level })}</Text>
+            <Text style={styles.expText}>
+              {formatExp(levelData.currentExp)} / {formatExp(levelData.expNeeded)}
+            </Text>
           </View>
-
-          <View style={styles.expSection}>
-            <View style={styles.expHeader}>
-              <Text style={styles.expTitle}>{t('account.level', { level: levelData.level })}</Text>
-              <Text style={styles.expText}>
-                {formatExp(levelData.currentExp)} / {formatExp(levelData.expNeeded)}
-              </Text>
-            </View>
-            <View style={styles.expBarContainer}>
-              <View
-                style={[
-                  styles.expBarFill,
-                  {
-                    width: `${levelData.progress * 100}%`,
-                    backgroundColor: levelColor,
-                  },
-                ]}
-              />
-            </View>
-          </View>
-
-          <View style={styles.historySection}>
-            <Text style={styles.sectionTitle}>{t('profile.recentWatch')}</Text>
-            {historyReady ? (
-              <WatchHistoryGrid userId={user.id} refreshTrigger={refreshing} />
-            ) : (
-              <View style={{ paddingVertical: 28, alignItems: 'center' }}>
-                <ActivityIndicator size="small" color="#6366f1" />
-              </View>
-            )}
+          <View style={styles.expBarContainer}>
+            <View
+              style={[
+                styles.expBarFill,
+                {
+                  width: `${levelData.progress * 100}%`,
+                  backgroundColor: levelColor,
+                },
+              ]}
+            />
           </View>
         </View>
-      </RNAnimated.ScrollView>
+
+        <SectionHeader title={t('profile.recentWatch')} />
+        <View style={styles.historySection}>
+          {historyReady ? (
+            <WatchHistoryGrid userId={user.id} refreshTrigger={refreshing} />
+          ) : (
+            <View style={styles.loadingWrap}>
+              <ActivityIndicator size="small" color={colors.accent} />
+            </View>
+          )}
+        </View>
+      </ScrollView>
     </View>
   );
-}
-
-function makeStyles(
-  isDark: boolean,
-  bannerHeight: number,
-  avatarSize: number,
-  horizontalPad: number,
-  isCompact: boolean,
-) {
-  return StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: isDark ? '#000000' : '#f8f9fa',
-    },
-    headerOverlay: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      flexDirection: 'row',
-      paddingHorizontal: horizontalPad,
-      zIndex: 10,
-    },
-    iconButton: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: 'rgba(0,0,0,0.5)',
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    bannerContainer: {
-      width: '100%',
-      height: bannerHeight,
-      backgroundColor: isDark ? '#1e1e1e' : '#e0e0e0',
-    },
-    banner: {
-      width: '100%',
-      height: '100%',
-    },
-    content: {
-      paddingHorizontal: horizontalPad,
-    },
-    avatarRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'flex-end',
-      marginTop: -(avatarSize / 2),
-      marginBottom: 12,
-    },
-    avatarWrapper: {
-      width: avatarSize + 8,
-      height: avatarSize + 8,
-      borderRadius: (avatarSize + 8) / 2,
-      backgroundColor: isDark ? '#000' : '#f8f9fa',
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    avatar: {
-      width: avatarSize,
-      height: avatarSize,
-      borderRadius: avatarSize / 2,
-    },
-    avatarPlaceholder: {
-      backgroundColor: isDark ? '#1a1a1a' : '#ddd',
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    avatarText: {
-      fontSize: isCompact ? 28 : 32,
-      fontWeight: '700',
-      color: isDark ? '#fff' : '#333',
-    },
-    editButton: {
-      paddingHorizontal: 16,
-      paddingVertical: 8,
-      borderRadius: 20,
-      borderWidth: 1,
-      borderColor: isDark ? '#333' : '#ccc',
-      backgroundColor: isDark ? 'transparent' : '#fff',
-      marginBottom: 8,
-    },
-    editButtonText: {
-      fontSize: 14,
-      fontWeight: '600',
-      color: isDark ? '#fff' : '#111',
-    },
-    infoSection: {
-      marginBottom: 16,
-    },
-    displayName: {
-      fontSize: isCompact ? 20 : 24,
-      fontWeight: '800',
-      color: isDark ? '#fff' : '#111',
-      flexShrink: 1,
-    },
-    username: {
-      fontSize: 15,
-      color: isDark ? '#888' : '#666',
-      marginTop: 2,
-    },
-    bio: {
-      fontSize: 14,
-      color: isDark ? '#ccc' : '#444',
-      marginTop: 12,
-      lineHeight: 20,
-    },
-    badgesRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 8,
-      marginTop: 12,
-    },
-    levelBadge: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderRadius: 6,
-      borderWidth: 1,
-      gap: 6,
-    },
-    levelDot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
-    },
-    levelBadgeText: {
-      fontSize: 12,
-      fontWeight: '700',
-    },
-    statsRow: {
-      flexDirection: 'row',
-      gap: 20,
-      marginBottom: 14,
-    },
-    forumQuickRow: {
-      flexDirection: 'row',
-      gap: 10,
-      marginBottom: 18,
-    },
-    forumQuickBtn: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 7,
-      paddingVertical: 10,
-      paddingHorizontal: 10,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: isDark ? '#1e1e24' : '#e4e4e7',
-      backgroundColor: isDark ? '#111216' : '#ffffff',
-    },
-    forumQuickText: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: isDark ? '#e4e4e7' : '#18181b',
-    },
-    statItem: {
-      flexDirection: 'row',
-      alignItems: 'baseline',
-      gap: 6,
-    },
-    statNumber: {
-      fontSize: 16,
-      fontWeight: '700',
-      color: isDark ? '#fff' : '#111',
-    },
-    statLabel: {
-      fontSize: 14,
-      color: isDark ? '#888' : '#666',
-    },
-    expSection: {
-      backgroundColor: isDark ? '#111' : '#fff',
-      padding: 16,
-      borderRadius: 16,
-      marginBottom: 24,
-      borderWidth: 1,
-      borderColor: isDark ? '#222' : '#eee',
-    },
-    expHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      marginBottom: 10,
-    },
-    expTitle: {
-      fontSize: 14,
-      fontWeight: '600',
-      color: isDark ? '#fff' : '#111',
-    },
-    expText: {
-      fontSize: 13,
-      color: isDark ? '#888' : '#666',
-    },
-    expBarContainer: {
-      width: '100%',
-      height: 8,
-      backgroundColor: isDark ? '#222' : '#e0e0e0',
-      borderRadius: 4,
-      overflow: 'hidden',
-    },
-    expBarFill: {
-      height: '100%',
-      borderRadius: 4,
-    },
-    historySection: {
-      marginTop: 8,
-    },
-    sectionTitle: {
-      fontSize: 16,
-      fontWeight: '700',
-      color: isDark ? '#fff' : '#111',
-      marginBottom: 12,
-    },
-  });
 }
 
 export default memo(AccountPage);

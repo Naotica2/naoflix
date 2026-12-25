@@ -74,7 +74,9 @@ function WatchHistoryGrid({ userId, refreshTrigger }: Props) {
       try {
         const { data, error } = await supabase
           .from('watch_history')
-          .select('id, content_type, content_id, title, thumbnail_url, episode, source, last_watched_at')
+          .select(
+            'id, content_type, content_id, title, thumbnail_url, episode, source, last_watched_at',
+          )
           .eq('user_id', userId)
           .in('content_type', ['anime', 'film'])
           .order('last_watched_at', { ascending: false })
@@ -164,7 +166,10 @@ function WatchHistoryGrid({ userId, refreshTrigger }: Props) {
       .from('watch_history')
       .delete()
       .in('id', pendingDelete)
-      .then(() => {}, () => {});
+      .then(
+        () => {},
+        () => {},
+      );
   }, [duplicateIdsToDelete]);
 
   const handlePress = useCallback(
@@ -193,7 +198,7 @@ function WatchHistoryGrid({ userId, refreshTrigger }: Props) {
 
   const renderGrid = (data: WatchHistoryItem[], title: string, emptyMsg: string) => (
     <View style={styles.sectionContainer}>
-      <Text style={[styles.sectionTitle, { color: isDark ? '#fff' : '#111' }]}>{title}</Text>
+      <Text style={[styles.sectionTitle, { color: isDark ? '#F5F7FA' : '#08090C' }]}>{title}</Text>
       {data.length > 0 ? (
         <View style={[styles.gridRow, { gap: gridGap }]}>
           {data.map(item => (
@@ -203,7 +208,7 @@ function WatchHistoryGrid({ userId, refreshTrigger }: Props) {
                 styles.card,
                 {
                   width: cardWidth,
-                  borderColor: isDark ? '#222' : '#eee',
+                  borderColor: isDark ? '#22252E' : '#DEE2E8',
                   borderWidth: 1,
                 },
               ]}
@@ -228,8 +233,10 @@ function WatchHistoryGrid({ userId, refreshTrigger }: Props) {
           ))}
         </View>
       ) : (
-        <View style={[styles.emptyBox, { backgroundColor: isDark ? '#1a1a1a' : '#f5f5f5' }]}>
-          <Text style={[styles.emptyText, { color: isDark ? '#555' : '#999' }]}>{emptyMsg}</Text>
+        <View style={[styles.emptyBox, { backgroundColor: isDark ? '#0E1014' : '#FFFFFF' }]}>
+          <Text style={[styles.emptyText, { color: isDark ? '#7F8796' : '#6B7280' }]}>
+            {emptyMsg}
+          </Text>
         </View>
       )}
     </View>
@@ -238,7 +245,7 @@ function WatchHistoryGrid({ userId, refreshTrigger }: Props) {
   if (loading) {
     return (
       <View style={[styles.container, { padding: 32 }]}>
-        <ActivityIndicator size="small" color="#6366f1" />
+        <ActivityIndicator size="small" color="#2F6BFF" />
       </View>
     );
   }
@@ -260,7 +267,7 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
     marginBottom: 10,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -290,7 +297,7 @@ const styles = StyleSheet.create({
   episodeText: {
     color: '#fff',
     fontSize: 9,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   emptyBox: {
     padding: 24,

@@ -2,17 +2,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { StackActions } from '@react-navigation/native';
 import { FlashList } from '@shopify/flash-list';
 import React, { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  ToastAndroid,
-  TouchableOpacity,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-} from 'react-native';
-import { Button } from 'react-native-paper';
+import { ToastAndroid, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ComicsListContext,
@@ -34,9 +24,7 @@ import { getLatestNovels, getPopularNovels, LatestNovel } from '../../utils/scra
 import { FilmAPI } from '../../utils/FilmAPI';
 import { FilmSearchItem } from '../../types/film';
 import * as anichin from '../../utils/scrapers/anichin';
-import { ListAnimeComponent } from '../misc/ListAnimeComponent';
-import ImageLoading from '../misc/ImageLoading';
-import { MIN_IMAGE_WIDTH } from './AnimePage';
+import { Button, PosterCard, Skeleton, useTheme } from '../../ui';
 
 function mergeUniqueBy<T>(prev: T[], next: T[], getKey: (item: T) => string): T[] {
   if (!next || next.length === 0) return prev;
@@ -63,47 +51,6 @@ function mergeUniqueBy<T>(prev: T[], next: T[], getKey: (item: T) => string): T[
 
 const getTitleKey = (item: { title?: string }) => (item.title || '').trim().toLowerCase();
 const getFilmKey = (item: { id?: string; title?: string }) => String(item.id || item.title || '');
-
-const filmItemStyles = StyleSheet.create({
-  container: { margin: 4 },
-  title: { fontSize: 12, fontWeight: '600', marginTop: 4 },
-});
-
-const FilmGridItem = memo(
-  function FilmGridItem({
-    item,
-    isDark,
-    navigation,
-    itemWidth,
-  }: {
-    item: FilmSearchItem;
-    isDark: boolean;
-    navigation: any;
-    itemWidth: number;
-  }) {
-    const imageHeight = Math.round(itemWidth / 0.7);
-    const onPress = useCallback(() => {
-      navigation.dispatch(StackActions.push('FilmDetail', { data: item }));
-    }, [item, navigation]);
-
-    return (
-      <TouchableOpacity style={[filmItemStyles.container, { width: itemWidth }]} onPress={onPress}>
-        <ImageLoading
-          resizeMode="cover"
-          source={{ uri: item.poster }}
-          style={{ width: itemWidth, height: imageHeight, borderRadius: 8 }}
-        />
-        <Text numberOfLines={2} style={[filmItemStyles.title, { color: isDark ? '#e0e0e0' : '#222' }]}>
-          {item.title}
-        </Text>
-      </TouchableOpacity>
-    );
-  },
-  (prev, next) =>
-    prev.item.id === next.item.id &&
-    prev.isDark === next.isDark &&
-    prev.itemWidth === next.itemWidth,
-);
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'SeeMore'>;
 type ItemType = NewAnimeList | LatestComicsRelease | LatestNovel | FilmSearchItem;
@@ -137,21 +84,17 @@ const SeeMoreUI = memo(
     initialLoading,
   }: SeeMoreUIProps & { initialLoading?: boolean }) => {
     const [isLoading, setIsLoading] = useState(false);
-    const dimensions = useWindowDimensions();
-    const colorScheme = useColorScheme();
-    const isDark = colorScheme === 'dark';
+    const loadingRef = useRef(false);
+    const { width } = useWindowDimensions();
     const insets = useSafeAreaInsets();
+    const { colors, spacing } = useTheme();
     const { t } = useLanguage();
 
-    const numColumns = useMemo(() => {
-      const columnWidth = Math.max((dimensions.width * 120) / 200 / 1.9, MIN_IMAGE_WIDTH);
-      return Math.max(2, Math.floor(dimensions.width / columnWidth));
-    }, [dimensions.width]);
-
-    const filmItemWidth = useMemo(() => {
-      const availableWidth = dimensions.width - insets.left - insets.right - 16;
-      return Math.max(80, Math.floor(availableWidth / numColumns) - 8);
-    }, [dimensions.width, insets.left, insets.right, numColumns]);
+    const numColumns = width >= 900 ? 5 : width >= 600 ? 4 : 3;
+    const gap = 12;
+    const usable = width - insets.left - insets.right - spacing.lg;
+    const itemWidth = Math.max(92, Math.floor((usable - gap * (numColumns - 1)) / numColumns));
+    const posterHeight = Math.round(itemWidth * 1.42);
 
     useEffect(() => {
       let headerTitle = t('lists.headerLatestAnime');
@@ -163,140 +106,159 @@ const SeeMoreUI = memo(
       else if (type === 'NovelsPopular') headerTitle = t('lists.headerPopularNovels');
       else if (type === 'AnimeGenre' || type === 'ComicsGenre') {
         headerTitle = t('lists.headerGenrePrefix', { genre: genreName || t('common.all') });
-      }
-      else if (type === 'FilmList') headerTitle = t('lists.headerLatestFilms');
+      } else if (type === 'FilmList') headerTitle = t('lists.headerLatestFilms');
       else if (type === 'DonghuaList') headerTitle = t('lists.headerLatestDonghua');
 
       navigation.setOptions({ headerTitle });
     }, [navigation, type, genreName, t]);
 
     const handlePressLoadMore = useCallback(async () => {
-      if (isLoading) return;
+      if (loadingRef.current) return;
+      loadingRef.current = true;
       setIsLoading(true);
       try {
         await onLoadMore();
       } catch {
         ToastAndroid.show(tSync('lists.loadMoreError'), ToastAndroid.SHORT);
       } finally {
+        loadingRef.current = false;
         setIsLoading(false);
       }
-    }, [isLoading, onLoadMore]);
+    }, [onLoadMore]);
 
     const keyExtractor = useCallback((item: any, index: number) => {
-      return (
-        item.streamingLink ||
-        item.detailUrl ||
-        item.id ||
-        item.title ||
-        String(index)
-      );
+      return item.streamingLink || item.detailUrl || item.id || item.title || String(index);
     }, []);
 
     const renderItem = useCallback(
       ({ item }: { item: ItemType }) => {
-        if (type === 'MovieList' || type === 'DonghuaList') {
-          return (
-            <ListAnimeComponent
-              isGrid={true}
-              isDark={isDark}
-              type="anime"
-              newAnimeData={item as NewAnimeList}
-              navigationProp={navigation}
-            />
-          );
-        }
-        if (
+        const anyItem: any = item;
+        const title: string = anyItem.title || anyItem.name || '';
+        const imageUrl: string = anyItem.thumbnailUrl || anyItem.poster || anyItem.cover || '';
+        let badge: string | undefined;
+        let meta: string | undefined;
+        let onPress: () => void;
+
+        if (type === 'FilmList') {
+          const film = item as FilmSearchItem;
+          badge =
+            film.subjectType === 2 || film.type === 'TV' || film.type === 'Series'
+              ? t('player.tvSeriesBadge')
+              : t('player.movieBadge');
+          meta =
+            [film.year, film.rating ? `★ ${film.rating}` : null].filter(Boolean).join(' · ') ||
+            undefined;
+          onPress = () => navigation.dispatch(StackActions.push('FilmDetail', { data: film }));
+        } else if (
           type === 'ComicsList' ||
           type === 'ComicsPopular' ||
           type === 'ComicsManhwa' ||
           type === 'ComicsGenre'
         ) {
-          return (
-            <ListAnimeComponent
-              isGrid={true}
-              isDark={isDark}
-              fromSeeMore
-              type="comics"
-              newAnimeData={item as LatestComicsRelease}
-              navigationProp={navigation}
-            />
-          );
+          const chapter = anyItem.latestChapter;
+          badge =
+            chapter && chapter !== '?'
+              ? /^ch/i.test(String(chapter).trim())
+                ? String(chapter).trim()
+                : `Ch. ${chapter}`
+              : undefined;
+          meta = anyItem.type || undefined;
+          onPress = () =>
+            navigation.dispatch(
+              StackActions.push('FromUrl', {
+                title,
+                link: anyItem.detailUrl || anyItem.link || '',
+                type: 'comics',
+                thumbnailUrl: imageUrl,
+                synopsis: anyItem.shortDescription || undefined,
+              }),
+            );
+        } else if (type === 'NovelsList' || type === 'NovelsPopular') {
+          badge = anyItem.latestChapter || 'Novel';
+          onPress = () =>
+            navigation.dispatch(
+              StackActions.push('FromUrl', {
+                title,
+                link: anyItem.detailUrl || anyItem.link || '',
+                type: 'novel',
+                thumbnailUrl: imageUrl,
+              }),
+            );
+        } else {
+          badge = anyItem.episode || undefined;
+          onPress = () =>
+            navigation.dispatch(
+              StackActions.push('FromUrl', {
+                title,
+                link: anyItem.detailUrl || anyItem.streamingLink || anyItem.link || '',
+                type: 'anime',
+                thumbnailUrl: imageUrl,
+                synopsis: anyItem.synopsis || anyItem.shortDescription,
+                forceDetail: true,
+              }),
+            );
         }
-        if (type === 'NovelsList' || type === 'NovelsPopular') {
-          return (
-            <ListAnimeComponent
-              isGrid={true}
-              isDark={isDark}
-              type="novel"
-              newAnimeData={item as LatestNovel}
-              navigationProp={navigation}
-            />
-          );
-        }
-        if (type === 'FilmList') {
-          return (
-            <FilmGridItem
-              item={item as FilmSearchItem}
-              isDark={isDark}
-              navigation={navigation}
-              itemWidth={filmItemWidth}
-            />
-          );
-        }
+
         return (
-          <ListAnimeComponent
-            isGrid={true}
-            isDark={isDark}
-            type="anime"
-            newAnimeData={item as NewAnimeList}
-            navigationProp={navigation}
-          />
+          <View style={{ width: itemWidth + gap, marginBottom: 16 }}>
+            <PosterCard
+              width={itemWidth}
+              title={title}
+              imageUrl={imageUrl}
+              badge={badge}
+              meta={meta}
+              onPress={onPress}
+            />
+          </View>
         );
       },
-      [type, navigation, isDark, filmItemWidth],
-    );
-
-    const contentContainerStyle = useMemo(
-      () => ({
-        paddingLeft: insets.left + 8,
-        paddingRight: insets.right + 8,
-        paddingBottom: insets.bottom + 16,
-        paddingTop: 8,
-      }),
-      [insets.left, insets.right, insets.bottom],
+      [type, navigation, itemWidth, t],
     );
 
     const footerComponent = useMemo(
       () => (
-        <View style={footerStyles.wrapper}>
-          {isLoading ? <ActivityIndicator style={footerStyles.spinner} /> : null}
+        <View style={{ paddingVertical: spacing.md }}>
           <Button
-            mode="contained-tonal"
-            style={footerStyles.button}
+            title={t('lists.seeMoreBtn')}
+            variant="secondary"
+            loading={isLoading}
+            disabled={isLoading}
             onPress={handlePressLoadMore}
-            disabled={isLoading}>
-            {t('lists.seeMoreBtn')}
-          </Button>
+            fullWidth
+            style={{ marginHorizontal: spacing.lg }}
+          />
         </View>
       ),
-      [isLoading, handlePressLoadMore, t],
+      [isLoading, handlePressLoadMore, t, spacing.lg, spacing.md],
     );
 
     if (initialLoading && data.length === 0) {
       return (
-        <View style={footerStyles.loadingCenter}>
-          <ActivityIndicator size="large" />
+        <View style={{ flex: 1, paddingTop: spacing.md, paddingLeft: insets.left + 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap }}>
+            {Array.from({ length: 6 }).map((_, i) => (
+              <View key={i} style={{ width: itemWidth + gap, marginBottom: 16 }}>
+                <Skeleton width={itemWidth} height={posterHeight} radius="md" />
+                <Skeleton width={itemWidth * 0.8} height={12} style={{ marginTop: 8 }} />
+              </View>
+            ))}
+          </View>
         </View>
       );
     }
 
     return (
-      <View style={footerStyles.flex}>
+      <View style={{ flex: 1, backgroundColor: colors.canvas }}>
         <FlashList
           key={numColumns}
-          contentContainerStyle={contentContainerStyle}
+          contentContainerStyle={{
+            paddingLeft: insets.left + 8,
+            paddingRight: insets.right + 8,
+            paddingBottom: insets.bottom + 16,
+            paddingTop: 8,
+          }}
           data={data}
-          extraData={colorScheme}
+          extraData={type}
           keyExtractor={keyExtractor}
           renderItem={renderItem}
           numColumns={numColumns}
@@ -307,14 +269,6 @@ const SeeMoreUI = memo(
     );
   },
 );
-
-const footerStyles = StyleSheet.create({
-  flex: { flex: 1 },
-  loadingCenter: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  wrapper: { paddingVertical: 8 },
-  spinner: { marginTop: 10 },
-  button: { marginTop: 6 },
-});
 
 const AnimeContainer = ({ navigation }: { navigation: Props['navigation'] }) => {
   const { paramsState, setParamsState } = useContext(EpisodeBaruHomeContext);
@@ -366,8 +320,13 @@ const MovieContainer = ({ navigation }: { navigation: Props['navigation'] }) => 
       releaseDay: '',
     }));
     if (setParamsState) {
-      setParamsState(prev =>
-        mergeUniqueBy((prev as unknown as NewAnimeList[]) || [], mappedMovies, getTitleKey) as any,
+      setParamsState(
+        prev =>
+          mergeUniqueBy(
+            (prev as unknown as NewAnimeList[]) || [],
+            mappedMovies,
+            getTitleKey,
+          ) as any,
       );
     }
   }, [setParamsState]);
@@ -482,7 +441,9 @@ const NovelsContainer = ({ navigation }: { navigation: Props['navigation'] }) =>
   const pageRef = useRef(1);
 
   useEffect(() => {
-    getLatestNovels(1).then(d => setData(d)).catch(() => {});
+    getLatestNovels(1)
+      .then(d => setData(d))
+      .catch(() => {});
   }, []);
 
   const handleLoadMore = useCallback(async () => {
@@ -506,7 +467,9 @@ const NovelsPopularContainer = ({ navigation }: { navigation: Props['navigation'
   const pageRef = useRef(1);
 
   useEffect(() => {
-    getPopularNovels(1).then(d => setData(d)).catch(() => {});
+    getPopularNovels(1)
+      .then(d => setData(d))
+      .catch(() => {});
   }, []);
 
   const handleLoadMore = useCallback(async () => {
@@ -521,7 +484,12 @@ const NovelsPopularContainer = ({ navigation }: { navigation: Props['navigation'
   }, []);
 
   return (
-    <SeeMoreUI data={data} type="NovelsPopular" onLoadMore={handleLoadMore} navigation={navigation} />
+    <SeeMoreUI
+      data={data}
+      type="NovelsPopular"
+      onLoadMore={handleLoadMore}
+      navigation={navigation}
+    />
   );
 };
 
@@ -696,9 +664,21 @@ function SeeMore(props: Props) {
   const { type, genre, genreName } = props.route.params;
   switch (type) {
     case 'AnimeGenre':
-      return <AnimeGenreContainer navigation={props.navigation} genre={genre || ''} genreName={genreName} />;
+      return (
+        <AnimeGenreContainer
+          navigation={props.navigation}
+          genre={genre || ''}
+          genreName={genreName}
+        />
+      );
     case 'ComicsGenre':
-      return <ComicsGenreContainer navigation={props.navigation} genre={genre || ''} genreName={genreName} />;
+      return (
+        <ComicsGenreContainer
+          navigation={props.navigation}
+          genre={genre || ''}
+          genreName={genreName}
+        />
+      );
     case 'MovieList':
       return <MovieContainer navigation={props.navigation} />;
     case 'ComicsList':

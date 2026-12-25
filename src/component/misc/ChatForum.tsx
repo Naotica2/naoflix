@@ -18,11 +18,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Reanimated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Icon from '@react-native-vector-icons/fontawesome';
 import MaterialIcons from '@react-native-vector-icons/material-icons';
 import { supabase } from '../../config/supabaseClient';
@@ -60,7 +56,8 @@ const HIDDEN_SCREENS = new Set([
   'OfflineVideoPlayer',
 ]);
 
-const EMOJI_RE = /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F900}-\u{1F9FF}\u{200D}\u{20E3}\u{E0020}-\u{E007F}]/u;
+const EMOJI_RE =
+  /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F900}-\u{1F9FF}\u{200D}\u{20E3}\u{E0020}-\u{E007F}]/u;
 
 function formatTime(iso: string): string {
   const d = new Date(iso);
@@ -73,7 +70,6 @@ function hasEmoji(text: string): boolean {
   return EMOJI_RE.test(text);
 }
 
-
 const ChatItem = React.memo(function ChatItem({ msg, isMe }: { msg: ChatMessage; isMe: boolean }) {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
@@ -83,9 +79,19 @@ const ChatItem = React.memo(function ChatItem({ msg, isMe }: { msg: ChatMessage;
   );
 
   const fallbackColor = useMemo(() => {
-    const colors = ['#e57373', '#64b5f6', '#81c784', '#ffb74d', '#ba68c8', '#4db6ac', '#f06292', '#7986cb'];
+    const colors = [
+      '#e57373',
+      '#64b5f6',
+      '#81c784',
+      '#ffb74d',
+      '#ba68c8',
+      '#4db6ac',
+      '#f06292',
+      '#7986cb',
+    ];
     let hash = 0;
-    for (let i = 0; i < (msg.username || '').length; i++) hash = msg.username.charCodeAt(i) + ((hash << 5) - hash);
+    for (let i = 0; i < (msg.username || '').length; i++)
+      hash = msg.username.charCodeAt(i) + ((hash << 5) - hash);
     return colors[Math.abs(hash) % colors.length];
   }, [msg.username]);
 
@@ -96,9 +102,7 @@ const ChatItem = React.memo(function ChatItem({ msg, isMe }: { msg: ChatMessage;
   ) : (
     <View style={styles.avatarContainer}>
       <View style={[styles.avatar, { backgroundColor: fallbackColor }]}>
-        <Text style={styles.avatarFallback}>
-          {(msg.username || '?')[0].toUpperCase()}
-        </Text>
+        <Text style={styles.avatarFallback}>{(msg.username || '?')[0].toUpperCase()}</Text>
       </View>
     </View>
   );
@@ -116,23 +120,23 @@ const ChatItem = React.memo(function ChatItem({ msg, isMe }: { msg: ChatMessage;
         )}
         <View style={[styles.msgBubble, isMe ? styles.msgBubbleMe : styles.msgBubbleOther]}>
           {emojiOnly ? (
-            <Text style={[styles.msgText, styles.msgEmojiOnly]}>
-              {msg.text}
-            </Text>
+            <Text style={[styles.msgText, styles.msgEmojiOnly]}>{msg.text}</Text>
           ) : (
             <Text style={styles.msgText}>
               {msg.text.split(/(https?:\/\/[^\s]+)/g).map((part, i) => {
                 if (part.match(/(https?:\/\/[^\s]+)/)) {
                   return (
-                    <Text 
-                      key={i} 
-                      style={{ textDecorationLine: 'underline', color: isMe ? '#e0e0e0' : '#3b82f6' }}
+                    <Text
+                      key={i}
+                      style={{
+                        textDecorationLine: 'underline',
+                        color: isMe ? '#AAAAAA' : '#2F6BFF',
+                      }}
                       onPress={() => {
                         Linking.openURL(part).catch(() =>
                           ToastAndroid.show(tSync('common.cannotOpenLink'), ToastAndroid.SHORT),
                         );
-                      }}
-                    >
+                      }}>
                       {part}
                     </Text>
                   );
@@ -142,7 +146,12 @@ const ChatItem = React.memo(function ChatItem({ msg, isMe }: { msg: ChatMessage;
             </Text>
           )}
         </View>
-        <Text style={[styles.msgTime, { color: isDark ? '#666' : '#999' }, isMe && styles.msgTimeMe]}>
+        <Text
+          style={[
+            styles.msgTime,
+            { color: isDark ? '#7F8796' : '#6B7280' },
+            isMe && styles.msgTimeMe,
+          ]}>
           {formatTime(msg.created_at)}
         </Text>
       </View>
@@ -150,7 +159,6 @@ const ChatItem = React.memo(function ChatItem({ msg, isMe }: { msg: ChatMessage;
     </View>
   );
 });
-
 
 function ChatForum() {
   const colorScheme = useColorScheme();
@@ -173,13 +181,15 @@ function ChatForum() {
   const lastSendTime = useRef(0);
   const lastFetchedAtRef = useRef(0);
 
-  const [isForumEnabled, setIsForumEnabled] = useState(() => DatabaseManager.getSync('enableForumChat') !== 'false');
+  const [isForumEnabled, setIsForumEnabled] = useState(
+    () => DatabaseManager.getSync('enableForumChat') !== 'false',
+  );
   const [currentScreen, setCurrentScreen] = useState('');
   const currentScreenRef = useRef('');
   const revealTaskRef = useRef<{ cancel: () => void } | null>(null);
 
   useEffect(() => {
-    const listener = DatabaseManager.listenOnValueChanged((key) => {
+    const listener = DatabaseManager.listenOnValueChanged(key => {
       if (key === 'enableForumChat') {
         setIsForumEnabled(DatabaseManager.getSync('enableForumChat') !== 'false');
       }
@@ -291,7 +301,7 @@ function ChatForum() {
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'chat_messages' },
-        (payload) => {
+        payload => {
           const newMsg = payload.new as ChatMessage;
           setMessages(prev => {
             if (prev.some(m => m.id === newMsg.id)) return prev;
@@ -373,41 +383,48 @@ function ChatForum() {
   const fabY = useRef(new Animated.Value(screenHeight - insets.bottom - 122)).current;
   const didDragRef = useRef(false);
 
-  const panResponder = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 3 || Math.abs(g.dy) > 3,
-    onPanResponderGrant: () => {
-      didDragRef.current = false;
-      fabX.setOffset((fabX as any)._value);
-      fabY.setOffset((fabY as any)._value);
-      fabX.setValue(0);
-      fabY.setValue(0);
-    },
-    onPanResponderMove: (_e, g) => {
-      if (Math.abs(g.dx) > 5 || Math.abs(g.dy) > 5) didDragRef.current = true;
-      fabX.setValue(g.dx);
-      fabY.setValue(g.dy);
-    },
-    onPanResponderRelease: (_e, _g) => {
-      fabX.flattenOffset();
-      fabY.flattenOffset();
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 3 || Math.abs(g.dy) > 3,
+        onPanResponderGrant: () => {
+          didDragRef.current = false;
+          fabX.setOffset((fabX as any)._value);
+          fabY.setOffset((fabY as any)._value);
+          fabX.setValue(0);
+          fabY.setValue(0);
+        },
+        onPanResponderMove: (_e, g) => {
+          if (Math.abs(g.dx) > 5 || Math.abs(g.dy) > 5) didDragRef.current = true;
+          fabX.setValue(g.dx);
+          fabY.setValue(g.dy);
+        },
+        onPanResponderRelease: (_e, _g) => {
+          fabX.flattenOffset();
+          fabY.flattenOffset();
 
-      if (!didDragRef.current) {
-        togglePanel();
-        return;
-      }
+          if (!didDragRef.current) {
+            togglePanel();
+            return;
+          }
 
-      const currentX = (fabX as any)._value;
-      const currentY = (fabY as any)._value;
-      const targetX = currentX < screenWidth / 2 ? 8 : screenWidth - FAB_SIZE - 8;
-      const clampedY = Math.max(insets.top + 40, Math.min(currentY, screenHeight - insets.bottom - FAB_SIZE - 16));
+          const currentX = (fabX as any)._value;
+          const currentY = (fabY as any)._value;
+          const targetX = currentX < screenWidth / 2 ? 8 : screenWidth - FAB_SIZE - 8;
+          const clampedY = Math.max(
+            insets.top + 40,
+            Math.min(currentY, screenHeight - insets.bottom - FAB_SIZE - 16),
+          );
 
-      Animated.parallel([
-        Animated.spring(fabX, { toValue: targetX, useNativeDriver: true, friction: 7 }),
-        Animated.spring(fabY, { toValue: clampedY, useNativeDriver: true, friction: 7 }),
-      ]).start();
-    },
-  }), [screenWidth, screenHeight, insets.top, insets.bottom, togglePanel, fabX, fabY]);
+          Animated.parallel([
+            Animated.spring(fabX, { toValue: targetX, useNativeDriver: true, friction: 7 }),
+            Animated.spring(fabY, { toValue: clampedY, useNativeDriver: true, friction: 7 }),
+          ]).start();
+        },
+      }),
+    [screenWidth, screenHeight, insets.top, insets.bottom, togglePanel, fabX, fabY],
+  );
 
   useEffect(() => {
     if (isHiddenScreen && isOpen) {
@@ -419,9 +436,7 @@ function ChatForum() {
   const userId = user?.id ?? null;
   const keyExtractor = useCallback((item: ChatMessage) => item.id, []);
   const renderMessageItem = useCallback(
-    ({ item }: { item: ChatMessage }) => (
-      <ChatItem msg={item} isMe={item.user_id === userId} />
-    ),
+    ({ item }: { item: ChatMessage }) => <ChatItem msg={item} isMe={item.user_id === userId} />,
     [userId],
   );
 
@@ -436,7 +451,7 @@ function ChatForum() {
             styles.fab,
             {
               transform: [{ translateX: fabX }, { translateY: fabY }],
-              backgroundColor: isDark ? '#1a73e8' : '#3b82f6',
+              backgroundColor: isDark ? '#1a73e8' : '#1D4ED8',
             },
           ]}>
           <Icon name="comment" size={16} color="#fff" />
@@ -450,11 +465,7 @@ function ChatForum() {
 
       {isOpen && (
         <View style={styles.overlay} pointerEvents="box-none">
-          <TouchableOpacity
-            style={styles.backdrop}
-            activeOpacity={1}
-            onPress={togglePanel}
-          />
+          <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={togglePanel} />
 
           <Reanimated.View
             style={[
@@ -465,15 +476,25 @@ function ChatForum() {
                 left: screenWidth > 456 ? undefined : 8,
                 right: 8,
                 width: screenWidth > 456 ? 440 : undefined,
-                backgroundColor: isDark ? '#141418' : '#fff',
-                borderColor: isDark ? '#27272f' : '#e4e4e7',
+                backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                borderColor: isDark ? '#22252E' : '#DEE2E8',
               },
             ]}>
-            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-              <View style={[styles.panelHeader, { borderBottomColor: isDark ? '#27272f' : '#eee' }]}>
+            <KeyboardAvoidingView
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+              style={{ flex: 1 }}>
+              <View
+                style={[styles.panelHeader, { borderBottomColor: isDark ? '#22252E' : '#DEE2E8' }]}>
                 <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
-                  <Icon name="comments" size={14} color={isDark ? '#e0e0e0' : '#111'} style={{ marginRight: 6 }} />
-                  <Text style={[styles.panelTitle, { color: isDark ? '#fff' : '#111' }]} numberOfLines={1}>
+                  <Icon
+                    name="comments"
+                    size={14}
+                    color={isDark ? '#A7AEBB' : '#08090C'}
+                    style={{ marginRight: 6 }}
+                  />
+                  <Text
+                    style={[styles.panelTitle, { color: isDark ? '#F5F7FA' : '#08090C' }]}
+                    numberOfLines={1}>
                     {t('forum.title')}
                   </Text>
                 </View>
@@ -487,13 +508,17 @@ function ChatForum() {
                     }}
                     accessibilityLabel={t('forum.openFullForum')}
                     style={styles.closeBtn}>
-                    <MaterialIcons name="forum" size={18} color="#3b82f6" />
+                    <MaterialIcons name="forum" size={18} color="#2F6BFF" />
                   </TouchableOpacity>
                   <TouchableOpacity onPress={hideForum} style={styles.closeBtn}>
-                    <MaterialIcons name="visibility-off" size={18} color={isDark ? '#888' : '#666'} />
+                    <MaterialIcons
+                      name="visibility-off"
+                      size={18}
+                      color={isDark ? '#A7AEBB' : '#4F5663'}
+                    />
                   </TouchableOpacity>
                   <TouchableOpacity onPress={togglePanel} style={styles.closeBtn}>
-                    <Icon name="chevron-down" size={17} color={isDark ? '#888' : '#666'} />
+                    <Icon name="chevron-down" size={17} color={isDark ? '#A7AEBB' : '#4F5663'} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -511,28 +536,42 @@ function ChatForum() {
                 windowSize={7}
               />
 
-              <View style={[styles.inputRow, { borderTopColor: isDark ? '#333' : '#eee', backgroundColor: isDark ? '#1a1a1a' : '#fff' }]}>
+              <View
+                style={[
+                  styles.inputRow,
+                  {
+                    borderTopColor: isDark ? '#22252E' : '#DEE2E8',
+                    backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                  },
+                ]}>
                 <TextInput
                   value={inputText}
                   onChangeText={setInputText}
-                  placeholder={cooldownLeft > 0 ? t('forum.rateLimit', { seconds: cooldownLeft }) : t('forum.placeholder')}
-                  placeholderTextColor={isDark ? '#666' : '#999'}
+                  placeholder={
+                    cooldownLeft > 0
+                      ? t('forum.rateLimit', { seconds: cooldownLeft })
+                      : t('forum.placeholder')
+                  }
+                  placeholderTextColor={isDark ? '#7F8796' : '#6B7280'}
                   editable={cooldownLeft === 0}
                   maxLength={500}
                   multiline
                   style={[
                     styles.textInput,
                     {
-                      color: isDark ? '#eee' : '#222',
-                      backgroundColor: isDark ? '#2a2a2a' : '#f5f5f5',
-                      borderColor: isDark ? '#444' : '#ddd',
+                      color: isDark ? '#F5F7FA' : '#08090C',
+                      backgroundColor: isDark ? '#16181F' : '#EEF0F4',
+                      borderColor: 'transparent',
                     },
                   ]}
                 />
                 <TouchableOpacity
                   onPress={handleSend}
                   disabled={!canSend}
-                  style={[styles.sendBtn, { backgroundColor: canSend ? '#3b82f6' : (isDark ? '#333' : '#ccc') }]}>
+                  style={[
+                    styles.sendBtn,
+                    { backgroundColor: canSend ? '#2F6BFF' : isDark ? '#22252E' : '#ccc' },
+                  ]}>
                   <Icon name="send" size={16} color={canSend ? '#fff' : '#888'} />
                 </TouchableOpacity>
               </View>
@@ -543,7 +582,6 @@ function ChatForum() {
     </>
   );
 }
-
 
 const styles = StyleSheet.create({
   fab: {
@@ -573,7 +611,7 @@ const styles = StyleSheet.create({
   badgeText: {
     color: '#fff',
     fontSize: 9.5,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   overlay: {
     position: 'absolute',
@@ -595,7 +633,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 8,
     right: 8,
-    borderRadius: 14,
+    borderRadius: 18,
     borderWidth: 1,
     overflow: 'hidden',
     elevation: 10,
@@ -611,7 +649,7 @@ const styles = StyleSheet.create({
   panelTitle: {
     flex: 1,
     fontSize: 13.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   closeBtn: {
     padding: 4,
@@ -636,7 +674,7 @@ const styles = StyleSheet.create({
   avatarFallback: {
     color: '#fff',
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   msgContent: {
     flexShrink: 1,
@@ -646,7 +684,7 @@ const styles = StyleSheet.create({
   },
   msgUser: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
     marginBottom: 2,
     marginLeft: 4,
   },
@@ -656,11 +694,11 @@ const styles = StyleSheet.create({
     borderRadius: 14,
   },
   msgBubbleOther: {
-    backgroundColor: '#f0f0f0',
+    backgroundColor: '#EEF0F4',
     borderBottomLeftRadius: 4,
   },
   msgBubbleMe: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#2F6BFF',
     borderBottomRightRadius: 4,
   },
   msgText: {

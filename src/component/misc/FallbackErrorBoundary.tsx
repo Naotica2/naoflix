@@ -44,7 +44,7 @@ function useStyles() {
   return useMemo(() => {
     return StyleSheet.create({
       container: {
-        backgroundColor: isDarkMode ? '#242424' : '#fafafa',
+        backgroundColor: isDarkMode ? '#242424' : '#FFFFFF',
         flex: 1,
         justifyContent: 'center',
       },
@@ -58,7 +58,7 @@ function useStyles() {
       },
       subtitle: {
         fontSize: 32,
-        fontWeight: '800',
+        fontWeight: '600',
       },
       error: {
         paddingVertical: 16,

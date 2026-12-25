@@ -1,21 +1,9 @@
-import { Dropdown, IDropdownRef } from '@pirles/react-native-element-dropdown';
 import Icon from '@react-native-vector-icons/fontawesome';
-import { Buffer } from 'buffer/';
-import cheerio from 'cheerio';
 import { VideoView } from 'expo-video';
-import React, {
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
   FlatList,
-  Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -28,22 +16,14 @@ import { KeyboardAwareScrollView, KeyboardAvoidingView } from 'react-native-keyb
 import { SystemBars } from 'react-native-edge-to-edge';
 import { DeviceInfoModule } from 'react-native-nitro-device-info';
 import Orientation, { OrientationType } from 'react-native-orientation-locker';
-import ReAnimated, {
-  FadeInUp,
-  FadeOutDown,
-  useAnimatedRef,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import ReAnimated, { FadeInUp, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import SystemNavigationBar from 'react-native-system-navigation-bar';
-import { runOnJS } from 'react-native-worklets';
 import url from 'url';
 import { TouchableOpacity } from '../misc/TouchableOpacityRNGH';
 import { usePresenceActivity } from '../../utils/presenceSystem';
 
-import useGlobalStyles, { darkText, lightText } from '../../assets/style';
+import useGlobalStyles from '../../assets/style';
 import offlineDownloadManager from '../../utils/offlineDownloadManager';
 import { ActiveDownloadItem, OfflineAnimeItem } from '../../types/offlineAnime';
 import {
@@ -57,7 +37,7 @@ import cleanSynopsis from '../../utils/cleanSynopsis';
 
 import { useFocusEffect } from '@react-navigation/core';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { ActivityIndicator, Button, useTheme } from 'react-native-paper';
+import { ActivityIndicator } from 'react-native-paper';
 import WebView from 'react-native-webview';
 import { useBackHandler } from '../../hooks/useBackHandler';
 import { AniDetail } from '../../types/anime';
@@ -73,7 +53,6 @@ import { useKeyValueIfFocused } from '../../utils/DatabaseManager';
 import deviceUserAgent from '../../utils/deviceUserAgent';
 import DialogManager from '../../utils/dialogManager';
 import { throttle } from '../../utils/throttle';
-import Skeleton from '../misc/Skeleton';
 import { useAuth } from '../../misc/AuthContext';
 import { useLanguage } from '../../misc/LanguageContext';
 import { useWatchParty, WatchPartyState } from '../../hooks/useWatchParty';
@@ -86,21 +65,23 @@ import NobarInviteSheet from './NobarInviteSheet';
 import EpisodeBox from '../misc/EpisodeBox';
 import VideoPlayer, { PlayerRef } from '../VideoPlayer';
 import CommentSection from '../Comments/CommentSection';
+import { ActionRow, LandscapeCard } from '../../ui';
+import { getReaction, setReaction, ReactionValue } from '../../utils/reactions';
 import { useLevel } from '../../misc/LevelContext';
 import { EXP_REWARDS } from '../../utils/LevelSystem';
 import { useTimeTracker } from '../../utils/UserTracker';
 import { normalizeMediaKey } from '../../types/forum';
+import {
+  getEpisodeNumberFromLabel,
+  getEpisodeStillUrl,
+  loadAnimeStills,
+} from '../../utils/animeEpisodeStills';
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'Video'>;
-
-const defaultLoadingGif =
-  'https://cdn.dribbble.com/users/2973561/screenshots/5757826/loading__.gif';
 
 function Video(props: Props) {
   const colorScheme = useColorScheme();
 
-  const theme = useTheme();
-  const globalStyles = useGlobalStyles();
   const styles = useStyles();
   const { user, profile } = useAuth();
   const { t } = useLanguage();
@@ -112,13 +93,38 @@ function Video(props: Props) {
 
   const historyData = useRef(props.route.params.historyData);
 
-  const [batteryLevel, setBatteryLevel] = useState(0);
+  const [_batteryLevel, setBatteryLevel] = useState(0);
   const [showSynopsis, setShowSynopsis] = useState(false);
+  const [episodeStills, setEpisodeStills] = useState<Record<number, string>>({});
   const [fullscreen, setFullscreen] = useState(false);
+  const fullscreenRef = useRef(false);
+  fullscreenRef.current = fullscreen;
+  const [switchingRes, setSwitchingRes] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState(props.route.params.data);
 
   const [roomId, setRoomId] = useState<string | null>(props.route.params.roomId || null);
+  const [reaction, setReactionState] = useState<ReactionValue>(0);
+  const reactionContentId = data.episodeData?.animeDetail || data.title || '';
+  useEffect(() => {
+    let alive = true;
+    getReaction('anime', reactionContentId).then(r => {
+      if (alive) setReactionState(r);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [reactionContentId]);
+  const handleReact = useCallback(
+    (v: 1 | -1) => {
+      setReactionState(prev => {
+        const next: ReactionValue = prev === v ? 0 : v;
+        setReaction('anime', reactionContentId, next).catch(() => {});
+        return next;
+      });
+    },
+    [reactionContentId],
+  );
   const [inviteVisible, setInviteVisible] = useState(false);
   const [nobarPortraitTab, setNobarPortraitTab] = useState<'chat' | 'controls'>('chat');
   const [activeLink, setActiveLink] = useState(props.route.params.link);
@@ -189,19 +195,20 @@ function Video(props: Props) {
     closeRoom,
   } = useWatchParty(roomId, isHost, watchPartyMetadata);
 
-  const [batteryTimeEnable, setBatteryTimeEnable] = useState(false);
+  const [, setBatteryTimeEnable] = useState(false);
 
-  const downloadSource = useRef<string[]>([]);
   const currentLink = useRef(props.route.params.link);
   const firstTimeLoad = useRef(true);
   const videoRef = useRef<VideoView>(null);
   const playerRef = useRef<PlayerRef>(null);
   const webviewRef = useRef<WebView>(null);
-  const dropdownResolutionRef = useRef<IDropdownRef>(null);
   const currentResolutionRef = useRef<string | undefined>(data.resolution);
   const actualIsPlayingRef = useRef(!props.route.params.roomId);
   const lastHeartbeatAtRef = useRef(0);
-  const lastWebViewStateRef = useRef<{ playerState: 'PLAYING' | 'PAUSED'; currentTime: number } | null>(null);
+  const lastWebViewStateRef = useRef<{
+    playerState: 'PLAYING' | 'PAUSED';
+    currentTime: number;
+  } | null>(null);
   const latestRemoteStateRef = useRef<WatchPartyState | null>(null);
   latestRemoteStateRef.current = remoteState;
 
@@ -248,7 +255,7 @@ function Video(props: Props) {
       currentLink.current = props.route.params.link;
       setActiveLink(props.route.params.link);
     }
-  }, [props.route.params.data, props.route.params.link, props.route.params.historyData]);
+  }, [props.route.params.data, props.route.params.link, props.route.params.historyData, data]);
 
   const applyRemotePlaybackState = useCallback(
     (state: WatchPartyState) => {
@@ -315,12 +322,8 @@ function Video(props: Props) {
     }
   }, [syncRequestCount, isHost, roomId, data.streamingType, broadcastMediaChange, broadcastState]);
 
-
-  const embedInformationRef = useRef<View>(null);
   const { addExp } = useLevel();
   const awardedExpRef = useRef(new Set<string>());
-
-  const synopsisTextRef = useAnimatedRef<Text>();
 
   const [animeDetail, setAnimeDetail] = useState<AniDetail | undefined>(undefined);
 
@@ -349,29 +352,47 @@ function Video(props: Props) {
   const episodeListRef = useRef<FlatList>(null);
   useEffect(() => {
     if (currentEpisodeIndex >= 0 && episodeListRef.current) {
-      episodeListRef.current.scrollToIndex({ index: currentEpisodeIndex, animated: true, viewOffset: 100 });
+      episodeListRef.current.scrollToIndex({
+        index: currentEpisodeIndex,
+        animated: true,
+        viewOffset: 100,
+      });
     }
   }, [currentEpisodeIndex]);
 
-
   useEffect(() => {
     if (!data.episodeData?.animeDetail) return;
-    AnimeAPI.fromUrl(data.episodeData.animeDetail, undefined, undefined, true).then(detail => {
-      if (detail === 'Unsupported') return;
-      if (detail.type === 'animeDetail') {
-        if (detail.genres.includes('')) {
-          DialogManager.alert(
-            t('common.warning'),
-            t('player.ecchiWarning'),
-          );
+    AnimeAPI.fromUrl(data.episodeData.animeDetail, undefined, undefined, true)
+      .then(detail => {
+        if (detail === 'Unsupported') return;
+        if (detail.type === 'animeDetail') {
+          if (detail.genres.includes('')) {
+            DialogManager.alert(t('common.warning'), t('player.ecchiWarning'));
+          }
+          setAnimeDetail(detail);
+          if (detail.thumbnailUrl) {
+            setData(prev => ({ ...prev, thumbnailUrl: detail.thumbnailUrl }));
+          }
         }
-        setAnimeDetail(detail);
-        if (detail.thumbnailUrl) {
-          setData(prev => ({ ...prev, thumbnailUrl: detail.thumbnailUrl }));
-        }
-      }
-    }).catch(() => {});
+      })
+      .catch(() => {});
   }, [data.episodeData?.animeDetail, props.navigation, t]);
+
+  useEffect(() => {
+    const seriesTitle = animeDetail?.title || (props.route.params as any)?.historyData?.seriesTitle;
+    if (!seriesTitle) return;
+    let alive = true;
+    loadAnimeStills(seriesTitle)
+      .then(res => {
+        if (alive && res?.episodes && Object.keys(res.episodes).length > 0) {
+          setEpisodeStills(res.episodes);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [animeDetail?.title, props.route.params]);
 
   const openDownloadsTab = useCallback(() => {
     setIsPaused(true);
@@ -384,32 +405,48 @@ function Video(props: Props) {
 
   const updateHistory = useMemo(
     () =>
-      throttle(
-        (
-          currentTime: number,
-          stateData: RootStackNavigator['Video']['data'],
-        ) => {
-          if (Math.floor(currentTime) === 0) {
-            return;
-          }
-          const additionalData = {
-            ...historyData.current,
-            resolution: stateData.resolution,
-            lastDuration: currentTime,
-            seriesLink: stateData.episodeData?.animeDetail,
-            seriesTitle: animeDetail?.title || (historyData.current as any)?.seriesTitle,
-          };
-          const currentEp = animeDetail?.episodeList?.find(e => e.link === currentLink.current);
-          setHistory(stateData, currentLink.current, true, {
+      throttle((currentTime: number, stateData: RootStackNavigator['Video']['data']) => {
+        if (Math.floor(currentTime) === 0) {
+          return;
+        }
+        const additionalData = {
+          ...historyData.current,
+          resolution: stateData.resolution,
+          lastDuration: currentTime,
+          seriesLink: stateData.episodeData?.animeDetail,
+          seriesTitle: animeDetail?.title || (historyData.current as any)?.seriesTitle,
+        };
+        const currentEp = animeDetail?.episodeList?.find(e => e.link === currentLink.current);
+        const epNum =
+          getEpisodeNumberFromLabel(currentEp?.title) || getEpisodeNumberFromLabel(stateData.title);
+        const episodeThumbnail =
+          currentEp?.thumbnail ||
+          getEpisodeStillUrl(
+            animeDetail?.title || (historyData.current as any)?.seriesTitle || '',
+            epNum,
+          ) ||
+          undefined;
+        setHistory(
+          stateData,
+          currentLink.current,
+          true,
+          {
             ...additionalData,
             episode: currentEp?.title,
-            thumbnailUrl: stateData.thumbnailUrl || props.route.params.thumbnailUrl || animeDetail?.thumbnailUrl || '',
-          }, false, false, additionalData.seriesTitle);
-          historyData.current = additionalData;
-        },
-        2000,
-      ),
-    [animeDetail],
+            episodeThumbnail,
+            thumbnailUrl:
+              stateData.thumbnailUrl ||
+              props.route.params.thumbnailUrl ||
+              animeDetail?.thumbnailUrl ||
+              '',
+          },
+          false,
+          false,
+          additionalData.seriesTitle,
+        );
+        historyData.current = additionalData;
+      }, 2000),
+    [animeDetail, props.route.params.thumbnailUrl],
   );
 
   const abortController = useRef<AbortController | null>(null);
@@ -423,7 +460,8 @@ function Video(props: Props) {
   }, [data.streamingLink]);
 
   const enterFullscreen = useCallback((landscape?: OrientationType) => {
-    dropdownResolutionRef.current?.close();
+    if (fullscreenRef.current) return;
+    fullscreenRef.current = true;
     if (landscape === undefined) {
       Orientation.lockToLandscape();
     } else {
@@ -447,6 +485,8 @@ function Video(props: Props) {
   }, []);
 
   const exitFullscreen = useCallback(() => {
+    if (!fullscreenRef.current) return;
+    fullscreenRef.current = false;
     StatusBar.setHidden(false);
     SystemBars.setHidden(false);
     SystemNavigationBar.navigationShow();
@@ -459,7 +499,7 @@ function Video(props: Props) {
     (orientation: OrientationType) => {
       Orientation.getAutoRotateState(state => {
         if (!state) return;
-        if (fullscreen) {
+        if (fullscreenRef.current) {
           // Locked in fullscreen: only allow flipping landscape left/right
           if (orientation === 'LANDSCAPE-LEFT') {
             Orientation.lockToLandscapeLeft();
@@ -468,17 +508,16 @@ function Video(props: Props) {
           } else if (orientation === 'PORTRAIT') {
             exitFullscreen();
           }
-        } else {
-          if (orientation === 'LANDSCAPE-LEFT' || orientation === 'LANDSCAPE-RIGHT') {
-            enterFullscreen(orientation);
-          }
+        } else if (orientation === 'LANDSCAPE-LEFT' || orientation === 'LANDSCAPE-RIGHT') {
+          enterFullscreen(orientation);
         }
       });
     },
-    [fullscreen, enterFullscreen, exitFullscreen],
+    [enterFullscreen, exitFullscreen],
   );
 
   const willUnmountHandler = useCallback(() => {
+    fullscreenRef.current = false;
     Orientation.lockToPortrait();
     StatusBar.setHidden(false);
     SystemBars.setHidden(false);
@@ -594,44 +633,54 @@ function Video(props: Props) {
           videoUrl.includes('is_hls=1') ||
           videoUrl.includes('workers-anime.berkasdrive.com/download/') ||
           videoUrl.includes('stream-stor.berkasdrive.com') ||
-          (videoUrl.includes('storage') && (videoUrl.includes('berkasdrive') || videoUrl.includes('dlgan'))) ||
+          (videoUrl.includes('storage') &&
+            (videoUrl.includes('berkasdrive') || videoUrl.includes('dlgan'))) ||
           videoUrl.includes('berkasdrive.com/dl/') ||
           videoUrl.includes('dlgan.space/st/') ||
           videoUrl.includes('dlgan.space/dl/') ||
           videoUrl.includes('dlgan.my.id')
         );
       };
-      let isHlsNew = isKnownRawVideoHost(resultData) ? (resultData.includes('.m3u8') || resultData.includes('is_hls=1')) : false;
+      let isHlsNew = isKnownRawVideoHost(resultData)
+        ? resultData.includes('.m3u8') || resultData.includes('is_hls=1')
+        : false;
       const isWebviewNeeded = isKnownRawVideoHost(resultData)
         ? false
         : await fetch(resultData, {
-          headers: {
-            'User-Agent': deviceUserAgent,
-            ...(getStreamHeaders(resultData) || {}),
-          },
-          method: 'HEAD',
-          signal,
-        })
-          .catch(() => { })
-          .then(response => {
-            const contentType = response?.headers.get('content-type') || '';
-            if (contentType.includes('mpegurl') || contentType.includes('hls')) {
-              isHlsNew = true;
-            }
-            return !(
-              contentType.includes('video') ||
-              contentType.includes('octet-stream') ||
-              contentType.includes('mpegurl') ||
-              resultData.includes('filedon')
-            );
-          });
+            headers: {
+              'User-Agent': deviceUserAgent,
+              ...(getStreamHeaders(resultData) || {}),
+            },
+            method: 'HEAD',
+            signal,
+          })
+            .catch(() => {})
+            .then(response => {
+              const contentType = response?.headers.get('content-type') || '';
+              if (contentType.includes('mpegurl') || contentType.includes('hls')) {
+                isHlsNew = true;
+              }
+              return !(
+                contentType.includes('video') ||
+                contentType.includes('octet-stream') ||
+                contentType.includes('mpegurl') ||
+                resultData.includes('filedon')
+              );
+            });
       if (signal?.aborted) return;
       currentResolutionRef.current = resolution;
       let newDownloadLink = resultData;
-      if ((isWebviewNeeded || isHlsNew) && data.downloadOptions && data.downloadOptions.length > 0) {
+      if (
+        (isWebviewNeeded || isHlsNew) &&
+        data.downloadOptions &&
+        data.downloadOptions.length > 0
+      ) {
         const opt =
-          data.downloadOptions.find(d => d.resolution === resolution && /berkasdrive|filedon|pdrain|pixeldrain/i.test(d.server + d.url)) ||
-          data.downloadOptions.find(d => d.resolution === resolution);
+          data.downloadOptions.find(
+            d =>
+              d.resolution === resolution &&
+              /berkasdrive|filedon|pdrain|pixeldrain/i.test(d.server + d.url),
+          ) || data.downloadOptions.find(d => d.resolution === resolution);
         if (opt) {
           newDownloadLink = opt.url;
         }
@@ -651,29 +700,6 @@ function Video(props: Props) {
     },
     [data, loading, t],
   );
-
-  const getBatteryIconComponent = useCallback(() => {
-    let iconName = 'battery-';
-    const batteryLevelPercentage = Math.round(batteryLevel * 100);
-    if (batteryLevelPercentage > 75) {
-      iconName += '4';
-    } else if (batteryLevelPercentage > 50) {
-      iconName += '3';
-    } else if (batteryLevelPercentage > 30) {
-      iconName += '2';
-    } else if (batteryLevelPercentage > 15) {
-      iconName += '1';
-    } else {
-      iconName += '0';
-    }
-    type BattNumber = '0' | '1' | '2' | '3' | '4';
-    return (
-      <Icon
-        name={iconName as `battery-${BattNumber}`}
-        color={iconName === 'battery-0' ? 'red' : darkText}
-      />
-    );
-  }, [batteryLevel]);
 
   useEffect(() => {
     return () => {
@@ -764,12 +790,23 @@ function Video(props: Props) {
       } else {
         if (isDirectPlayable) {
           source = data.streamingLink;
-        } else if (downloadLink && downloadLink.trim().length > 0 && !downloadLink.includes('iframe') && !downloadLink.startsWith('javascript:')) {
+        } else if (
+          downloadLink &&
+          downloadLink.trim().length > 0 &&
+          !downloadLink.includes('iframe') &&
+          !downloadLink.startsWith('javascript:')
+        ) {
           source = downloadLink;
         } else if (data.downloadOptions && data.downloadOptions.length > 0) {
           const opt =
-            data.downloadOptions.find(d => d.resolution === data.resolution && /berkasdrive|filedon|pdrain|pixeldrain/i.test(d.server + d.url)) ||
-            data.downloadOptions.find(d => /berkasdrive|filedon|pdrain|pixeldrain/i.test(d.server + d.url)) ||
+            data.downloadOptions.find(
+              d =>
+                d.resolution === data.resolution &&
+                /berkasdrive|filedon|pdrain|pixeldrain/i.test(d.server + d.url),
+            ) ||
+            data.downloadOptions.find(d =>
+              /berkasdrive|filedon|pdrain|pixeldrain/i.test(d.server + d.url),
+            ) ||
             data.downloadOptions[0];
           if (opt?.url) {
             source = opt.url;
@@ -783,7 +820,12 @@ function Video(props: Props) {
           source = `https://nimegami.id${source}`;
         }
         if (source.includes('nimegami.id/') && source.includes('/streaming/')) {
-          const resolvedNime = await AnimeAPI.reqResolution(`nimegami_rsc::${source}`, '', '', signal).catch(() => undefined);
+          const resolvedNime = await AnimeAPI.reqResolution(
+            `nimegami_rsc::${source}`,
+            '',
+            '',
+            signal,
+          ).catch(() => undefined);
           source = resolvedNime ? normalizeDirectDownloadUrl(resolvedNime) : '';
         }
         if (source.includes('filedon.co/')) {
@@ -816,16 +858,14 @@ function Video(props: Props) {
         source.toLowerCase().includes('is_hls=1') ||
         (isHls && source === data.streamingLink)
       ) {
-        ToastAndroid.show(
-          t('player.mp4NotFound'),
-          ToastAndroid.LONG,
-        );
+        ToastAndroid.show(t('player.mp4NotFound'), ToastAndroid.LONG);
         return;
       }
 
       const rawTitle = data.title || '';
       const cleanMain = rawTitle.replace(/Subtitle Indonesia|Sub Indo/gi, '').trim();
-      let animeTitle = animeDetail?.title?.replace(/Subtitle Indonesia|Sub Indo/gi, '').trim() || cleanMain;
+      let animeTitle =
+        animeDetail?.title?.replace(/Subtitle Indonesia|Sub Indo/gi, '').trim() || cleanMain;
       let episodeTitle = cleanMain;
 
       const epMatch = cleanMain.match(/(.*?)\s+((?:Episode|Eps|Ep|Part)\s*\d+.*)/i);
@@ -861,10 +901,7 @@ function Video(props: Props) {
       );
     } catch {
       if (!signal.aborted) {
-        ToastAndroid.show(
-          t('player.prepareLinkFailed'),
-          ToastAndroid.LONG,
-        );
+        ToastAndroid.show(t('player.prepareLinkFailed'), ToastAndroid.LONG);
       }
     } finally {
       isPreparingDownloadRef.current = false;
@@ -929,20 +966,14 @@ function Video(props: Props) {
         return;
       }
       if (result === 'Unsupported') {
-        DialogManager.alert(
-          t('player.unsupportedTitle'),
-          t('player.unsupportedAnime'),
-        );
+        DialogManager.alert(t('player.unsupportedTitle'), t('player.unsupportedAnime'));
         setLoading(false);
         return;
       }
 
       if (result.type !== 'animeStreaming') {
         setLoading(false);
-        DialogManager.alert(
-          t('common.error'),
-          t('player.invalidDataDesc'),
-        );
+        DialogManager.alert(t('common.error'), t('player.invalidDataDesc'));
         return;
       }
 
@@ -958,11 +989,23 @@ function Video(props: Props) {
         currentResolutionRef.current = result.resolution;
       }
       const currentEp = animeDetail?.episodeList?.find(e => e.link === dataLink);
-      setHistory(result, dataLink, undefined, {
-        episode: currentEp?.title,
-        seriesLink: result.episodeData?.animeDetail,
-        thumbnailUrl: result.thumbnailUrl || props.route.params.thumbnailUrl || animeDetail?.thumbnailUrl || '',
-      }, false, false, animeDetail?.title || (historyData.current as any)?.seriesTitle);
+      setHistory(
+        result,
+        dataLink,
+        undefined,
+        {
+          episode: currentEp?.title,
+          seriesLink: result.episodeData?.animeDetail,
+          thumbnailUrl:
+            result.thumbnailUrl ||
+            props.route.params.thumbnailUrl ||
+            animeDetail?.thumbnailUrl ||
+            '',
+        },
+        false,
+        false,
+        animeDetail?.title || (historyData.current as any)?.seriesTitle,
+      );
       props.navigation.setParams({ data: result, link: dataLink });
       setLoading(false);
       firstTimeLoad.current = false;
@@ -971,7 +1014,18 @@ function Video(props: Props) {
       setActiveLink(dataLink);
       lastWebViewStateRef.current = null;
     },
-    [loading, props.navigation, animeDetail, isHost, roomId, broadcastMediaChange, broadcastState, data.resolution, props.route.params.thumbnailUrl, t],
+    [
+      loading,
+      props.navigation,
+      animeDetail,
+      isHost,
+      roomId,
+      broadcastMediaChange,
+      broadcastState,
+      data.resolution,
+      props.route.params.thumbnailUrl,
+      t,
+    ],
   );
 
   const lastMediaChangeLink = useRef<string | null>(props.route.params.link || null);
@@ -994,18 +1048,51 @@ function Video(props: Props) {
   }, [roomId, mediaChangeLink, isHost, episodeDataControl]);
 
   const hasNextEp = useMemo(() => {
-    if (!animeDetail?.episodeList || currentEpisodeIndex === -1 || animeDetail.episodeList.length < 2) return false;
+    if (
+      !animeDetail?.episodeList ||
+      currentEpisodeIndex === -1 ||
+      animeDetail.episodeList.length < 2
+    )
+      return false;
     const firstEpNum = Number(extractEpNum(animeDetail.episodeList[0].title) || 0);
-    const lastEpNum = Number(extractEpNum(animeDetail.episodeList[animeDetail.episodeList.length - 1].title) || 0);
+    const lastEpNum = Number(
+      extractEpNum(animeDetail.episodeList[animeDetail.episodeList.length - 1].title) || 0,
+    );
     const isReversed = firstEpNum < lastEpNum; // If index 0 is smaller than last index, list is Oldest to Newest
     const nextIndex = isReversed ? currentEpisodeIndex + 1 : currentEpisodeIndex - 1;
     return nextIndex >= 0 && nextIndex < animeDetail.episodeList.length;
   }, [animeDetail, currentEpisodeIndex, extractEpNum]);
 
-  const hasPrevEp = useMemo(() => {
-    if (!animeDetail?.episodeList || currentEpisodeIndex === -1 || animeDetail.episodeList.length < 2) return false;
+  const nextEpisode = useMemo(() => {
+    if (
+      !animeDetail?.episodeList ||
+      currentEpisodeIndex === -1 ||
+      animeDetail.episodeList.length < 2
+    )
+      return null;
     const firstEpNum = Number(extractEpNum(animeDetail.episodeList[0].title) || 0);
-    const lastEpNum = Number(extractEpNum(animeDetail.episodeList[animeDetail.episodeList.length - 1].title) || 0);
+    const lastEpNum = Number(
+      extractEpNum(animeDetail.episodeList[animeDetail.episodeList.length - 1].title) || 0,
+    );
+    const isReversed = firstEpNum < lastEpNum;
+    const nextIndex = isReversed ? currentEpisodeIndex + 1 : currentEpisodeIndex - 1;
+    if (nextIndex >= 0 && nextIndex < animeDetail.episodeList.length) {
+      return animeDetail.episodeList[nextIndex];
+    }
+    return null;
+  }, [animeDetail, currentEpisodeIndex, extractEpNum]);
+
+  const hasPrevEp = useMemo(() => {
+    if (
+      !animeDetail?.episodeList ||
+      currentEpisodeIndex === -1 ||
+      animeDetail.episodeList.length < 2
+    )
+      return false;
+    const firstEpNum = Number(extractEpNum(animeDetail.episodeList[0].title) || 0);
+    const lastEpNum = Number(
+      extractEpNum(animeDetail.episodeList[animeDetail.episodeList.length - 1].title) || 0,
+    );
     const isReversed = firstEpNum < lastEpNum;
     const prevIndex = isReversed ? currentEpisodeIndex - 1 : currentEpisodeIndex + 1;
     return prevIndex >= 0 && prevIndex < animeDetail.episodeList.length;
@@ -1013,9 +1100,16 @@ function Video(props: Props) {
 
   const goNextEp = useCallback(() => {
     if (roomId && !isHost) return;
-    if (!animeDetail?.episodeList || currentEpisodeIndex === -1 || animeDetail.episodeList.length < 2) return;
+    if (
+      !animeDetail?.episodeList ||
+      currentEpisodeIndex === -1 ||
+      animeDetail.episodeList.length < 2
+    )
+      return;
     const firstEpNum = Number(extractEpNum(animeDetail.episodeList[0].title) || 0);
-    const lastEpNum = Number(extractEpNum(animeDetail.episodeList[animeDetail.episodeList.length - 1].title) || 0);
+    const lastEpNum = Number(
+      extractEpNum(animeDetail.episodeList[animeDetail.episodeList.length - 1].title) || 0,
+    );
     const isReversed = firstEpNum < lastEpNum;
     const nextIndex = isReversed ? currentEpisodeIndex + 1 : currentEpisodeIndex - 1;
     if (nextIndex >= 0 && nextIndex < animeDetail.episodeList.length) {
@@ -1029,13 +1123,29 @@ function Video(props: Props) {
     } else {
       ToastAndroid.show(t('player.noNextEp'), ToastAndroid.SHORT);
     }
-  }, [animeDetail, currentEpisodeIndex, episodeDataControl, extractEpNum, roomId, t, isHost, broadcastState]);
+  }, [
+    animeDetail,
+    currentEpisodeIndex,
+    episodeDataControl,
+    extractEpNum,
+    roomId,
+    t,
+    isHost,
+    broadcastState,
+  ]);
 
   const goPrevEp = useCallback(() => {
     if (roomId && !isHost) return;
-    if (!animeDetail?.episodeList || currentEpisodeIndex === -1 || animeDetail.episodeList.length < 2) return;
+    if (
+      !animeDetail?.episodeList ||
+      currentEpisodeIndex === -1 ||
+      animeDetail.episodeList.length < 2
+    )
+      return;
     const firstEpNum = Number(extractEpNum(animeDetail.episodeList[0].title) || 0);
-    const lastEpNum = Number(extractEpNum(animeDetail.episodeList[animeDetail.episodeList.length - 1].title) || 0);
+    const lastEpNum = Number(
+      extractEpNum(animeDetail.episodeList[animeDetail.episodeList.length - 1].title) || 0,
+    );
     const isReversed = firstEpNum < lastEpNum;
     const prevIndex = isReversed ? currentEpisodeIndex - 1 : currentEpisodeIndex + 1;
     if (prevIndex >= 0 && prevIndex < animeDetail.episodeList.length) {
@@ -1049,7 +1159,16 @@ function Video(props: Props) {
     } else {
       ToastAndroid.show(t('player.noPrevEp'), ToastAndroid.SHORT);
     }
-  }, [animeDetail, currentEpisodeIndex, episodeDataControl, extractEpNum, roomId, t, isHost, broadcastState]);
+  }, [
+    animeDetail,
+    currentEpisodeIndex,
+    episodeDataControl,
+    extractEpNum,
+    roomId,
+    t,
+    isHost,
+    broadcastState,
+  ]);
 
   const cancelLoading = useCallback(() => {
     abortController.current?.abort();
@@ -1094,7 +1213,16 @@ function Video(props: Props) {
       playerRef.current?.skipTo(historyData.current.lastDuration);
     }
     ToastAndroid.show(t('player.autoResumePosition'), ToastAndroid.SHORT);
-  }, [addExp, data.streamingLink, data.streamingType, t, roomId, isHost, applyRemotePlaybackState, requestSync]);
+  }, [
+    addExp,
+    data.streamingLink,
+    data.streamingType,
+    t,
+    roomId,
+    isHost,
+    applyRemotePlaybackState,
+    requestSync,
+  ]);
 
   useEffect(() => {
     if (isPaused) {
@@ -1115,8 +1243,6 @@ function Video(props: Props) {
     [enterFullscreen, exitFullscreen],
   );
 
-
-
   const batteryAndClock = undefined;
 
   const resolutionDropdownData = useMemo(() => {
@@ -1131,10 +1257,7 @@ function Video(props: Props) {
     () => getCanonicalSeriesKey(animeDetail?.title || data.title || ''),
     [animeDetail?.title, data.title],
   );
-  const currentEpisodeSlotKey = useMemo(
-    () => getEpisodeSlotKey(data.title || ''),
-    [data.title],
-  );
+  const currentEpisodeSlotKey = useMemo(() => getEpisodeSlotKey(data.title || ''), [data.title]);
 
   const currentActiveDownload = useMemo(() => {
     return activeDownloads.find(
@@ -1153,7 +1276,7 @@ function Video(props: Props) {
           getEpisodeSlotKey(item.episodeTitle) === currentEpisodeSlotKey,
       )
     );
-  }, [offlineItems, currentSeriesKey, currentEpisodeSlotKey, data.streamingLink]);
+  }, [offlineItems, currentSeriesKey, currentEpisodeSlotKey]);
 
   const insets = useSafeAreaInsets();
 
@@ -1185,13 +1308,13 @@ function Video(props: Props) {
               <Icon name="arrow-left" size={18} color="#FFFFFF" />
             </TouchableOpacity>
             <View style={{ flex: 1, marginLeft: 8, marginRight: 12 }}>
-              <Text
-                style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700' }}
-                numberOfLines={1}>
+              <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '600' }} numberOfLines={1}>
                 {animeDetail?.title || data.title}
               </Text>
               {data.title && animeDetail?.title && data.title !== animeDetail.title ? (
-                <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '500' }} numberOfLines={1}>
+                <Text
+                  style={{ color: '#A7AEBB', fontSize: 11, fontWeight: '500' }}
+                  numberOfLines={1}>
                   {data.title}
                 </Text>
               ) : null}
@@ -1216,42 +1339,47 @@ function Video(props: Props) {
             position: 'absolute',
           }}
         />
-        {
-          !data.streamingLink ? (
-            <View style={{ flex: 1, zIndex: 1, justifyContent: 'center', alignItems: 'center' }}>
-              <Icon name="exclamation-circle" color="#ff5252" size={48} />
-              <Text style={{ color: 'white', marginTop: 10, fontSize: 16, fontWeight: '600' }}>{t('player.videoUnavailable')}</Text>
-              <Text style={{ color: '#aaa', marginTop: 4, fontSize: 13 }}>{t('player.videoUnavailableDesc')}</Text>
-            </View>
-          ) : data.streamingType === 'raw' ? (
-            <VideoPlayer
-              title={data.title}
-              thumbnailURL={data.thumbnailUrl}
-              streamingURL={data.streamingLink}
+        {!data.streamingLink ? (
+          <View style={{ flex: 1, zIndex: 1, justifyContent: 'center', alignItems: 'center' }}>
+            <Icon name="exclamation-circle" color="#ff5252" size={48} />
+            <Text style={{ color: 'white', marginTop: 10, fontSize: 16, fontWeight: '600' }}>
+              {t('player.videoUnavailable')}
+            </Text>
+            <Text style={{ color: '#aaa', marginTop: 4, fontSize: 13 }}>
+              {t('player.videoUnavailableDesc')}
+            </Text>
+          </View>
+        ) : data.streamingType === 'raw' ? (
+          <VideoPlayer
+            title={data.title}
+            thumbnailURL={data.thumbnailUrl}
+            streamingURL={data.streamingLink}
+            style={{ flex: 1, zIndex: 1 }}
+            videoRef={videoRef}
+            ref={playerRef}
+            fullscreen={fullscreen}
+            onFullscreenUpdate={fullscreenUpdate}
+            onDurationChange={handleProgress}
+            onPlayingChange={handlePlayingChange}
+            onLoad={handleVideoLoad}
+            isHls={
+              ('isHls' in data ? data.isHls : undefined) ?? data.streamingLink.includes('.m3u8')
+            }
+            headers={getStreamHeaders(data.streamingLink)}
+            batteryAndClock={batteryAndClock}
+            showNextPrevButtons={true}
+            onNextEp={goNextEp}
+            onPrevEp={goPrevEp}
+            disableNextEp={!hasNextEp || loading}
+            disablePrevEp={!hasPrevEp || loading}
+            isPaused={isPaused}
+            disableControls={isNobarGuest}
+          />
+        ) : data.streamingType === 'embed' ? (
+          <>
+            {/* @ts-ignore */}
+            <WebView
               style={{ flex: 1, zIndex: 1 }}
-              videoRef={videoRef}
-              ref={playerRef}
-              fullscreen={fullscreen}
-              onFullscreenUpdate={fullscreenUpdate}
-              onDurationChange={handleProgress}
-              onPlayingChange={handlePlayingChange}
-              onLoad={handleVideoLoad}
-              isHls={('isHls' in data ? data.isHls : undefined) ?? data.streamingLink.includes('.m3u8')}
-              headers={getStreamHeaders(data.streamingLink)}
-              batteryAndClock={batteryAndClock}
-              showNextPrevButtons={true}
-              onNextEp={goNextEp}
-              onPrevEp={goPrevEp}
-              disableNextEp={!hasNextEp || loading}
-              disablePrevEp={!hasPrevEp || loading}
-              isPaused={isPaused}
-              disableControls={isNobarGuest}
-            />
-          ) : data.streamingType === 'embed' ? (
-            <>
-              {/* @ts-ignore */}
-              <WebView
-                style={{ flex: 1, zIndex: 1 }}
               ref={webviewRef}
               key={data.streamingLink}
               setSupportMultipleWindows={false}
@@ -1275,10 +1403,17 @@ function Video(props: Props) {
                 const mainUrl = data.streamingLink.toLowerCase();
 
                 // Block known ad / popup domains globally
-                if (url.includes('yellowishgather') || url.includes('gather.com') ||
-                    url.includes('shopee') || url.includes('tokopedia') ||
-                    url.includes('lazada') || url.includes('bet') || url.includes('slot') ||
-                    url.includes('redirect') || url.includes('popunder')) {
+                if (
+                  url.includes('yellowishgather') ||
+                  url.includes('gather.com') ||
+                  url.includes('shopee') ||
+                  url.includes('tokopedia') ||
+                  url.includes('lazada') ||
+                  url.includes('bet') ||
+                  url.includes('slot') ||
+                  url.includes('redirect') ||
+                  url.includes('popunder')
+                ) {
                   return false;
                 }
 
@@ -1292,11 +1427,28 @@ function Video(props: Props) {
                   }
                   // Allow navigation/redirects within trusted video/file hosting domains
                   const TRUSTED_DOMAINS = [
-                    'pixeldrain.com', 'acefile.co', '1024terabox.com', 'terabox.com',
-                    'drive.google.com', 'mega.nz', 's.id', 'akirabox.com', 'gofile.io',
-                    'vikingfile.com', 'filedon.co', 'desustream.net', 'odcloud.net', 'vidhide',
-                    'odvidhide.com', 'mp4upload.com', 'berkasdrive.com', 'desudrive.com',
-                    'nimegami.id', 'blogger.com', 'animeverse.id', 'animekita.org'
+                    'pixeldrain.com',
+                    'acefile.co',
+                    '1024terabox.com',
+                    'terabox.com',
+                    'drive.google.com',
+                    'mega.nz',
+                    's.id',
+                    'akirabox.com',
+                    'gofile.io',
+                    'vikingfile.com',
+                    'filedon.co',
+                    'desustream.net',
+                    'odcloud.net',
+                    'vidhide',
+                    'odvidhide.com',
+                    'mp4upload.com',
+                    'berkasdrive.com',
+                    'desudrive.com',
+                    'nimegami.id',
+                    'blogger.com',
+                    'animeverse.id',
+                    'animekita.org',
                   ];
                   if (TRUSTED_DOMAINS.some(d => url.includes(d))) {
                     return true;
@@ -1308,28 +1460,60 @@ function Video(props: Props) {
                   if (normalizedUrl === normalizedMainUrl) return true;
 
                   const ALLOWED_IFRAME_DOMAINS = [
-                    'playcdn', 'videonode', 'dutrag', 'fembed', 'streamtape',
-                    'anichin', 'rumble.com', 'abyssplayer', 'rubyvid', 'ok.ru',
-                    'vk.com', 'bilibili', 'youtube', 'dailymotion', 'cloudflare', 'cdn-cgi',
-                    'pixeldrain', 'acefile', 'terabox', '1024terabox', 'drive.google',
-                    'mega.nz', 's.id', 'akirabox', 'gofile', 'vikingfile', 'filedon',
-                    'desustream', 'odcloud', 'vidhide', 'odvidhide', 'mp4upload',
-                    'berkasdrive', 'desudrive', 'nimegami', 'blogger', 'animeverse', 'animekita'
+                    'playcdn',
+                    'videonode',
+                    'dutrag',
+                    'fembed',
+                    'streamtape',
+                    'anichin',
+                    'rumble.com',
+                    'abyssplayer',
+                    'rubyvid',
+                    'ok.ru',
+                    'vk.com',
+                    'bilibili',
+                    'youtube',
+                    'dailymotion',
+                    'cloudflare',
+                    'cdn-cgi',
+                    'pixeldrain',
+                    'acefile',
+                    'terabox',
+                    '1024terabox',
+                    'drive.google',
+                    'mega.nz',
+                    's.id',
+                    'akirabox',
+                    'gofile',
+                    'vikingfile',
+                    'filedon',
+                    'desustream',
+                    'odcloud',
+                    'vidhide',
+                    'odvidhide',
+                    'mp4upload',
+                    'berkasdrive',
+                    'desudrive',
+                    'nimegami',
+                    'blogger',
+                    'animeverse',
+                    'animekita',
                   ];
 
                   if (ALLOWED_IFRAME_DOMAINS.some(d => url.includes(d))) return true;
 
                   // Allow explicit media assets
-                  if (url.includes('.mp4') || url.includes('.m3u8') || url.includes('.ts')) return true;
+                  if (url.includes('.mp4') || url.includes('.m3u8') || url.includes('.ts'))
+                    return true;
 
                   // Block any other iframe navigation
                   return false;
                 }
               }}
               source={
-                (data.resolution?.includes('lokal')
+                data.resolution?.includes('lokal')
                   ? {
-                    html: `
+                      html: `
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -1342,9 +1526,9 @@ function Video(props: Props) {
     allowFullScreen
   ></iframe>
 </body>`,
-                    baseUrl: `https://${url.parse(data.streamingLink).host}`,
-                  }
-                  : { uri: data.streamingLink })
+                      baseUrl: `https://${url.parse(data.streamingLink).host}`,
+                    }
+                  : { uri: data.streamingLink }
               }
               userAgent={data.resolution?.includes('lokal') ? undefined : deviceUserAgent}
               originWhitelist={['*']}
@@ -1437,31 +1621,12 @@ function Video(props: Props) {
                   });
                 })();
               `}
-              />
-            </>
-          ) : (
-            <Text style={{ color: 'white' }}>{t('player.videoUnavailable')}</Text>
-          )
-        }
-        {data.streamingType === 'embed' && batteryAndClock}
-        {data.streamingType === 'embed' && (
-          <TouchableOpacity
-            onPress={() => (fullscreen ? exitFullscreen() : enterFullscreen())}
-            style={{
-              position: 'absolute',
-              top: fullscreen ? 12 : 10,
-              right: fullscreen ? 16 : 10,
-              width: 34,
-              height: 34,
-              borderRadius: 17,
-              backgroundColor: 'rgba(0, 0, 0, 0.65)',
-              alignItems: 'center',
-              justifyContent: 'center',
-              zIndex: 100,
-            }}>
-            <Icon name={fullscreen ? 'compress' : 'arrows-alt'} size={14} color="#FFFFFF" />
-          </TouchableOpacity>
+            />
+          </>
+        ) : (
+          <Text style={{ color: 'white' }}>{t('player.videoUnavailable')}</Text>
         )}
+        {data.streamingType === 'embed' && batteryAndClock}
         {fullscreen && roomId && (
           <NobarChatSection
             roomId={roomId}
@@ -1480,7 +1645,7 @@ function Video(props: Props) {
         (roomId && (!isHost || nobarPortraitTab === 'chat') ? (
           <KeyboardAvoidingView
             behavior="padding"
-            style={{ flex: 1, backgroundColor: isDark ? '#0f0f0f' : '#fafafa' }}>
+            style={{ flex: 1, backgroundColor: isDark ? '#050608' : '#F7F8FA' }}>
             {isHost && (
               <View style={styles.nobarTabBar}>
                 <TouchableOpacity
@@ -1494,7 +1659,7 @@ function Video(props: Props) {
                 <TouchableOpacity
                   onPress={() => setNobarPortraitTab('controls')}
                   style={styles.nobarTabBtn}>
-                  <Icon name="sliders" size={13} color={isDark ? '#9CA3AF' : '#4B5563'} />
+                  <Icon name="sliders" size={13} color={isDark ? '#A7AEBB' : '#4F5663'} />
                   <Text style={styles.nobarTabText}>{t('nobar.tabControls')}</Text>
                 </TouchableOpacity>
               </View>
@@ -1518,7 +1683,7 @@ function Video(props: Props) {
                 <TouchableOpacity
                   onPress={() => setNobarPortraitTab('chat')}
                   style={styles.nobarTabBtn}>
-                  <Icon name="comments" size={13} color={isDark ? '#9CA3AF' : '#4B5563'} />
+                  <Icon name="comments" size={13} color={isDark ? '#A7AEBB' : '#4F5663'} />
                   <Text style={styles.nobarTabText}>{t('nobar.tabChat')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -1536,494 +1701,594 @@ function Video(props: Props) {
               style={{ flex: 1 }}
               contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom }}>
               <View style={{ flex: 1 }}>
-              <View style={styles.headerSection}>
-                <Text style={styles.mainTitle} numberOfLines={2}>
-                  {animeDetail?.title || data.title}
-                </Text>
-                {data.title && animeDetail?.title && data.title !== animeDetail.title && (
-                  <Text style={styles.epSubhead} numberOfLines={1}>
-                    {data.title}
+                <View style={styles.headerSection}>
+                  <Text style={styles.mainTitle} numberOfLines={2}>
+                    {animeDetail?.title || data.title}
                   </Text>
-                )}
-                <View style={styles.metaBadgeRow}>
-                  {animeDetail?.rating ? (
-                    <View style={styles.ratingBadge}>
-                      <Icon name="star" size={11} color="#f59e0b" />
-                      <Text style={styles.ratingText}>{animeDetail.rating}</Text>
-                    </View>
-                  ) : null}
-                  {animeDetail?.status ? (
-                    <View
-                      style={[
-                        styles.statusBadge,
-                        {
-                          backgroundColor:
-                            animeDetail.status === 'Completed' || animeDetail.status === 'Movie'
-                              ? '#10b981'
-                              : '#ef4444',
-                        },
-                      ]}>
-                      <Text style={styles.statusBadgeText}>{animeDetail.status}</Text>
-                    </View>
-                  ) : null}
-                  {animeDetail?.releaseYear ? (
-                    <View style={styles.metaChip}>
-                      <Icon name="calendar" size={11} color={isDark ? '#9ca3af' : '#6b7280'} />
-                      <Text style={styles.metaChipText}>{animeDetail.releaseYear}</Text>
-                    </View>
-                  ) : null}
-                  {data.resolution ? (
-                    <View style={styles.resBadge}>
-                      <Text style={styles.resBadgeText}>{data.resolution}</Text>
-                    </View>
-                  ) : null}
-                </View>
-              </View>
-
-              <View style={styles.actionBar}>
-                <TouchableOpacity
-                  style={styles.actionItem}
-                  onPress={() => {
-                    if (currentActiveDownload) {
-                      if (currentActiveDownload.status === 'paused') {
-                        offlineDownloadManager.resumeDownload(currentActiveDownload.id);
-                      } else {
-                        offlineDownloadManager.pauseDownload(currentActiveDownload.id, 'manual');
-                      }
-                      return;
-                    }
-                    downloadAnime();
-                  }}
-                  disabled={isPreparingDownload}>
-                  <View
-                    style={[
-                      styles.actionIconWrap,
-                      currentActiveDownload
-                        ? {
+                  {data.title && animeDetail?.title && data.title !== animeDetail.title && (
+                    <Text style={styles.epSubhead} numberOfLines={1}>
+                      {data.title}
+                    </Text>
+                  )}
+                  <View style={styles.metaBadgeRow}>
+                    {animeDetail?.rating ? (
+                      <View style={styles.ratingBadge}>
+                        <Icon name="star" size={11} color="#2F6BFF" />
+                        <Text style={styles.ratingText}>{animeDetail.rating}</Text>
+                      </View>
+                    ) : null}
+                    {animeDetail?.status ? (
+                      <View
+                        style={[
+                          styles.statusBadge,
+                          {
                             backgroundColor:
-                              currentActiveDownload.status === 'paused'
-                                ? 'rgba(245, 158, 11, 0.2)'
-                                : 'rgba(59, 130, 246, 0.2)',
-                          }
-                        : currentSavedOffline
-                        ? { backgroundColor: 'rgba(16, 185, 129, 0.18)' }
-                        : undefined,
-                    ]}>
-                    {isPreparingDownload ? (
-                      <ActivityIndicator size={16} color={isDark ? '#fff' : '#111827'} />
-                    ) : currentActiveDownload ? (
-                      currentActiveDownload.status === 'paused' ? (
-                        <Icon name="play-circle" size={16} color="#F59E0B" />
-                      ) : (
-                        <Icon name="pause-circle" size={16} color="#3B82F6" />
-                      )
-                    ) : (
-                      <Icon
-                        name={currentSavedOffline ? 'check-circle' : 'download'}
-                        size={16}
-                        color={currentSavedOffline ? '#10B981' : (isDark ? '#fff' : '#111827')}
-                      />
-                    )}
+                              animeDetail.status === 'Completed' || animeDetail.status === 'Movie'
+                                ? '#10b981'
+                                : '#ef4444',
+                          },
+                        ]}>
+                        <Text style={styles.statusBadgeText}>{animeDetail.status}</Text>
+                      </View>
+                    ) : null}
+                    {animeDetail?.releaseYear ? (
+                      <View style={styles.metaChip}>
+                        <Icon name="calendar" size={11} color={isDark ? '#A7AEBB' : '#4F5663'} />
+                        <Text style={styles.metaChipText}>{animeDetail.releaseYear}</Text>
+                      </View>
+                    ) : null}
+                    {data.resolution ? (
+                      <View style={styles.resBadge}>
+                        <Text style={styles.resBadgeText}>{data.resolution}</Text>
+                      </View>
+                    ) : null}
                   </View>
-                  <Text
-                    style={[
-                      styles.actionLabel,
-                      currentActiveDownload
-                        ? {
-                            color: currentActiveDownload.status === 'paused' ? '#F59E0B' : '#3B82F6',
-                            fontWeight: '700',
-                          }
-                        : currentSavedOffline
-                        ? { color: '#10B981', fontWeight: '700' }
-                        : undefined,
-                    ]}>
-                    {isPreparingDownload
-                      ? t('player.preparingBtn')
-                      : currentActiveDownload
-                      ? currentActiveDownload.status === 'paused'
-                        ? t('offline.progressBadgePaused', { percent: currentActiveDownload.progressPercent })
-                        : t('player.downloadingBtn', { percent: currentActiveDownload.progressPercent })
-                      : currentSavedOffline
-                      ? t('player.savedBtn')
-                      : t('player.download')}
-                  </Text>
-                </TouchableOpacity>
+                </View>
 
-                {!isGuest && (
+                <ActionRow
+                  actions={[
+                    {
+                      key: 'like',
+                      icon: reaction === 1 ? 'thumb-up' : 'thumb-up-outline',
+                      label: t('common.like'),
+                      active: reaction === 1,
+                      onPress: () => handleReact(1),
+                    },
+                    {
+                      key: 'dislike',
+                      icon: reaction === -1 ? 'thumb-down' : 'thumb-down-outline',
+                      label: t('common.dislike'),
+                      active: reaction === -1,
+                      onPress: () => handleReact(-1),
+                    },
+                  ]}
+                />
+                {nextEpisode ? (
+                  <View style={{ marginTop: 12 }}>
+                    <Text
+                      style={{
+                        color: '#F1F1F1',
+                        fontSize: 16,
+                        fontWeight: '700',
+                        paddingHorizontal: 16,
+                        marginBottom: 8,
+                      }}>
+                      {t('player.nextVideoTitle')}
+                    </Text>
+                    <View style={{ paddingHorizontal: 16 }}>
+                      {(() => {
+                        const nextNum = getEpisodeNumberFromLabel(nextEpisode.title);
+                        const nextStill =
+                          nextEpisode.thumbnail || (nextNum ? episodeStills[nextNum] : undefined);
+                        return (
+                          <LandscapeCard
+                            title={nextEpisode.title}
+                            imageUrl={nextStill || animeDetail?.thumbnailUrl}
+                            stillUrl={nextStill}
+                            stillArtworkUrl={animeDetail?.thumbnailUrl}
+                            stillSeed={
+                              nextStill
+                                ? undefined
+                                : `${animeDetail?.title || data.title}-${nextEpisode.title}`
+                            }
+                            meta={t('player.nextVideoTap')}
+                            onPress={goNextEp}
+                          />
+                        );
+                      })()}
+                    </View>
+                  </View>
+                ) : null}
+                <View style={styles.actionBar}>
                   <TouchableOpacity
                     style={styles.actionItem}
-                    onPress={async () => {
-                      if (roomId) {
-                        setInviteVisible(true);
+                    onPress={() => {
+                      if (currentActiveDownload) {
+                        if (currentActiveDownload.status === 'paused') {
+                          offlineDownloadManager.resumeDownload(currentActiveDownload.id);
+                        } else {
+                          offlineDownloadManager.pauseDownload(currentActiveDownload.id, 'manual');
+                        }
                         return;
                       }
-                      if (!profile) {
-                        ToastAndroid.show(t('auth.loginRequiredNobar'), ToastAndroid.SHORT);
-                        return;
-                      }
-
-                      const newRoomId = Math.random().toString(36).substring(2, 10).toUpperCase();
-                      setRoomId(newRoomId);
-                      setIsPaused(true);
-                      actualIsPlayingRef.current = false;
-                      playerRef.current?.pause();
-                      if (data.streamingType === 'embed') {
-                        webviewRef.current?.injectJavaScript(
-                          buildNobarWebViewCommandScript({
-                            playerState: 'PAUSED',
-                            currentTime: lastWebViewStateRef.current?.currentTime || 0,
-                            timestamp: Date.now(),
-                          }),
-                        );
-                      }
-                      setNobarPortraitTab('chat');
-                      setInviteVisible(true);
-                    }}>
-                    <View style={[styles.actionIconWrap, roomId ? { backgroundColor: 'rgba(99, 102, 241, 0.2)' } : undefined]}>
-                      <Icon name="users" size={16} color={roomId ? '#6366f1' : (isDark ? '#fff' : '#111827')} />
+                      downloadAnime();
+                    }}
+                    disabled={isPreparingDownload}>
+                    <View
+                      style={[
+                        styles.actionIconWrap,
+                        currentActiveDownload
+                          ? {
+                              backgroundColor:
+                                currentActiveDownload.status === 'paused'
+                                  ? 'rgba(47, 107, 255, 0.2)'
+                                  : 'rgba(47, 107, 255, 0.2)',
+                            }
+                          : currentSavedOffline
+                            ? { backgroundColor: 'rgba(16, 185, 129, 0.18)' }
+                            : undefined,
+                      ]}>
+                      {isPreparingDownload ? (
+                        <ActivityIndicator size={16} color={isDark ? '#F5F7FA' : '#08090C'} />
+                      ) : currentActiveDownload ? (
+                        currentActiveDownload.status === 'paused' ? (
+                          <Icon name="play-circle" size={16} color="#2F6BFF" />
+                        ) : (
+                          <Icon name="pause-circle" size={16} color="#2F6BFF" />
+                        )
+                      ) : (
+                        <Icon
+                          name={currentSavedOffline ? 'check-circle' : 'download'}
+                          size={16}
+                          color={currentSavedOffline ? '#10B981' : isDark ? '#F5F7FA' : '#08090C'}
+                        />
+                      )}
                     </View>
-                    <Text style={[styles.actionLabel, roomId ? { color: '#6366f1', fontWeight: '700' } : undefined]}>
-                      {roomId ? `Room ${roomId}` : t('player.nobar')}
+                    <Text
+                      style={[
+                        styles.actionLabel,
+                        currentActiveDownload
+                          ? {
+                              color:
+                                currentActiveDownload.status === 'paused' ? '#2F6BFF' : '#2F6BFF',
+                              fontWeight: '600',
+                            }
+                          : currentSavedOffline
+                            ? { color: '#10B981', fontWeight: '600' }
+                            : undefined,
+                      ]}>
+                      {isPreparingDownload
+                        ? t('player.preparingBtn')
+                        : currentActiveDownload
+                          ? currentActiveDownload.status === 'paused'
+                            ? t('offline.progressBadgePaused', {
+                                percent: currentActiveDownload.progressPercent,
+                              })
+                            : t('player.downloadingBtn', {
+                                percent: currentActiveDownload.progressPercent,
+                              })
+                          : currentSavedOffline
+                            ? t('player.savedBtn')
+                            : t('player.download')}
                     </Text>
                   </TouchableOpacity>
-                )}
 
-                <TouchableOpacity
-                  style={styles.actionItem}
-                  onPress={() => enterFullscreen()}>
-                  <View style={styles.actionIconWrap}>
-                    <Icon name="arrows-alt" size={16} color={isDark ? '#fff' : '#111827'} />
-                  </View>
-                  <Text style={styles.actionLabel}>{t('player.fullscreen')}</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.actionItem}
-                  onPress={() => {
-                    if (!animeDetail) return;
-                    props.navigation.push('AnimeDetail', {
-                      data: animeDetail as any,
-                      link: data.episodeData.animeDetail,
-                    });
-                  }}>
-                  <View style={styles.actionIconWrap}>
-                    <Icon name="info-circle" size={16} color={isDark ? '#fff' : '#111827'} />
-                  </View>
-                  <Text style={styles.actionLabel}>{t('player.detail')}</Text>
-                </TouchableOpacity>
-
-                {data.streamingType === 'embed' && (
-                  <TouchableOpacity style={styles.actionItem} onPress={handleReloadEmbed}>
-                    <View style={styles.actionIconWrap}>
-                      <Icon name="refresh" size={16} color={isDark ? '#fff' : '#111827'} />
-                    </View>
-                    <Text style={styles.actionLabel}>{t('player.reload')}</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              {activeDownloads.length > 0 ? (
-                <View style={styles.downloadBannerCard}>
-                  <View style={styles.downloadBannerTopRow}>
-                    <View style={styles.downloadBannerTitleRow}>
-                      {activeDownloads.some(d => d.status === 'downloading') ? (
-                        <ActivityIndicator size={14} color="#3B82F6" />
-                      ) : (
-                        <Icon name="pause-circle" size={14} color="#F59E0B" />
-                      )}
-                      <Text style={styles.downloadBannerTitle}>
-                        {t('player.downloadsBannerHeader', { count: activeDownloads.length })}
-                      </Text>
-                    </View>
+                  {!isGuest && (
                     <TouchableOpacity
-                      style={styles.downloadBannerJumpBtn}
-                      onPress={openDownloadsTab}>
-                      <Text style={styles.downloadBannerJumpText}>{t('player.viewDownloadProgress')}</Text>
-                      <Icon name="chevron-right" size={10} color="#FFFFFF" />
-                    </TouchableOpacity>
-                  </View>
+                      style={styles.actionItem}
+                      onPress={async () => {
+                        if (roomId) {
+                          setInviteVisible(true);
+                          return;
+                        }
+                        if (!profile) {
+                          ToastAndroid.show(t('auth.loginRequiredNobar'), ToastAndroid.SHORT);
+                          return;
+                        }
 
-                  {activeDownloads.slice(0, 2).map(dl => {
-                    const isDlPaused = dl.status === 'paused';
-                    return (
-                      <View key={dl.id} style={styles.downloadBannerItem}>
-                        <View style={styles.downloadBannerItemHeader}>
-                          <Text style={styles.downloadBannerItemName} numberOfLines={1}>
-                            {dl.animeTitle} - {dl.episodeTitle} ({dl.resolution} / {formatSourceLabel(dl.source)})
-                          </Text>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                            <TouchableOpacity
-                              onPress={() =>
-                                isDlPaused
-                                  ? offlineDownloadManager.resumeDownload(dl.id)
-                                  : offlineDownloadManager.pauseDownload(dl.id, 'manual')
-                              }
-                              hitSlop={8}
-                              style={{ paddingHorizontal: 4 }}>
-                              <Icon
-                                name={isDlPaused ? 'play' : 'pause'}
-                                size={12}
-                                color={isDlPaused ? '#10B981' : '#F59E0B'}
-                              />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              onPress={() => offlineDownloadManager.cancelDownload(dl.id)}
-                              hitSlop={8}>
-                              <Icon name="close" size={13} color="#EF4444" />
-                            </TouchableOpacity>
+                        const newRoomId = Math.random().toString(36).substring(2, 10).toUpperCase();
+                        setRoomId(newRoomId);
+                        setIsPaused(true);
+                        actualIsPlayingRef.current = false;
+                        playerRef.current?.pause();
+                        if (data.streamingType === 'embed') {
+                          webviewRef.current?.injectJavaScript(
+                            buildNobarWebViewCommandScript({
+                              playerState: 'PAUSED',
+                              currentTime: lastWebViewStateRef.current?.currentTime || 0,
+                              timestamp: Date.now(),
+                            }),
+                          );
+                        }
+                        setNobarPortraitTab('chat');
+                        setInviteVisible(true);
+                      }}>
+                      <View
+                        style={[
+                          styles.actionIconWrap,
+                          roomId ? { backgroundColor: 'rgba(99, 102, 241, 0.2)' } : undefined,
+                        ]}>
+                        <Icon
+                          name="users"
+                          size={16}
+                          color={roomId ? '#2F6BFF' : isDark ? '#F5F7FA' : '#08090C'}
+                        />
+                      </View>
+                      <Text
+                        style={[
+                          styles.actionLabel,
+                          roomId ? { color: '#2F6BFF', fontWeight: '600' } : undefined,
+                        ]}>
+                        {roomId ? `Room ${roomId}` : t('player.nobar')}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+
+                  <TouchableOpacity style={styles.actionItem} onPress={() => enterFullscreen()}>
+                    <View style={styles.actionIconWrap}>
+                      <Icon name="arrows-alt" size={16} color={isDark ? '#F5F7FA' : '#08090C'} />
+                    </View>
+                    <Text style={styles.actionLabel}>{t('player.fullscreen')}</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.actionItem}
+                    onPress={() => {
+                      if (!animeDetail) return;
+                      props.navigation.push('AnimeDetail', {
+                        data: animeDetail as any,
+                        link: data.episodeData.animeDetail,
+                      });
+                    }}>
+                    <View style={styles.actionIconWrap}>
+                      <Icon name="info-circle" size={16} color={isDark ? '#F5F7FA' : '#08090C'} />
+                    </View>
+                    <Text style={styles.actionLabel}>{t('player.detail')}</Text>
+                  </TouchableOpacity>
+
+                  {data.streamingType === 'embed' && (
+                    <TouchableOpacity style={styles.actionItem} onPress={handleReloadEmbed}>
+                      <View style={styles.actionIconWrap}>
+                        <Icon name="refresh" size={16} color={isDark ? '#F5F7FA' : '#08090C'} />
+                      </View>
+                      <Text style={styles.actionLabel}>{t('player.reload')}</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                {activeDownloads.length > 0 ? (
+                  <View style={styles.downloadBannerCard}>
+                    <View style={styles.downloadBannerTopRow}>
+                      <View style={styles.downloadBannerTitleRow}>
+                        {activeDownloads.some(d => d.status === 'downloading') ? (
+                          <ActivityIndicator size={14} color="#2F6BFF" />
+                        ) : (
+                          <Icon name="pause-circle" size={14} color="#2F6BFF" />
+                        )}
+                        <Text style={styles.downloadBannerTitle}>
+                          {t('player.downloadsBannerHeader', { count: activeDownloads.length })}
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.downloadBannerJumpBtn}
+                        onPress={openDownloadsTab}>
+                        <Text style={styles.downloadBannerJumpText}>
+                          {t('player.viewDownloadProgress')}
+                        </Text>
+                        <Icon name="chevron-right" size={10} color="#FFFFFF" />
+                      </TouchableOpacity>
+                    </View>
+
+                    {activeDownloads.slice(0, 2).map(dl => {
+                      const isDlPaused = dl.status === 'paused';
+                      return (
+                        <View key={dl.id} style={styles.downloadBannerItem}>
+                          <View style={styles.downloadBannerItemHeader}>
+                            <Text style={styles.downloadBannerItemName} numberOfLines={1}>
+                              {dl.animeTitle} - {dl.episodeTitle} ({dl.resolution} /{' '}
+                              {formatSourceLabel(dl.source)})
+                            </Text>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                              <TouchableOpacity
+                                onPress={() =>
+                                  isDlPaused
+                                    ? offlineDownloadManager.resumeDownload(dl.id)
+                                    : offlineDownloadManager.pauseDownload(dl.id, 'manual')
+                                }
+                                hitSlop={8}
+                                style={{ paddingHorizontal: 4 }}>
+                                <Icon
+                                  name={isDlPaused ? 'play' : 'pause'}
+                                  size={12}
+                                  color={isDlPaused ? '#10B981' : '#2F6BFF'}
+                                />
+                              </TouchableOpacity>
+                              <TouchableOpacity
+                                onPress={() => offlineDownloadManager.cancelDownload(dl.id)}
+                                hitSlop={8}>
+                                <Icon name="close" size={13} color="#EF4444" />
+                              </TouchableOpacity>
+                            </View>
+                          </View>
+                          <View style={styles.downloadBannerTrack}>
+                            <View
+                              style={[
+                                styles.downloadBannerFill,
+                                {
+                                  width: `${Math.max(4, dl.progressPercent)}%`,
+                                  backgroundColor: isDlPaused ? '#2F6BFF' : '#2F6BFF',
+                                },
+                              ]}
+                            />
+                          </View>
+                          <View style={styles.downloadBannerStatsRow}>
+                            <Text
+                              style={[
+                                styles.downloadBannerPercent,
+                                isDlPaused ? { color: '#2F6BFF' } : undefined,
+                              ]}>
+                              {isDlPaused
+                                ? dl.pauseReason === 'network'
+                                  ? t('offline.statusPausedNetwork', {
+                                      percent: dl.progressPercent,
+                                    })
+                                  : t('offline.statusPausedManual', { percent: dl.progressPercent })
+                                : t('offline.statusDownloading', { percent: dl.progressPercent })}
+                            </Text>
+                            <Text style={styles.downloadBannerBytes}>
+                              {offlineDownloadManager.formatBytes(dl.receivedBytes)} /{' '}
+                              {dl.totalBytes > 0
+                                ? offlineDownloadManager.formatBytes(dl.totalBytes)
+                                : '...'}
+                            </Text>
                           </View>
                         </View>
-                        <View style={styles.downloadBannerTrack}>
-                          <View
-                            style={[
-                              styles.downloadBannerFill,
-                              {
-                                width: `${Math.max(4, dl.progressPercent)}%`,
-                                backgroundColor: isDlPaused ? '#F59E0B' : '#3B82F6',
-                              },
-                            ]}
-                          />
-                        </View>
-                        <View style={styles.downloadBannerStatsRow}>
-                          <Text
-                            style={[
-                              styles.downloadBannerPercent,
-                              isDlPaused ? { color: '#F59E0B' } : undefined,
-                            ]}>
-                            {isDlPaused
-                              ? dl.pauseReason === 'network'
-                                ? t('offline.statusPausedNetwork', { percent: dl.progressPercent })
-                                : t('offline.statusPausedManual', { percent: dl.progressPercent })
-                              : t('offline.statusDownloading', { percent: dl.progressPercent })}
-                          </Text>
-                          <Text style={styles.downloadBannerBytes}>
-                            {offlineDownloadManager.formatBytes(dl.receivedBytes)} /{' '}
-                            {dl.totalBytes > 0 ? offlineDownloadManager.formatBytes(dl.totalBytes) : '...'}
-                          </Text>
-                        </View>
-                      </View>
-                    );
-                  })}
-
-                  {activeDownloads.length > 2 && (
-                    <Text style={styles.downloadBannerMoreText}>
-                      {t('player.moreDownloadsBg', { count: activeDownloads.length - 2 })}
-                    </Text>
-                  )}
-
-                  <Text style={styles.downloadBannerHint}>
-                    {t('player.downloadsBannerHint')}
-                  </Text>
-                </View>
-              ) : currentSavedOffline ? (
-                <View style={styles.offlineReadyCard}>
-                  <View style={styles.offlineReadyLeft}>
-                    <Icon name="check-circle" size={15} color="#10B981" />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.offlineReadyTitle} numberOfLines={1}>
-                        {t('player.savedOfflineCardTitle', {
-                          res: currentSavedOffline.resolution,
-                          size: offlineDownloadManager.formatBytes(currentSavedOffline.fileSize),
-                        })}
-                      </Text>
-                      <Text style={styles.offlineReadySub} numberOfLines={1}>
-                        {t('player.savedOfflineCardSub')}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.offlineReadyActions}>
-                    <TouchableOpacity
-                      style={styles.offlineReadyPlayBtn}
-                      onPress={() => {
-                        setIsPaused(true);
-                        playerRef.current?.pause();
-                        props.navigation.navigate('OfflineVideoPlayer', {
-                          item: currentSavedOffline,
-                        });
-                      }}>
-                      <Icon name="play" size={10} color="#FFFFFF" />
-                      <Text style={styles.offlineReadyPlayText}>{t('player.play')}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.offlineReadyListBtn}
-                      onPress={openDownloadsTab}>
-                      <Text style={styles.offlineReadyListText}>{t('lists.tabDownloads')}</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              ) : null}
-
-              {resolutionDropdownData.length > 0 && (
-                <View style={styles.qualityStrip}>
-                  <View style={styles.qualityLeft}>
-                    <Icon name="sliders" size={13} color={isDark ? '#9ca3af' : '#6b7280'} />
-                    <Text style={styles.qualityLabel}>{t('player.quality')}</Text>
-                  </View>
-                  <View style={styles.dropdownWrap}>
-                    <Dropdown
-                      ref={dropdownResolutionRef}
-                      value={{
-                        label: data.resolution,
-                        value:
-                          data.resolutionRaw?.[
-                          data.resolutionRaw.findIndex(e => e.resolution === data.resolution)
-                          ],
-                      }}
-                      placeholder={t('player.resolutionPlaceholder')}
-                      data={resolutionDropdownData}
-                      valueField="value"
-                      labelField="label"
-                      onChange={async val => {
-                        await setResolution(val.value.dataContent, val.label);
-                      }}
-                      style={styles.dropdownStyle}
-                      containerStyle={styles.dropdownContainerStyle}
-                      itemTextStyle={styles.dropdownItemTextStyle}
-                      itemContainerStyle={styles.dropdownItemContainerStyle}
-                      activeColor={isDark ? '#3b82f6' : '#2563eb'}
-                      selectedTextStyle={styles.dropdownSelectedTextStyle}
-                      placeholderStyle={{ color: isDark ? '#aaa' : '#666', fontSize: 13 }}
-                      autoScroll
-                      dropdownPosition="bottom"
-                    />
-                  </View>
-                </View>
-              )}
-
-              {animeDetail?.episodeList && animeDetail.episodeList.length > 0 && (
-                <View style={styles.epSection}>
-                  <View style={styles.epHeaderRow}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={styles.epSectionTitle}>{t('common.episode')}</Text>
-                      <View style={styles.epCountBadge}>
-                        <Text style={styles.epCountText}>{animeDetail.episodeList.length}</Text>
-                      </View>
-                    </View>
-                    <View style={styles.epNavGroup}>
-                      <TouchableOpacity
-                        onPress={goPrevEp}
-                        disabled={!hasPrevEp || loading}
-                        style={[styles.epNavBtn, (!hasPrevEp || loading) && { opacity: 0.35 }]}>
-                        <Icon name="step-backward" size={10} color={isDark ? '#fff' : '#111827'} />
-                        <Text style={styles.epNavBtnText}>{t('player.prev')}</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={goNextEp}
-                        disabled={!hasNextEp || loading}
-                        style={[styles.epNavBtn, (!hasNextEp || loading) && { opacity: 0.35 }]}>
-                        <Text style={styles.epNavBtnText}>{t('player.next')}</Text>
-                        <Icon name="step-forward" size={10} color={isDark ? '#fff' : '#111827'} />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-
-                  <FlatList
-                    ref={episodeListRef}
-                    horizontal
-                    data={animeDetail.episodeList}
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 4 }}
-                    keyExtractor={(item, idx) => item.link + idx}
-                    getItemLayout={(_data, index) => ({
-                      length: 50,
-                      offset: (50 + 8) * index,
-                      index,
-                    })}
-                    onScrollToIndexFailed={info => {
-                      const wait = new Promise(resolve => setTimeout(resolve, 500));
-                      wait.then(() => {
-                        episodeListRef.current?.scrollToIndex({
-                          index: info.highestMeasuredFrameIndex,
-                          animated: true,
-                        });
-                      });
-                    }}
-                    renderItem={({ item, index }) => {
-                      const epNumStr = extractEpNum(item.title);
-                      const epNum = epNumStr ? parseInt(epNumStr, 10) : index + 1;
-                      const isCurrent = index === currentEpisodeIndex;
-                      return (
-                        <EpisodeBox
-                          number={epNum}
-                          isActive={isCurrent}
-                          isLastWatched={false}
-                          onPress={() => {
-                            if (roomId && !isHost) return;
-                            episodeDataControl(item.link);
-                          }}
-                          width={50}
-                        />
                       );
-                    }}
-                    initialNumToRender={8}
-                    maxToRenderPerBatch={8}
-                    windowSize={5}
-                    removeClippedSubviews={true}
-                  />
-                </View>
-              )}
+                    })}
 
-              {animeDetail && (
-                <View style={styles.synopsisCard}>
-                  <Text style={styles.synopsisHeader}>{t('detail.synopsis')}</Text>
-                  <Text
-                    style={styles.synopsisBody}
-                    numberOfLines={showSynopsis ? undefined : 3}>
-                    {cleanSynopsis(animeDetail.synopsis || t('common.empty'))}
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.expandBtn}
-                    onPress={() => setShowSynopsis(!showSynopsis)}>
-                    <Text style={styles.expandBtnText}>
-                      {showSynopsis ? t('common.readLess') : t('common.readMore')}
-                    </Text>
-                    <Icon
-                      name={showSynopsis ? 'chevron-up' : 'chevron-down'}
-                      size={10}
-                      color="#3b82f6"
-                    />
-                  </TouchableOpacity>
+                    {activeDownloads.length > 2 && (
+                      <Text style={styles.downloadBannerMoreText}>
+                        {t('player.moreDownloadsBg', { count: activeDownloads.length - 2 })}
+                      </Text>
+                    )}
 
-                  {animeDetail.genres && animeDetail.genres.length > 0 && (
-                    <View style={styles.genreWrap}>
-                      {animeDetail.genres.map(genre => (
-                        <View key={genre} style={styles.genrePill}>
-                          <Text style={styles.genrePillText}>{genre}</Text>
-                        </View>
-                      ))}
+                    <Text style={styles.downloadBannerHint}>{t('player.downloadsBannerHint')}</Text>
+                  </View>
+                ) : currentSavedOffline ? (
+                  <View style={styles.offlineReadyCard}>
+                    <View style={styles.offlineReadyLeft}>
+                      <Icon name="check-circle" size={15} color="#10B981" />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.offlineReadyTitle} numberOfLines={1}>
+                          {t('player.savedOfflineCardTitle', {
+                            res: currentSavedOffline.resolution,
+                            size: offlineDownloadManager.formatBytes(currentSavedOffline.fileSize),
+                          })}
+                        </Text>
+                        <Text style={styles.offlineReadySub} numberOfLines={1}>
+                          {t('player.savedOfflineCardSub')}
+                        </Text>
+                      </View>
                     </View>
-                  )}
-                </View>
-              )}
+                    <View style={styles.offlineReadyActions}>
+                      <TouchableOpacity
+                        style={styles.offlineReadyPlayBtn}
+                        onPress={() => {
+                          setIsPaused(true);
+                          playerRef.current?.pause();
+                          props.navigation.navigate('OfflineVideoPlayer', {
+                            item: currentSavedOffline,
+                          });
+                        }}>
+                        <Icon name="play" size={10} color="#FFFFFF" />
+                        <Text style={styles.offlineReadyPlayText}>{t('player.play')}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.offlineReadyListBtn}
+                        onPress={openDownloadsTab}>
+                        <Text style={styles.offlineReadyListText}>{t('lists.tabDownloads')}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ) : null}
 
-              {data.resolution?.includes('pogo') && (
-                <View style={styles.noticeBanner}>
-                  <Icon name="exclamation-triangle" size={14} color="#f59e0b" style={{ marginTop: 2 }} />
-                  <Text style={styles.noticeText}>
-                    {t('player.pogoWarning')}
-                  </Text>
-                </View>
-              )}
+                {resolutionDropdownData.length > 0 && (
+                  <View style={styles.qualityStrip}>
+                    <View style={styles.qualityLeft}>
+                      <Icon name="sliders" size={13} color={isDark ? '#A7AEBB' : '#4F5663'} />
+                      <Text style={styles.qualityLabel}>{t('player.quality')}</Text>
+                    </View>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      style={{ flex: 1 }}
+                      contentContainerStyle={styles.qualityChips}>
+                      {resolutionDropdownData.map(item => {
+                        const active = item.label === data.resolution;
+                        const loadingThis = switchingRes === item.label;
+                        return (
+                          <TouchableOpacity
+                            key={item.label}
+                            disabled={!!switchingRes}
+                            onPress={async () => {
+                              if (active || switchingRes) return;
+                              setSwitchingRes(item.label);
+                              try {
+                                await setResolution(item.value.dataContent, item.label);
+                              } finally {
+                                setSwitchingRes(null);
+                              }
+                            }}
+                            style={[
+                              styles.qualityChip,
+                              {
+                                backgroundColor: active
+                                  ? '#2F6BFF'
+                                  : isDark
+                                    ? '#16181F'
+                                    : '#F1F3F7',
+                                borderColor: active ? '#2F6BFF' : isDark ? '#262A34' : '#E2E6EE',
+                              },
+                            ]}>
+                            {loadingThis ? (
+                              <ActivityIndicator
+                                size={12}
+                                color="#FFFFFF"
+                                style={{ marginRight: 5 }}
+                              />
+                            ) : null}
+                            <Text
+                              style={[
+                                styles.qualityChipText,
+                                { color: active ? '#FFFFFF' : isDark ? '#A7AEBB' : '#4F5663' },
+                              ]}>
+                              {item.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+                )}
 
-              {data.resolution?.includes('lokal') && (
-                <View style={styles.noticeBanner}>
-                  <Icon name="info-circle" size={14} color="#3b82f6" style={{ marginTop: 2 }} />
-                  <Text style={styles.noticeText}>
-                    {t('player.lokalWarning')}
-                  </Text>
-                </View>
-              )}
+                {animeDetail?.episodeList && animeDetail.episodeList.length > 0 && (
+                  <View style={styles.epSection}>
+                    <View style={styles.epHeaderRow}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text style={styles.epSectionTitle}>{t('common.episode')}</Text>
+                        <View style={styles.epCountBadge}>
+                          <Text style={styles.epCountText}>{animeDetail.episodeList.length}</Text>
+                        </View>
+                      </View>
+                      <View style={styles.epNavGroup}>
+                        <TouchableOpacity
+                          onPress={goPrevEp}
+                          disabled={!hasPrevEp || loading}
+                          style={[styles.epNavBtn, (!hasPrevEp || loading) && { opacity: 0.35 }]}>
+                          <Icon
+                            name="step-backward"
+                            size={10}
+                            color={isDark ? '#F5F7FA' : '#08090C'}
+                          />
+                          <Text style={styles.epNavBtnText}>{t('player.prev')}</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={goNextEp}
+                          disabled={!hasNextEp || loading}
+                          style={[styles.epNavBtn, (!hasNextEp || loading) && { opacity: 0.35 }]}>
+                          <Text style={styles.epNavBtnText}>{t('player.next')}</Text>
+                          <Icon
+                            name="step-forward"
+                            size={10}
+                            color={isDark ? '#F5F7FA' : '#08090C'}
+                          />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
 
-              <View style={{ marginVertical: 8 }}>
-                <CommentSection
-                  contentId={data.episodeData?.animeDetail}
-                  contentType={'anime'}
-                />
+                    <FlatList
+                      ref={episodeListRef}
+                      horizontal
+                      data={animeDetail.episodeList}
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 4 }}
+                      keyExtractor={(item, idx) => item.link + idx}
+                      getItemLayout={(_data, index) => ({
+                        length: 50,
+                        offset: (50 + 8) * index,
+                        index,
+                      })}
+                      onScrollToIndexFailed={info => {
+                        const wait = new Promise(resolve => setTimeout(resolve, 500));
+                        wait.then(() => {
+                          episodeListRef.current?.scrollToIndex({
+                            index: info.highestMeasuredFrameIndex,
+                            animated: true,
+                          });
+                        });
+                      }}
+                      renderItem={({ item, index }) => {
+                        const epNumStr = extractEpNum(item.title);
+                        const epNum = epNumStr ? parseInt(epNumStr, 10) : index + 1;
+                        const isCurrent = index === currentEpisodeIndex;
+                        return (
+                          <EpisodeBox
+                            number={epNum}
+                            isActive={isCurrent}
+                            isLastWatched={false}
+                            onPress={() => {
+                              if (roomId && !isHost) return;
+                              episodeDataControl(item.link);
+                            }}
+                            width={50}
+                          />
+                        );
+                      }}
+                      initialNumToRender={8}
+                      maxToRenderPerBatch={8}
+                      windowSize={5}
+                      removeClippedSubviews={true}
+                    />
+                  </View>
+                )}
+
+                {animeDetail && (
+                  <View style={styles.synopsisCard}>
+                    <Text style={styles.synopsisHeader}>{t('detail.synopsis')}</Text>
+                    <Text style={styles.synopsisBody} numberOfLines={showSynopsis ? undefined : 3}>
+                      {cleanSynopsis(animeDetail.synopsis || t('common.empty'))}
+                    </Text>
+                    <TouchableOpacity
+                      style={styles.expandBtn}
+                      onPress={() => setShowSynopsis(!showSynopsis)}>
+                      <Text style={styles.expandBtnText}>
+                        {showSynopsis ? t('common.readLess') : t('common.readMore')}
+                      </Text>
+                      <Icon
+                        name={showSynopsis ? 'chevron-up' : 'chevron-down'}
+                        size={10}
+                        color="#2F6BFF"
+                      />
+                    </TouchableOpacity>
+
+                    {animeDetail.genres && animeDetail.genres.length > 0 && (
+                      <View style={styles.genreWrap}>
+                        {animeDetail.genres.map(genre => (
+                          <View key={genre} style={styles.genrePill}>
+                            <Text style={styles.genrePillText}>{genre}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                )}
+
+                {data.resolution?.includes('pogo') && (
+                  <View style={styles.noticeBanner}>
+                    <Icon
+                      name="exclamation-triangle"
+                      size={14}
+                      color="#2F6BFF"
+                      style={{ marginTop: 2 }}
+                    />
+                    <Text style={styles.noticeText}>{t('player.pogoWarning')}</Text>
+                  </View>
+                )}
+
+                {data.resolution?.includes('lokal') && (
+                  <View style={styles.noticeBanner}>
+                    <Icon name="info-circle" size={14} color="#2F6BFF" style={{ marginTop: 2 }} />
+                    <Text style={styles.noticeText}>{t('player.lokalWarning')}</Text>
+                  </View>
+                )}
+
+                <View style={{ marginVertical: 8 }}>
+                  <CommentSection contentId={data.episodeData?.animeDetail} contentType={'anime'} />
+                </View>
               </View>
-            </View>
-          </KeyboardAwareScrollView>
-        </View>
-      ))}
+            </KeyboardAwareScrollView>
+          </View>
+        ))}
 
       <NobarInviteSheet
         visible={inviteVisible}
@@ -2108,8 +2373,7 @@ function LoadingModal({
           <TouchableOpacity
             onPress={cancelLoading}
             style={{ position: 'absolute', top: 0, right: 0, zIndex: 9999, padding: 15 }}
-            hitSlop={20}
-          >
+            hitSlop={20}>
             <Icon name="close" size={28} color="red" />
           </TouchableOpacity>
           <ActivityIndicator size={28} />
@@ -2120,34 +2384,7 @@ function LoadingModal({
   );
 }
 
-function TimeInfo() {
-  const [time, setTime] = useState<string>();
-
-  const changeTime = useCallback(() => {
-    const currentDate = new Date();
-    const hours = currentDate.getHours();
-    const minutes = currentDate.getMinutes();
-    const newDate = `${hours < 10 ? '0' + hours : hours}:${minutes < 10 ? '0' + minutes : minutes}`;
-    if (time !== newDate) {
-      setTime(newDate);
-    }
-  }, [time]);
-
-  useFocusEffect(
-    useCallback(() => {
-      changeTime();
-      const interval = setInterval(changeTime, 1_000);
-      return () => {
-        clearInterval(interval);
-      };
-    }, [changeTime]),
-  );
-  return <Text style={{ color: '#dadada' }}>{time}</Text>;
-}
-
 function useStyles() {
-  const theme = useTheme();
-  const globalStyles = useGlobalStyles();
   const colorScheme = useColorScheme();
 
   return useMemo(
@@ -2166,10 +2403,10 @@ function useStyles() {
           flex: 0.15,
           minWidth: 300,
           minHeight: 80,
-          backgroundColor: colorScheme === 'dark' ? '#2A2A2A' : '#FFFFFF',
+          backgroundColor: colorScheme === 'dark' ? '#22252E' : '#FFFFFF',
           borderRadius: 12,
           borderWidth: 1,
-          borderColor: colorScheme === 'dark' ? '#404040' : '#E0E0E0',
+          borderColor: colorScheme === 'dark' ? '#22252E' : '#EEF0F4',
           alignItems: 'center',
           alignSelf: 'center',
           justifyContent: 'center',
@@ -2215,14 +2452,14 @@ function useStyles() {
         },
         mainTitle: {
           fontSize: 18,
-          fontWeight: '700',
-          letterSpacing: -0.3,
-          color: colorScheme === 'dark' ? '#FFFFFF' : '#111827',
+          fontWeight: '600',
+          letterSpacing: 0,
+          color: colorScheme === 'dark' ? '#F5F7FA' : '#08090C',
           marginBottom: 4,
         },
         epSubhead: {
           fontSize: 13,
-          color: colorScheme === 'dark' ? '#9CA3AF' : '#4B5563',
+          color: colorScheme === 'dark' ? '#A7AEBB' : '#4F5663',
           marginBottom: 8,
           fontWeight: '500',
         },
@@ -2237,15 +2474,15 @@ function useStyles() {
           flexDirection: 'row',
           alignItems: 'center',
           gap: 4,
-          backgroundColor: 'rgba(245, 158, 11, 0.15)',
+          backgroundColor: 'rgba(47, 107, 255, 0.15)',
           paddingHorizontal: 8,
           paddingVertical: 3,
           borderRadius: 6,
         },
         ratingText: {
-          color: '#F59E0B',
+          color: '#2F6BFF',
           fontSize: 12,
-          fontWeight: '700',
+          fontWeight: '600',
         },
         statusBadge: {
           paddingHorizontal: 8,
@@ -2255,39 +2492,39 @@ function useStyles() {
         statusBadgeText: {
           color: '#FFFFFF',
           fontSize: 11,
-          fontWeight: '700',
+          fontWeight: '600',
           textTransform: 'uppercase',
         },
         metaChip: {
           flexDirection: 'row',
           alignItems: 'center',
           gap: 4,
-          backgroundColor: colorScheme === 'dark' ? '#262626' : '#E5E7EB',
+          backgroundColor: colorScheme === 'dark' ? '#22252E' : '#DEE2E8',
           paddingHorizontal: 8,
           paddingVertical: 3,
           borderRadius: 6,
         },
         metaChipText: {
-          color: colorScheme === 'dark' ? '#D1D5DB' : '#374151',
+          color: colorScheme === 'dark' ? '#A7AEBB' : '#4F5663',
           fontSize: 11,
           fontWeight: '500',
         },
         resBadge: {
-          backgroundColor: 'rgba(59, 130, 246, 0.15)',
+          backgroundColor: 'rgba(47, 107, 255, 0.15)',
           paddingHorizontal: 8,
           paddingVertical: 3,
           borderRadius: 6,
         },
         resBadgeText: {
-          color: '#3B82F6',
+          color: '#2F6BFF',
           fontSize: 11,
-          fontWeight: '700',
+          fontWeight: '600',
         },
         actionBar: {
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-around',
-          backgroundColor: colorScheme === 'dark' ? '#171717' : '#F3F4F6',
+          backgroundColor: colorScheme === 'dark' ? '#0E1014' : '#FFFFFF',
           marginHorizontal: 16,
           marginTop: 10,
           marginBottom: 12,
@@ -2305,7 +2542,7 @@ function useStyles() {
           width: 38,
           height: 38,
           borderRadius: 19,
-          backgroundColor: colorScheme === 'dark' ? '#262626' : '#E5E7EB',
+          backgroundColor: colorScheme === 'dark' ? '#22252E' : '#DEE2E8',
           alignItems: 'center',
           justifyContent: 'center',
           marginBottom: 4,
@@ -2313,7 +2550,7 @@ function useStyles() {
         actionLabel: {
           fontSize: 11,
           fontWeight: '600',
-          color: colorScheme === 'dark' ? '#D1D5DB' : '#374151',
+          color: colorScheme === 'dark' ? '#A7AEBB' : '#4F5663',
           textAlign: 'center',
         },
         downloadBannerCard: {
@@ -2321,9 +2558,9 @@ function useStyles() {
           marginBottom: 12,
           padding: 12,
           borderRadius: 12,
-          backgroundColor: colorScheme === 'dark' ? '#121D33' : '#EFF6FF',
+          backgroundColor: colorScheme === 'dark' ? '#0E1014' : '#E7EDFF',
           borderWidth: 1,
-          borderColor: colorScheme === 'dark' ? '#1E3A8A' : '#BFDBFE',
+          borderColor: colorScheme === 'dark' ? '#22252E' : '#C7D7FF',
         },
         downloadBannerTopRow: {
           flexDirection: 'row',
@@ -2340,14 +2577,14 @@ function useStyles() {
         },
         downloadBannerTitle: {
           fontSize: 12.5,
-          fontWeight: '700',
-          color: colorScheme === 'dark' ? '#93C5FD' : '#1E40AF',
+          fontWeight: '600',
+          color: colorScheme === 'dark' ? '#7FB0FF' : '#1D4ED8',
         },
         downloadBannerJumpBtn: {
           flexDirection: 'row',
           alignItems: 'center',
           gap: 5,
-          backgroundColor: '#2563EB',
+          backgroundColor: '#1D4ED8',
           paddingHorizontal: 10,
           paddingVertical: 5,
           borderRadius: 8,
@@ -2355,7 +2592,7 @@ function useStyles() {
         downloadBannerJumpText: {
           color: '#FFFFFF',
           fontSize: 11,
-          fontWeight: '700',
+          fontWeight: '600',
         },
         downloadBannerItem: {
           marginBottom: 8,
@@ -2370,17 +2607,17 @@ function useStyles() {
           flex: 1,
           fontSize: 11.5,
           fontWeight: '600',
-          color: colorScheme === 'dark' ? '#E5E7EB' : '#1E293B',
+          color: colorScheme === 'dark' ? '#F5F7FA' : '#1E293B',
         },
         downloadBannerTrack: {
           height: 6,
           borderRadius: 3,
-          backgroundColor: colorScheme === 'dark' ? 'rgba(59, 130, 246, 0.25)' : '#DBEAFE',
+          backgroundColor: colorScheme === 'dark' ? 'rgba(47, 107, 255, 0.25)' : '#E7EDFF',
           overflow: 'hidden',
         },
         downloadBannerFill: {
           height: '100%',
-          backgroundColor: '#3B82F6',
+          backgroundColor: '#2F6BFF',
           borderRadius: 3,
         },
         downloadBannerStatsRow: {
@@ -2390,23 +2627,23 @@ function useStyles() {
         },
         downloadBannerPercent: {
           fontSize: 11,
-          fontWeight: '700',
-          color: '#3B82F6',
+          fontWeight: '600',
+          color: '#2F6BFF',
         },
         downloadBannerBytes: {
           fontSize: 11,
-          color: colorScheme === 'dark' ? '#9CA3AF' : '#64748B',
+          color: colorScheme === 'dark' ? '#A7AEBB' : '#6B7280',
         },
         downloadBannerMoreText: {
           fontSize: 11,
           fontWeight: '600',
-          color: colorScheme === 'dark' ? '#93C5FD' : '#2563EB',
+          color: colorScheme === 'dark' ? '#7FB0FF' : '#1D4ED8',
           marginBottom: 4,
         },
         downloadBannerHint: {
           fontSize: 11,
           lineHeight: 15,
-          color: colorScheme === 'dark' ? '#93C5FD' : '#1D4ED8',
+          color: colorScheme === 'dark' ? '#7FB0FF' : '#1D4ED8',
           opacity: 0.9,
         },
         offlineReadyCard: {
@@ -2415,7 +2652,7 @@ function useStyles() {
           paddingHorizontal: 12,
           paddingVertical: 10,
           borderRadius: 12,
-          backgroundColor: colorScheme === 'dark' ? '#0F241D' : '#ECFDF5',
+          backgroundColor: colorScheme === 'dark' ? '#0F241D' : '#D1FAE5',
           borderWidth: 1,
           borderColor: colorScheme === 'dark' ? '#065F46' : '#A7F3D0',
           flexDirection: 'row',
@@ -2431,7 +2668,7 @@ function useStyles() {
         },
         offlineReadyTitle: {
           fontSize: 12,
-          fontWeight: '700',
+          fontWeight: '600',
           color: colorScheme === 'dark' ? '#6EE7B7' : '#065F46',
         },
         offlineReadySub: {
@@ -2456,7 +2693,7 @@ function useStyles() {
         offlineReadyPlayText: {
           color: '#FFFFFF',
           fontSize: 11,
-          fontWeight: '700',
+          fontWeight: '600',
         },
         offlineReadyListBtn: {
           paddingHorizontal: 8,
@@ -2473,23 +2710,42 @@ function useStyles() {
         qualityStrip: {
           flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'space-between',
-          backgroundColor: colorScheme === 'dark' ? '#1F1F1F' : '#F3F4F6',
+          backgroundColor: colorScheme === 'dark' ? '#0E1014' : '#FFFFFF',
           marginHorizontal: 16,
           marginBottom: 12,
           paddingHorizontal: 12,
-          paddingVertical: 6,
-          borderRadius: 10,
+          paddingVertical: 9,
+          borderRadius: 12,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: colorScheme === 'dark' ? '#22252E' : '#E2E6EE',
         },
         qualityLeft: {
           flexDirection: 'row',
           alignItems: 'center',
           gap: 6,
+          marginRight: 10,
         },
         qualityLabel: {
           fontSize: 12,
           fontWeight: '600',
-          color: colorScheme === 'dark' ? '#D1D5DB' : '#374151',
+          color: colorScheme === 'dark' ? '#A7AEBB' : '#4F5663',
+        },
+        qualityChips: {
+          alignItems: 'center',
+          gap: 7,
+          paddingRight: 4,
+        },
+        qualityChip: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingHorizontal: 11,
+          paddingVertical: 6,
+          borderRadius: 999,
+          borderWidth: 1,
+        },
+        qualityChipText: {
+          fontSize: 12,
+          fontWeight: '700',
         },
         dropdownWrap: {
           minWidth: 120,
@@ -2500,18 +2756,18 @@ function useStyles() {
           paddingVertical: 6,
           borderRadius: 8,
           borderWidth: StyleSheet.hairlineWidth,
-          borderColor: colorScheme === 'dark' ? '#404040' : '#E0E0E0',
+          borderColor: colorScheme === 'dark' ? '#22252E' : '#EEF0F4',
         },
         dropdownContainerStyle: {
           width: 160,
           borderRadius: 8,
           backgroundColor: colorScheme === 'dark' ? '#2B2B2B' : '#FFFFFF',
           borderWidth: StyleSheet.hairlineWidth,
-          borderColor: colorScheme === 'dark' ? '#404040' : '#E0E0E0',
+          borderColor: colorScheme === 'dark' ? '#22252E' : '#EEF0F4',
           elevation: 5,
         },
         dropdownItemTextStyle: {
-          color: colorScheme === 'dark' ? '#FFFFFF' : '#111827',
+          color: colorScheme === 'dark' ? '#F5F7FA' : '#08090C',
           fontSize: 13,
         },
         dropdownItemContainerStyle: {
@@ -2519,7 +2775,7 @@ function useStyles() {
           backgroundColor: colorScheme === 'dark' ? '#2B2B2B' : '#FFFFFF',
         },
         dropdownSelectedTextStyle: {
-          color: colorScheme === 'dark' ? '#FFFFFF' : '#111827',
+          color: colorScheme === 'dark' ? '#F5F7FA' : '#08090C',
           fontSize: 12,
           fontWeight: '600',
         },
@@ -2535,11 +2791,11 @@ function useStyles() {
         },
         epSectionTitle: {
           fontSize: 14,
-          fontWeight: '700',
-          color: colorScheme === 'dark' ? '#FFFFFF' : '#111827',
+          fontWeight: '600',
+          color: colorScheme === 'dark' ? '#F5F7FA' : '#08090C',
         },
         epCountBadge: {
-          backgroundColor: colorScheme === 'dark' ? '#262626' : '#E5E7EB',
+          backgroundColor: colorScheme === 'dark' ? '#22252E' : '#DEE2E8',
           paddingHorizontal: 6,
           paddingVertical: 2,
           borderRadius: 10,
@@ -2547,7 +2803,7 @@ function useStyles() {
         epCountText: {
           fontSize: 11,
           fontWeight: '600',
-          color: colorScheme === 'dark' ? '#9CA3AF' : '#4B5563',
+          color: colorScheme === 'dark' ? '#A7AEBB' : '#4F5663',
         },
         epNavGroup: {
           flexDirection: 'row',
@@ -2557,7 +2813,7 @@ function useStyles() {
           flexDirection: 'row',
           alignItems: 'center',
           gap: 4,
-          backgroundColor: colorScheme === 'dark' ? '#262626' : '#E5E7EB',
+          backgroundColor: colorScheme === 'dark' ? '#22252E' : '#DEE2E8',
           paddingHorizontal: 10,
           paddingVertical: 5,
           borderRadius: 8,
@@ -2565,21 +2821,21 @@ function useStyles() {
         epNavBtnText: {
           fontSize: 11,
           fontWeight: '600',
-          color: colorScheme === 'dark' ? '#FFFFFF' : '#111827',
+          color: colorScheme === 'dark' ? '#F5F7FA' : '#08090C',
         },
         synopsisCard: {
-          backgroundColor: colorScheme === 'dark' ? '#171717' : '#F9FAFB',
+          backgroundColor: colorScheme === 'dark' ? '#0E1014' : '#F9FAFB',
           marginHorizontal: 16,
           padding: 14,
           borderRadius: 14,
           marginBottom: 12,
           borderWidth: StyleSheet.hairlineWidth,
-          borderColor: colorScheme === 'dark' ? '#262626' : '#E5E7EB',
+          borderColor: colorScheme === 'dark' ? '#22252E' : '#DEE2E8',
         },
         synopsisHeader: {
           fontSize: 12,
-          fontWeight: '700',
-          color: colorScheme === 'dark' ? '#9CA3AF' : '#6B7280',
+          fontWeight: '600',
+          color: colorScheme === 'dark' ? '#A7AEBB' : '#6B7280',
           textTransform: 'uppercase',
           letterSpacing: 0.5,
           marginBottom: 6,
@@ -2587,7 +2843,7 @@ function useStyles() {
         synopsisBody: {
           fontSize: 13,
           lineHeight: 20,
-          color: colorScheme === 'dark' ? '#D1D5DB' : '#374151',
+          color: colorScheme === 'dark' ? '#A7AEBB' : '#4F5663',
         },
         expandBtn: {
           alignSelf: 'flex-start',
@@ -2599,7 +2855,7 @@ function useStyles() {
         expandBtnText: {
           fontSize: 12,
           fontWeight: '600',
-          color: '#3B82F6',
+          color: '#2F6BFF',
         },
         genreWrap: {
           flexDirection: 'row',
@@ -2608,14 +2864,14 @@ function useStyles() {
           marginTop: 10,
         },
         genrePill: {
-          backgroundColor: colorScheme === 'dark' ? '#262626' : '#E5E7EB',
+          backgroundColor: colorScheme === 'dark' ? '#22252E' : '#DEE2E8',
           paddingHorizontal: 8,
           paddingVertical: 4,
           borderRadius: 6,
         },
         genrePillText: {
           fontSize: 11,
-          color: colorScheme === 'dark' ? '#9CA3AF' : '#4B5563',
+          color: colorScheme === 'dark' ? '#A7AEBB' : '#4F5663',
           fontWeight: '500',
         },
         noticeBanner: {
@@ -2626,14 +2882,14 @@ function useStyles() {
           flexDirection: 'row',
           gap: 8,
           alignItems: 'flex-start',
-          backgroundColor: colorScheme === 'dark' ? '#252014' : '#FFFBEB',
+          backgroundColor: colorScheme === 'dark' ? '#0E1014' : '#E7EDFF',
           borderWidth: StyleSheet.hairlineWidth,
-          borderColor: colorScheme === 'dark' ? '#453818' : '#FDE68A',
+          borderColor: colorScheme === 'dark' ? '#22252E' : '#C7D7FF',
         },
         noticeText: {
           fontSize: 12,
           lineHeight: 17,
-          color: colorScheme === 'dark' ? '#FDE68A' : '#92400E',
+          color: colorScheme === 'dark' ? '#C7D7FF' : '#92400E',
           flex: 1,
         },
         nobarTabBar: {
@@ -2641,9 +2897,9 @@ function useStyles() {
           paddingHorizontal: 12,
           paddingVertical: 8,
           gap: 8,
-          backgroundColor: colorScheme === 'dark' ? '#141416' : '#f3f4f6',
+          backgroundColor: colorScheme === 'dark' ? '#050608' : '#F7F8FA',
           borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: colorScheme === 'dark' ? '#27272a' : '#e5e7eb',
+          borderBottomColor: colorScheme === 'dark' ? '#27272a' : '#DEE2E8',
         },
         nobarTabBtn: {
           flex: 1,
@@ -2653,21 +2909,21 @@ function useStyles() {
           gap: 6,
           paddingVertical: 8,
           borderRadius: 10,
-          backgroundColor: colorScheme === 'dark' ? '#1f1f23' : '#e5e7eb',
+          backgroundColor: colorScheme === 'dark' ? '#16181F' : '#DEE2E8',
         },
         nobarTabBtnActive: {
-          backgroundColor: '#6366f1',
+          backgroundColor: '#2F6BFF',
         },
         nobarTabText: {
           fontSize: 12.5,
-          fontWeight: '700',
-          color: colorScheme === 'dark' ? '#9CA3AF' : '#4B5563',
+          fontWeight: '600',
+          color: colorScheme === 'dark' ? '#A7AEBB' : '#4F5663',
         },
         nobarTabTextActive: {
           color: '#FFFFFF',
         },
       }),
-    [colorScheme, globalStyles.text.color, theme],
+    [colorScheme],
   );
 }
 export default memo(Video);

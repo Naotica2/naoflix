@@ -85,10 +85,7 @@ export function LevelProvider({ children }: { children: React.ReactNode }) {
         .update({ total_exp: pending.totalExp, level: pending.level })
         .eq('id', uid);
       if (!error) {
-        lastRemoteSyncedExpRef.current = Math.max(
-          lastRemoteSyncedExpRef.current,
-          pending.totalExp,
-        );
+        lastRemoteSyncedExpRef.current = Math.max(lastRemoteSyncedExpRef.current, pending.totalExp);
       } else {
         // Retain pending payload if another sync isn't already newer
         if (!pendingExpRef.current) {

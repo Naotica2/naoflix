@@ -18,7 +18,8 @@ import { useAuth } from '../../misc/AuthContext';
 import { tSync, useLanguage } from '../../misc/LanguageContext';
 import { WatchPartyParticipant } from '../../hooks/useWatchParty';
 
-const EMOJI_RE = /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F900}-\u{1F9FF}\u{200D}\u{20E3}\u{E0020}-\u{E007F}]/u;
+const EMOJI_RE =
+  /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F1E0}-\u{1F1FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{FE00}-\u{FE0F}\u{1F900}-\u{1F9FF}\u{200D}\u{20E3}\u{E0020}-\u{E007F}]/u;
 function isEmojiOnly(text: string): boolean {
   return EMOJI_RE.test(text) && text.replace(EMOJI_RE, '').trim().length === 0;
 }
@@ -73,7 +74,11 @@ export default function NobarChatSection({
     const newMsg: ChatMessage = {
       id: Math.random().toString(),
       senderId: user?.id,
-      sender: profile?.display_name || profile?.username || user?.user_metadata?.username || t('common.guest'),
+      sender:
+        profile?.display_name ||
+        profile?.username ||
+        user?.user_metadata?.username ||
+        t('common.guest'),
       text: inputText.trim(),
       replyTo: replyingTo
         ? {
@@ -132,7 +137,8 @@ export default function NobarChatSection({
     if (item.isSystem) {
       return (
         <View style={styles.systemBubble}>
-          <Text style={{ color: isDark ? '#ffd700' : '#d97706', fontSize: 12, fontStyle: 'italic' }}>
+          <Text
+            style={{ color: isDark ? '#ffd700' : '#1D4ED8', fontSize: 12, fontStyle: 'italic' }}>
             {item.text}
           </Text>
         </View>
@@ -143,7 +149,8 @@ export default function NobarChatSection({
     const emojiOnly = isEmojiOnly(item.text);
     const participant = participants.find(p => p.id === item.senderId);
     const prevMsg = index > 0 ? chatMessages[index - 1] : null;
-    const showAvatar = !isMe && (!prevMsg || prevMsg.senderId !== item.senderId || prevMsg.isSystem);
+    const showAvatar =
+      !isMe && (!prevMsg || prevMsg.senderId !== item.senderId || prevMsg.isSystem);
 
     return (
       <View style={[styles.messageRow, isMe ? styles.messageRowMe : styles.messageRowThem]}>
@@ -158,10 +165,14 @@ export default function NobarChatSection({
                     style={[
                       styles.miniAvatar,
                       styles.miniAvatarPlaceholder,
-                      { backgroundColor: isDark ? '#333' : '#ddd' },
-                    ]}
-                  >
-                    <Text style={{ color: isDark ? '#aaa' : '#666', fontSize: 11, fontWeight: '700' }}>
+                      { backgroundColor: isDark ? '#22252E' : '#DEE2E8' },
+                    ]}>
+                    <Text
+                      style={{
+                        color: isDark ? '#A7AEBB' : '#4F5663',
+                        fontSize: 11,
+                        fontWeight: '600',
+                      }}>
                       {(item.sender || '?').charAt(0).toUpperCase()}
                     </Text>
                   </View>
@@ -186,14 +197,21 @@ export default function NobarChatSection({
           style={[
             styles.messageBubble,
             isMe
-              ? { backgroundColor: '#3b82f6', borderBottomRightRadius: 4 }
-              : { backgroundColor: isDark ? '#1c1c1e' : '#e5e7eb', borderBottomLeftRadius: 4 },
-            emojiOnly && { backgroundColor: 'transparent', paddingHorizontal: 0, paddingVertical: 0 },
-          ]}
-        >
+              ? { backgroundColor: '#2F6BFF', borderBottomRightRadius: 4 }
+              : { backgroundColor: isDark ? '#0E1014' : '#DEE2E8', borderBottomLeftRadius: 4 },
+            emojiOnly && {
+              backgroundColor: 'transparent',
+              paddingHorizontal: 0,
+              paddingVertical: 0,
+            },
+          ]}>
           {!isMe && !emojiOnly && showAvatar && (
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 2 }}>
-              <Text style={[styles.senderName, { color: isDark ? '#a78bfa' : '#6d28d9', marginBottom: 0 }]}>
+              <Text
+                style={[
+                  styles.senderName,
+                  { color: isDark ? '#a78bfa' : '#6d28d9', marginBottom: 0 },
+                ]}>
                 {item.sender}
               </Text>
             </View>
@@ -210,15 +228,18 @@ export default function NobarChatSection({
                       ? 'rgba(255,255,255,0.05)'
                       : 'rgba(0,0,0,0.05)',
                 },
-              ]}
-            >
-              <Text style={[styles.replyUser, { color: isMe ? 'rgba(255,255,255,0.8)' : '#3b82f6' }]} numberOfLines={1}>
+              ]}>
+              <Text
+                style={[styles.replyUser, { color: isMe ? 'rgba(255,255,255,0.8)' : '#2F6BFF' }]}
+                numberOfLines={1}>
                 {item.replyTo.sender}
               </Text>
               <Text
-                style={[styles.replyText, { color: isMe ? 'rgba(255,255,255,0.7)' : isDark ? '#999' : '#555' }]}
-                numberOfLines={1}
-              >
+                style={[
+                  styles.replyText,
+                  { color: isMe ? 'rgba(255,255,255,0.7)' : isDark ? '#7F8796' : '#6B7280' },
+                ]}
+                numberOfLines={1}>
                 {item.replyTo.text}
               </Text>
             </View>
@@ -228,32 +249,39 @@ export default function NobarChatSection({
             <Text
               style={[
                 styles.messageText,
-                { color: isMe ? '#fff' : isDark ? '#f0f0f0' : '#111' },
+                { color: isMe ? '#fff' : isDark ? '#EEF0F4' : '#08090C' },
                 { fontSize: 40, lineHeight: 48 },
-              ]}
-            >
+              ]}>
               {item.text}
             </Text>
           ) : (
-            <Text style={[styles.messageText, { color: isMe ? '#fff' : isDark ? '#f0f0f0' : '#111' }]}>
-              {item.text.split(/(https?:\/\/[^\s]+|(?:naoflix|aniflix):\/\/[^\s]+)/g).map((part, i) => {
-                if (part.match(/^(?:https?:\/\/|(?:naoflix|aniflix):\/\/)[^\s]+/)) {
-                  return (
-                    <Text
-                      key={i}
-                      style={{ textDecorationLine: 'underline', color: isMe ? '#e0e0e0' : '#3b82f6' }}
-                      onPress={() => {
-                        Linking.openURL(part).catch(() =>
-                          ToastAndroid.show(tSync('common.cannotOpenLink'), ToastAndroid.SHORT),
-                        );
-                      }}
-                    >
-                      {part}
-                    </Text>
-                  );
-                }
-                return <Text key={i}>{part}</Text>;
-              })}
+            <Text
+              style={[
+                styles.messageText,
+                { color: isMe ? '#fff' : isDark ? '#EEF0F4' : '#08090C' },
+              ]}>
+              {item.text
+                .split(/(https?:\/\/[^\s]+|(?:naoflix|aniflix):\/\/[^\s]+)/g)
+                .map((part, i) => {
+                  if (part.match(/^(?:https?:\/\/|(?:naoflix|aniflix):\/\/)[^\s]+/)) {
+                    return (
+                      <Text
+                        key={i}
+                        style={{
+                          textDecorationLine: 'underline',
+                          color: isMe ? '#AAAAAA' : '#2F6BFF',
+                        }}
+                        onPress={() => {
+                          Linking.openURL(part).catch(() =>
+                            ToastAndroid.show(tSync('common.cannotOpenLink'), ToastAndroid.SHORT),
+                          );
+                        }}>
+                        {part}
+                      </Text>
+                    );
+                  }
+                  return <Text key={i}>{part}</Text>;
+                })}
             </Text>
           )}
         </TouchableOpacity>
@@ -262,27 +290,18 @@ export default function NobarChatSection({
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: isDark ? '#0f0f0f' : '#fafafa' }]}>
+    <View style={[styles.container, { backgroundColor: isDark ? '#050608' : '#F7F8FA' }]}>
       <View
-        style={[
-          styles.participantHeader,
-          { borderBottomColor: isDark ? '#27272a' : '#e5e7eb' },
-        ]}
-      >
+        style={[styles.participantHeader, { borderBottomColor: isDark ? '#22252E' : '#DEE2E8' }]}>
         <View style={styles.headerTopRow}>
           <View style={styles.headerLeftGroup}>
-            <MaterialIcons name="groups" size={18} color={isDark ? '#fff' : '#000'} />
-            <Text style={[styles.roomCodeText, { color: isDark ? '#fff' : '#000' }]}>
+            <MaterialIcons name="groups" size={18} color={isDark ? '#F5F7FA' : '#08090C'} />
+            <Text style={[styles.roomCodeText, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
               {roomId}
             </Text>
-            <View
-              style={[
-                styles.countPill,
-                { backgroundColor: isDark ? '#27272a' : '#e5e7eb' },
-              ]}
-            >
-              <Icon name="user" size={10} color={isDark ? '#d4d4d8' : '#4b5563'} />
-              <Text style={[styles.countPillText, { color: isDark ? '#d4d4d8' : '#4b5563' }]}>
+            <View style={[styles.countPill, { backgroundColor: isDark ? '#22252E' : '#DEE2E8' }]}>
+              <Icon name="user" size={10} color={isDark ? '#A7AEBB' : '#4F5663'} />
+              <Text style={[styles.countPillText, { color: isDark ? '#A7AEBB' : '#4F5663' }]}>
                 {t('nobar.participantsCount', { count: participants.length })}
               </Text>
             </View>
@@ -290,7 +309,10 @@ export default function NobarChatSection({
 
           <View style={styles.headerActions}>
             {isHost && onInvitePress && (
-              <TouchableOpacity onPress={onInvitePress} style={styles.inviteBtn} activeOpacity={0.8}>
+              <TouchableOpacity
+                onPress={onInvitePress}
+                style={styles.inviteBtn}
+                activeOpacity={0.8}>
                 <Icon name="user-plus" size={12} color="#fff" />
                 <Text style={styles.inviteBtnText}>{t('nobar.inviteFriendsBtn')}</Text>
               </TouchableOpacity>
@@ -305,8 +327,7 @@ export default function NobarChatSection({
                     borderColor: isDark ? 'rgba(239, 68, 68, 0.45)' : '#fca5a5',
                   },
                 ]}
-                activeOpacity={0.8}
-              >
+                activeOpacity={0.8}>
                 <MaterialIcons name="exit-to-app" size={13} color="#ef4444" />
                 <Text style={styles.leaveBtnText}>
                   {isHost ? t('nobar.closeRoomBtnShort') : t('nobar.leaveBtnShort')}
@@ -328,9 +349,8 @@ export default function NobarChatSection({
               <View
                 style={[
                   styles.participantChip,
-                  { backgroundColor: isDark ? '#18181b' : '#f3f4f6' },
-                ]}
-              >
+                  { backgroundColor: isDark ? '#0E1014' : '#FFFFFF' },
+                ]}>
                 {item.avatar_url ? (
                   <Image source={{ uri: item.avatar_url }} style={styles.avatar} />
                 ) : (
@@ -341,9 +361,8 @@ export default function NobarChatSection({
                   </View>
                 )}
                 <Text
-                  style={[styles.participantName, { color: isDark ? '#e4e4e7' : '#1f2937' }]}
-                  numberOfLines={1}
-                >
+                  style={[styles.participantName, { color: isDark ? '#F5F7FA' : '#08090C' }]}
+                  numberOfLines={1}>
                   {item.username}
                 </Text>
                 {item.isHost && (
@@ -357,7 +376,7 @@ export default function NobarChatSection({
         )}
 
         {!isHost && (
-          <Text style={[styles.syncNoteText, { color: isDark ? '#9ca3af' : '#6b7280' }]}>
+          <Text style={[styles.syncNoteText, { color: isDark ? '#A7AEBB' : '#4F5663' }]}>
             {t('nobar.hostSyncNote')}
           </Text>
         )}
@@ -377,7 +396,7 @@ export default function NobarChatSection({
           }
         }}
         ListEmptyComponent={
-          <Text style={[styles.emptyChatText, { color: isDark ? '#71717a' : '#9ca3af' }]}>
+          <Text style={[styles.emptyChatText, { color: isDark ? '#7F8796' : '#6B7280' }]}>
             {t('nobar.emptyChat')}
           </Text>
         }
@@ -389,21 +408,22 @@ export default function NobarChatSection({
           style={[
             styles.replyBanner,
             {
-              backgroundColor: isDark ? '#1a1a1a' : '#f5f5f5',
-              borderTopColor: isDark ? '#222' : '#e0e0e0',
+              backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+              borderTopColor: isDark ? '#22252E' : '#EEF0F4',
             },
-          ]}
-        >
+          ]}>
           <View style={styles.replyBannerContent}>
-            <Text style={[styles.replyUser, { color: '#3b82f6' }]}>
+            <Text style={[styles.replyUser, { color: '#2F6BFF' }]}>
               {t('comments.replyingTo', { username: replyingTo.sender })}
             </Text>
-            <Text style={[styles.replyText, { color: isDark ? '#aaa' : '#555' }]} numberOfLines={1}>
+            <Text
+              style={[styles.replyText, { color: isDark ? '#A7AEBB' : '#6B7280' }]}
+              numberOfLines={1}>
               {replyingTo.text}
             </Text>
           </View>
           <TouchableOpacity style={styles.closeReplyBtn} onPress={() => setReplyingTo(null)}>
-            <MaterialIcons name="close" size={20} color={isDark ? '#888' : '#666'} />
+            <MaterialIcons name="close" size={20} color={isDark ? '#A7AEBB' : '#4F5663'} />
           </TouchableOpacity>
         </View>
       )}
@@ -412,20 +432,22 @@ export default function NobarChatSection({
         style={[
           styles.inputContainer,
           {
-            backgroundColor: isDark ? '#1a1a1a' : '#fff',
-            borderTopColor: isDark ? '#27272a' : '#eee',
+            backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+            borderTopColor: isDark ? '#22252E' : '#DEE2E8',
             borderTopWidth: 1,
             paddingBottom: Math.max(insets.bottom, 10),
           },
-        ]}
-      >
+        ]}>
         <TextInput
           style={[
             styles.input,
-            { color: isDark ? '#fff' : '#111', backgroundColor: isDark ? '#1c1c1e' : '#f3f4f6' },
+            {
+              color: isDark ? '#F5F7FA' : '#08090C',
+              backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+            },
           ]}
           placeholder={t('nobar.chatPlaceholder')}
-          placeholderTextColor={isDark ? '#666' : '#999'}
+          placeholderTextColor={isDark ? '#7F8796' : '#6B7280'}
           value={inputText}
           onChangeText={setInputText}
           multiline
@@ -434,8 +456,7 @@ export default function NobarChatSection({
         <TouchableOpacity
           style={[styles.sendBtn, inputText.trim() ? styles.sendBtnActive : { opacity: 0.4 }]}
           disabled={!inputText.trim()}
-          onPress={sendMessage}
-        >
+          onPress={sendMessage}>
           <MaterialIcons name="send" size={20} color="#fff" />
         </TouchableOpacity>
       </View>
@@ -463,7 +484,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   roomCodeText: {
-    fontWeight: '800',
+    fontWeight: '600',
     fontSize: 14,
     letterSpacing: 0.4,
   },
@@ -477,7 +498,7 @@ const styles = StyleSheet.create({
   },
   countPillText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   headerActions: {
     flexDirection: 'row',
@@ -487,7 +508,7 @@ const styles = StyleSheet.create({
   inviteBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#6366f1',
+    backgroundColor: '#2F6BFF',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 10,
@@ -496,7 +517,7 @@ const styles = StyleSheet.create({
   inviteBtnText: {
     color: '#fff',
     fontSize: 11.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   leaveBtn: {
     flexDirection: 'row',
@@ -510,7 +531,7 @@ const styles = StyleSheet.create({
   leaveBtnText: {
     color: '#ef4444',
     fontSize: 11.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   participantChip: {
     flexDirection: 'row',
@@ -526,7 +547,7 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#6366f1',
+    backgroundColor: '#2F6BFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -537,7 +558,7 @@ const styles = StyleSheet.create({
     maxWidth: 90,
   },
   hostBadge: {
-    backgroundColor: '#6366f1',
+    backgroundColor: '#2F6BFF',
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: 4,
@@ -545,7 +566,7 @@ const styles = StyleSheet.create({
   hostBadgeText: {
     color: '#fff',
     fontSize: 9,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   syncNoteText: {
     fontSize: 11,
@@ -577,7 +598,7 @@ const styles = StyleSheet.create({
   },
   systemBubble: { backgroundColor: 'transparent', alignSelf: 'center', marginVertical: 4 },
 
-  senderName: { fontSize: 11, fontWeight: '700', marginBottom: 2 },
+  senderName: { fontSize: 11, fontWeight: '600', marginBottom: 2 },
   messageText: { fontSize: 15, lineHeight: 20 },
 
   replyBanner: {
@@ -587,7 +608,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderTopWidth: 1,
   },
-  replyBannerContent: { flex: 1, borderLeftWidth: 3, borderLeftColor: '#3b82f6', paddingLeft: 8 },
+  replyBannerContent: { flex: 1, borderLeftWidth: 3, borderLeftColor: '#2F6BFF', paddingLeft: 8 },
   closeReplyBtn: { padding: 4 },
   replyBox: {
     marginBottom: 6,
@@ -622,7 +643,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sendBtnActive: { backgroundColor: '#3b82f6' },
+  sendBtnActive: { backgroundColor: '#2F6BFF' },
 
   overlayContainer: {
     position: 'absolute',

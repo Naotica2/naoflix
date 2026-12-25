@@ -1,5 +1,3 @@
-import URL from 'url';
-
 import { HistoryItemKey } from '../types/databaseTarget';
 import { HistoryAdditionalData, HistoryJSON } from '../types/historyJSON';
 import { DatabaseManager } from './DatabaseManager';
@@ -14,11 +12,7 @@ const lastCloudHintByKey = new Map<string, { sig: string; sentAt: number }>();
 const CLOUD_HINT_TTL_MS = 180_000;
 
 async function setHistory(
-  targetData:
-    | RootStackNavigator['Video']['data']
-    | ComicsReading
-    | KomikuReading
-    | NovelReading,
+  targetData: RootStackNavigator['Video']['data'] | ComicsReading | KomikuReading | NovelReading,
   link: string,
   skipUpdateDate = false,
   additionalData: Partial<HistoryAdditionalData> | {} = {},
@@ -33,23 +27,14 @@ async function setHistory(
     title = targetData.title;
   } else {
     const safeTitle = (targetData as any)?.title || '';
-    const episodeIndex = safeTitle
-      .toLowerCase()
-      .lastIndexOf(isComics ? 'chapter' : 'episode');
-    
+    const episodeIndex = safeTitle.toLowerCase().lastIndexOf(isComics ? 'chapter' : 'episode');
+
     if (isComics && episodeIndex < 0 && 'chapter' in targetData && (targetData as any).chapter) {
       episode = (targetData as any).chapter;
       title = safeTitle.trim();
     } else {
-      episode =
-        episodeIndex < 0
-          ? null
-          : safeTitle.slice(episodeIndex).trim();
-      title = (
-        episodeIndex >= 0
-          ? safeTitle.slice(0, episodeIndex)
-          : safeTitle
-      ).trim();
+      episode = episodeIndex < 0 ? null : safeTitle.slice(episodeIndex).trim();
+      title = (episodeIndex >= 0 ? safeTitle.slice(0, episodeIndex) : safeTitle).trim();
     }
   }
 
@@ -75,7 +60,9 @@ async function setHistory(
 
   let keyOrder: HistoryItemKey[] = [];
   try {
-    const parsedOrder = JSON.parse((await DatabaseManager.get('historyKeyCollectionsOrder')) ?? '[]');
+    const parsedOrder = JSON.parse(
+      (await DatabaseManager.get('historyKeyCollectionsOrder')) ?? '[]',
+    );
     if (Array.isArray(parsedOrder)) keyOrder = parsedOrder;
   } catch {}
   const isDataExist = await DatabaseManager.get(dataKey);
@@ -109,7 +96,8 @@ async function setHistory(
     } else if ((targetData as any).coverImage) {
       finalThumbnailUrl = (targetData as any).coverImage;
     } else {
-      finalThumbnailUrl = (targetData as any).thumbnailUrl || ((targetData as any).comicImages?.[0]) || '';
+      finalThumbnailUrl =
+        (targetData as any).thumbnailUrl || (targetData as any).comicImages?.[0] || '';
     }
   }
 
@@ -127,10 +115,7 @@ async function setHistory(
   if (orderChanged) {
     DatabaseManager.set('historyKeyCollectionsOrder', JSON.stringify(keyOrder));
   }
-  DatabaseManager.set(
-    dataKey,
-    JSON.stringify(fullPayload),
-  );
+  DatabaseManager.set(dataKey, JSON.stringify(fullPayload));
 
   const cloudHintSig = `${fullPayload.title}\0${fullPayload.episode ?? ''}\0${fullPayload.thumbnailUrl}\0${fullPayload.link}\0${Boolean(fullPayload.isMovie)}\0${Boolean(fullPayload.isComics)}`;
   const prevHint = lastCloudHintByKey.get(dataKey);

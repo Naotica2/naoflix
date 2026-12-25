@@ -1,11 +1,6 @@
 export const __ALIAS = 'shinigami';
 
-import {
-  ComicsDetail,
-  ComicsReading,
-  ComicsSearch,
-  LatestComicsRelease,
-} from './comicsv2';
+import { ComicsDetail, ComicsReading, ComicsSearch, LatestComicsRelease } from './comicsv2';
 
 const SHINIGAMI_API = 'https://api.shinigami.io';
 const SHINIGAMI_ORIGIN = 'https://s1.shinigami.mx';
@@ -25,7 +20,8 @@ async function apiRequest(path: string, signal?: AbortSignal): Promise<ApiRespon
   try {
     const res = await fetch(`${SHINIGAMI_API}${path}`, {
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+        'User-Agent':
+          'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
         Accept: 'application/json',
         Origin: SHINIGAMI_ORIGIN,
         Referer: `${SHINIGAMI_ORIGIN}/`,
@@ -79,10 +75,7 @@ export async function getPopularComicsReleases(
   signal?: AbortSignal,
 ): Promise<LatestComicsRelease[]> {
   const cursor = page > 1 ? `&cursor=${(page - 1) * PAGE_LIMIT}` : '';
-  const data = await apiGet(
-    `/v1/manga/top?filter=daily&limit=${PAGE_LIMIT}${cursor}`,
-    signal,
-  );
+  const data = await apiGet(`/v1/manga/top?filter=daily&limit=${PAGE_LIMIT}${cursor}`, signal);
   if (!Array.isArray(data)) return [];
 
   return data.map(mapMangaItem);
@@ -140,9 +133,11 @@ export async function getComicsDetail(
   return {
     title: detailData.title || '',
     indonesianTitle: detailData.alternative_title || '',
-    type: (detailData.taxonomy?.Format?.[0]?.name || 'Manhwa') as 'Manga' | 'Manhwa' | 'Manhua' | 'Data tidak tersedia',
+    type: (detailData.taxonomy?.Format?.[0]?.name || 'Manhwa') as
+      'Manga' | 'Manhwa' | 'Manhua' | 'Data tidak tersedia',
     author: detailData.taxonomy?.Author?.[0]?.name || 'Unknown',
-    status: detailData.status === 1 ? 'Ongoing' : detailData.status === 2 ? 'End' : 'Data tidak tersedia',
+    status:
+      detailData.status === 1 ? 'Ongoing' : detailData.status === 2 ? 'End' : 'Data tidak tersedia',
     minAge: '',
     concept: '',
     readingDirection: '',
@@ -237,8 +232,7 @@ export async function getComicsReading(
           prevChapter = chapters[currentIdx + 1].chapterUrl;
         }
       }
-    } catch (e) {
-    }
+    } catch (e) {}
   }
 
   return {

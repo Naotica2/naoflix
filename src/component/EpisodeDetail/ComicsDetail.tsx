@@ -1,28 +1,11 @@
 import Icon from '@react-native-vector-icons/fontawesome';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { FlashList, FlashListRef } from '@shopify/flash-list';
-import { RecyclerViewProps } from '@shopify/flash-list/dist/recyclerview/RecyclerViewProps';
-import { LinearGradient } from 'expo-linear-gradient';
+import { FlashList } from '@shopify/flash-list';
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-  StyleSheet,
-  Text,
-  ToastAndroid,
-  TouchableOpacity,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-} from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { Button, Divider, Searchbar, Surface, useTheme } from 'react-native-paper';
-import Reanimated, {
-  interpolate,
-  useAnimatedRef,
-  useAnimatedStyle,
-  useScrollOffset,
-} from 'react-native-reanimated';
+import { StyleSheet, Text, ToastAndroid, TouchableOpacity, View } from 'react-native';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import useGlobalStyles from '../../assets/style';
 import { HistoryItemKey } from '../../types/databaseTarget';
 import { HistoryJSON } from '../../types/historyJSON';
 import { RootStackNavigator } from '../../types/navigation';
@@ -33,51 +16,28 @@ import { __ALIAS as KomikuAlias, KomikuDetail } from '../../utils/scrapers/komik
 import { __ALIAS as MynimekuAlias } from '../../utils/scrapers/mynimeku';
 import { __ALIAS as ShinigamiAlias } from '../../utils/scrapers/shinigami';
 import controlWatchLater from '../../utils/watchLaterControl';
-import ImageLoading from '../misc/ImageLoading';
 import cleanSynopsis from '../../utils/cleanSynopsis';
 import { tSync, useLanguage } from '../../misc/LanguageContext';
 import { normalizeMediaKey } from '../../types/forum';
 import MediaForumSection from '../Forum/MediaForumSection';
-
-type RecyclerViewType = (
-  props: RecyclerViewProps<KomikuDetail['chapters'][0] | ComicsDetailTypeData['chapters'][0]> & {
-    ref?: React.Ref<
-      FlashListRef<KomikuDetail['chapters'][0] | ComicsDetailTypeData['chapters'][0]>
-    >;
-  },
-) => React.JSX.Element;
-const ReanimatedImage = Reanimated.createAnimatedComponent(ImageLoading);
-const ReanimatedFlashList = Reanimated.createAnimatedComponent<RecyclerViewType>(FlashList);
+import {
+  ActionRow,
+  AppBar,
+  Chip,
+  EmptyState,
+  SearchField,
+  SectionHeader,
+  useTheme,
+} from '../../ui';
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'ComicsDetail'>;
-const IMG_HEIGHT = 200;
+
+type ChapterLike = KomikuDetail['chapters'][0] | ComicsDetailTypeData['chapters'][0];
+
 export default function ComicsDetail(props: Props) {
   const { t } = useLanguage();
-  const colorScheme = useColorScheme();
-  const globalStyles = useGlobalStyles();
+  const { colors, spacing, radius, type, weight } = useTheme();
   const insets = useSafeAreaInsets();
-  const theme = useTheme();
-  const styles = useStyles();
-  const scrollRef =
-    useAnimatedRef<
-      FlashListRef<KomikuDetail['chapters'][0] | ComicsDetailTypeData['chapters'][0]>
-    >();
-  const scrollOffset = useScrollOffset(scrollRef as any);
-  const imageStyle = useAnimatedStyle(() => {
-    return {
-      transform: [
-        {
-          translateY: interpolate(
-            scrollOffset.value,
-            [0, IMG_HEIGHT * 2],
-            [0, IMG_HEIGHT],
-            'clamp',
-          ),
-        },
-      ],
-      opacity: interpolate(scrollOffset.value, [0, IMG_HEIGHT], [1, 0], 'clamp'),
-    };
-  });
   const { data } = props.route.params;
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -232,629 +192,460 @@ export default function ComicsDetail(props: Props) {
     ],
   );
 
+  const handleReadLater = useCallback(() => {
+    if (!data.chapters[data.chapters.length - 1]) {
+      ToastAndroid.show(tSync('detail.searchChapterTitle'), ToastAndroid.SHORT);
+      return;
+    }
+    const lastData = data.chapters[data.chapters.length - 1];
+    const watchLaterJson: watchLaterJSON = {
+      title: data.title,
+      link: props.route.params.link,
+      rating: 'Komik',
+      releaseYear:
+        'releaseDate' in lastData
+          ? lastData.releaseDate
+          : 'releaseYear' in data
+            ? ((data as any).releaseYear ?? 'Data tidak tersedia')
+            : 'Data tidak tersedia',
+      thumbnailUrl: data.thumbnailUrl,
+      genre: data.genres,
+      date: Date.now(),
+      isComics: true,
+    };
+    controlWatchLater('add', watchLaterJson);
+    ToastAndroid.show(tSync('detail.addedReadLaterToast'), ToastAndroid.SHORT);
+  }, [data, props.route.params.link]);
+
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        container: { flex: 1, backgroundColor: colors.canvas },
+        centered: {
+          flex: 1,
+          justifyContent: 'center',
+          alignItems: 'center',
+          paddingHorizontal: spacing.xxl,
+        },
+        blockIcon: {
+          width: 80,
+          height: 80,
+          borderRadius: 40,
+          backgroundColor: 'rgba(239,68,68,0.12)',
+          justifyContent: 'center',
+          alignItems: 'center',
+          marginBottom: spacing.lg,
+        },
+        blockTitle: {
+          fontSize: type.title2.fontSize,
+          fontWeight: weight.semibold,
+          color: colors.textPrimary,
+          textAlign: 'center',
+        },
+        blockComic: {
+          fontSize: type.body.fontSize,
+          fontWeight: weight.medium,
+          color: colors.danger,
+          textAlign: 'center',
+          marginTop: spacing.sm,
+        },
+        blockDesc: {
+          fontSize: type.body.fontSize,
+          lineHeight: type.body.lineHeight,
+          color: colors.textSecondary,
+          textAlign: 'center',
+          marginTop: spacing.sm,
+          marginBottom: spacing.xxl,
+        },
+        blockBtn: {
+          width: '100%',
+          paddingVertical: 12,
+          borderRadius: radius.pill,
+          alignItems: 'center',
+          marginBottom: spacing.sm,
+        },
+        blockBtnText: {
+          fontSize: type.body.fontSize,
+          fontWeight: weight.medium,
+          color: colors.onAccent,
+        },
+        header: {
+          flexDirection: 'row',
+          paddingHorizontal: spacing.lg,
+          paddingTop: spacing.sm,
+          gap: spacing.md,
+        },
+        cover: {
+          width: 84,
+          height: 120,
+          borderRadius: radius.md,
+          backgroundColor: colors.surface2,
+        },
+        headerInfo: { flex: 1, justifyContent: 'center' },
+        title: {
+          fontSize: type.title1.fontSize,
+          lineHeight: type.title1.lineHeight,
+          fontWeight: weight.semibold,
+          color: colors.textPrimary,
+        },
+        altTitle: {
+          fontSize: type.meta.fontSize,
+          color: colors.textSecondary,
+          marginTop: 4,
+        },
+        metaLine: {
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 6,
+          marginTop: spacing.sm,
+        },
+        metaText: { fontSize: type.meta.fontSize, color: colors.textSecondary },
+        metaDot: { fontSize: type.meta.fontSize, color: colors.textMuted },
+        chipsScroll: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+        section: { paddingHorizontal: spacing.lg, marginTop: spacing.lg },
+        sectionTitle: {
+          fontSize: type.section.fontSize,
+          fontWeight: weight.medium,
+          color: colors.textPrimary,
+        },
+        synopsis: {
+          fontSize: type.body.fontSize,
+          lineHeight: type.body.lineHeight,
+          color: colors.textSecondary,
+          marginTop: spacing.sm,
+        },
+        moreBtn: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
+        moreText: {
+          color: colors.accent,
+          fontSize: type.meta.fontSize,
+          fontWeight: weight.medium,
+        },
+        chaptersHeader: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingHorizontal: spacing.lg,
+          paddingTop: spacing.xl,
+          paddingBottom: spacing.sm,
+        },
+        searchWrap: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
+        chapterRow: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingVertical: 14,
+          paddingHorizontal: spacing.lg,
+        },
+        chapterIndex: {
+          width: 32,
+          fontSize: type.meta.fontSize,
+          color: colors.textMuted,
+          fontWeight: weight.medium,
+        },
+        chapterBody: { flex: 1 },
+        chapterTitle: {
+          fontSize: type.body.fontSize,
+          fontWeight: weight.medium,
+          color: colors.textPrimary,
+        },
+        chapterMeta: {
+          fontSize: type.meta.fontSize,
+          color: colors.textMuted,
+          marginTop: 2,
+        },
+        readBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 8 },
+        readText: {
+          fontSize: type.meta.fontSize,
+          color: colors.accent,
+          fontWeight: weight.medium,
+        },
+        divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.hairline },
+        forumWrap: { paddingHorizontal: spacing.lg, marginTop: spacing.md },
+      }),
+    [colors, spacing, radius, type, weight],
+  );
+
   if (shouldBlockAdult) {
     return (
-      <View style={[styles.mainContainer, { flex: 1, backgroundColor: theme.colors.background }]}>
-        <View
-          style={{
-            paddingTop: insets.top + 8,
-            paddingHorizontal: 16,
-            flexDirection: 'row',
-            alignItems: 'center',
-          }}>
+      <View style={styles.container}>
+        <AppBar showBack onBack={() => props.navigation.goBack()} />
+        <View style={styles.centered}>
+          <View style={styles.blockIcon}>
+            <Icon name="shield" size={40} color={colors.danger} />
+          </View>
+          <Text style={styles.blockTitle}>{t('detail.adultBlockedTitle')}</Text>
+          <Text style={styles.blockComic}>{data.title}</Text>
+          <Text style={styles.blockDesc}>{t('detail.adultBlockedDesc')}</Text>
           <TouchableOpacity
-            onPress={() => props.navigation.goBack()}
-            style={{
-              padding: 8,
-              borderRadius: 20,
-              backgroundColor:
-                colorScheme === 'dark' ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)',
-            }}>
-            <Icon name="arrow-left" size={20} color={theme.colors.onBackground} />
-          </TouchableOpacity>
-        </View>
-
-        <View
-          style={{
-            flex: 1,
-            justifyContent: 'center',
-            alignItems: 'center',
-            paddingHorizontal: 28,
-            marginTop: -40,
-          }}>
-          <View
-            style={{
-              width: 80,
-              height: 80,
-              borderRadius: 40,
-              backgroundColor: 'rgba(239, 68, 68, 0.12)',
-              justifyContent: 'center',
-              alignItems: 'center',
-              marginBottom: 20,
-            }}>
-            <Icon name="shield" size={40} color="#ef4444" />
-          </View>
-
-          <Text
-            style={{
-              fontSize: 20,
-              fontWeight: '700',
-              color: theme.colors.onBackground,
-              textAlign: 'center',
-              marginBottom: 8,
-            }}>
-            {t('detail.adultBlockedTitle')}
-          </Text>
-
-          <Text
-            style={{
-              fontSize: 15,
-              fontWeight: '600',
-              color: '#ef4444',
-              textAlign: 'center',
-              marginBottom: 12,
-            }}>
-            {data.title}
-          </Text>
-
-          <Text
-            style={{
-              fontSize: 14,
-              color: theme.colors.onSurfaceVariant,
-              textAlign: 'center',
-              lineHeight: 20,
-              marginBottom: 28,
-            }}>
-            {t('detail.adultBlockedDesc')}
-          </Text>
-
-          <View style={{ width: '100%', gap: 12 }}>
-            <Button
-              mode="contained"
-              onPress={() => props.navigation.goBack()}
-              style={{ borderRadius: 8, backgroundColor: theme.colors.primary }}>
+            activeOpacity={0.85}
+            style={[styles.blockBtn, { backgroundColor: colors.accent }]}
+            onPress={() => props.navigation.goBack()}>
+            <Text style={styles.blockBtnText}>
               {tSync('account.drawerHistory') === 'Riwayat' ? 'Kembali' : 'Go Back'}
-            </Button>
-
-            <Button
-              mode="outlined"
-              textColor="#ef4444"
-              onPress={() => setIsTemporarilyUnlocked(true)}
-              style={{ borderRadius: 8, borderColor: '#ef4444' }}>
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={[
+              styles.blockBtn,
+              {
+                backgroundColor: 'transparent',
+                borderWidth: 1,
+                borderColor: colors.danger,
+              },
+            ]}
+            onPress={() => setIsTemporarilyUnlocked(true)}>
+            <Text style={[styles.blockBtnText, { color: colors.danger }]}>
               {t('detail.adultUnlockBtn')}
-            </Button>
-          </View>
+            </Text>
+          </TouchableOpacity>
         </View>
       </View>
     );
   }
 
-  return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior="height">
-      <ReanimatedFlashList
-        maintainVisibleContentPosition={{
-          disabled: true,
-        }}
-        ref={scrollRef}
-        data={filteredChapters}
-        ListEmptyComponent={() => (
-          <View style={[styles.mainContainer, { marginVertical: 6 }]}>
-            <Text style={globalStyles.text}>{t('detail.noChapters')}</Text>
+  const renderChapter = ({ item, index }: { item: ChapterLike | undefined; index: number }) => {
+    if (!item) return null;
+    const currentChapterNum = getChapterNum(item.chapter);
+    const isLastReaded =
+      lastReadChapterNum >= 0 && currentChapterNum >= 0 && currentChapterNum === lastReadChapterNum;
+    const isLastReadedByLink = !isLastReaded && lastReaded?.link === item.chapterUrl;
+    const isRead =
+      lastReadChapterNum >= 0 && currentChapterNum >= 0 && currentChapterNum <= lastReadChapterNum;
+    return (
+      <>
+        <TouchableOpacity
+          style={[styles.chapterRow, { opacity: isRead ? 0.55 : 1 }]}
+          onPress={() =>
+            readComic(item.chapterUrl, isLastReaded || isLastReadedByLink ? lastReaded : undefined)
+          }>
+          <Text style={styles.chapterIndex}>{index + 1}</Text>
+          <View style={styles.chapterBody}>
+            <Text numberOfLines={1} style={styles.chapterTitle}>
+              {item.chapter.includes('Chapter') ? item.chapter : `Chapter ${item.chapter}`}
+            </Text>
+            {'releaseDate' in item ? (
+              <Text numberOfLines={1} style={styles.chapterMeta}>
+                {item.releaseDate}
+                {'views' in item && item.views != null
+                  ? ` · ${t('detail.viewsCount', { views: item.views })}`
+                  : ''}
+              </Text>
+            ) : null}
           </View>
+          {(isLastReaded || isLastReadedByLink) && (
+            <View style={styles.readBadge}>
+              <Icon name="book" size={12} color={colors.accent} />
+              <Text style={styles.readText}>{t('detail.lastRead')}</Text>
+            </View>
+          )}
+          {isRead && !isLastReaded && !isLastReadedByLink && (
+            <View style={styles.readBadge}>
+              <Icon name="check" size={12} color={colors.textMuted} />
+              <Text style={[styles.readText, { color: colors.textMuted }]}>
+                {t('detail.alreadyRead')}
+              </Text>
+            </View>
+          )}
+          <Icon name="chevron-right" size={12} color={colors.textMuted} />
+        </TouchableOpacity>
+        <View style={styles.divider} />
+      </>
+    );
+  };
+
+  const ListHeader = (
+    <View>
+      <View style={{ height: 186 }}>
+        <Image
+          source={{ uri: data.thumbnailUrl }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          transition={120}
+        />
+        <LinearGradient
+          colors={['rgba(5,6,8,0.15)', 'rgba(5,6,8,0.66)', colors.canvas]}
+          locations={[0, 0.55, 1]}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+      </View>
+      <View style={styles.header}>
+        <Image
+          source={{ uri: data.thumbnailUrl }}
+          style={styles.cover}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          transition={120}
+        />
+        <View style={styles.headerInfo}>
+          <Text style={styles.title} numberOfLines={3}>
+            {data.title}
+          </Text>
+          {'indonesianTitle' in data && data.indonesianTitle ? (
+            <Text style={styles.altTitle} numberOfLines={1}>
+              {data.indonesianTitle}
+            </Text>
+          ) : (data as any).altTitle ? (
+            <Text style={styles.altTitle} numberOfLines={1}>
+              {(data as any).altTitle}
+            </Text>
+          ) : null}
+          <View style={styles.metaLine}>
+            {data.type ? <Text style={styles.metaText}>{data.type}</Text> : null}
+            {data.status ? (
+              <>
+                <Text style={styles.metaDot}>·</Text>
+                <Text style={styles.metaText}>{data.status}</Text>
+              </>
+            ) : null}
+            {data.author ? (
+              <>
+                <Text style={styles.metaDot}>·</Text>
+                <Text style={styles.metaText}>{data.author}</Text>
+              </>
+            ) : null}
+            {'releaseYear' in data && (data as any).releaseYear ? (
+              <>
+                <Text style={styles.metaDot}>·</Text>
+                <Text style={styles.metaText}>{(data as any).releaseYear}</Text>
+              </>
+            ) : null}
+            {'minAge' in data && data.minAge ? (
+              <>
+                <Text style={styles.metaDot}>·</Text>
+                <Text style={styles.metaText}>{data.minAge}</Text>
+              </>
+            ) : null}
+          </View>
+        </View>
+      </View>
+
+      <ActionRow
+        actions={[
+          {
+            key: 'continue',
+            primary: true,
+            icon: 'play',
+            label: lastReaded?.episode
+              ? t('detail.continueReadingWithEp', { ep: lastReaded.episode })
+              : t('detail.readFirstChapter'),
+            active: true,
+            onPress: () => {
+              if (lastReaded?.episode && lastReaded.link) {
+                readComic(lastReaded.link, lastReaded);
+                return;
+              }
+              const chapterData = data.chapters[data.chapters.length - 1];
+              if (!chapterData?.chapterUrl) {
+                ToastAndroid.show(tSync('detail.chapterNotFound'), ToastAndroid.SHORT);
+                return;
+              }
+              readComic(chapterData.chapterUrl);
+            },
+          },
+          {
+            key: 'latest',
+            icon: 'skip-next',
+            label: t('detail.readLatestChapter'),
+            onPress: () => {
+              const chapterData = data.chapters[0];
+              if (!chapterData?.chapterUrl) {
+                ToastAndroid.show(tSync('detail.chapterNotFound'), ToastAndroid.SHORT);
+                return;
+              }
+              readComic(chapterData.chapterUrl);
+            },
+          },
+          {
+            key: 'save',
+            icon: isInList ? 'bookmark' : 'bookmark-outline',
+            label: isInList ? t('detail.alreadyAddedBtn') : t('detail.readLaterBtn'),
+            active: isInList,
+            onPress: handleReadLater,
+          },
+        ]}
+      />
+
+      {data.genres.length > 0 && (
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            gap: spacing.sm,
+            paddingHorizontal: spacing.lg,
+            paddingTop: spacing.md,
+          }}>
+          {data.genres.map((z: string) => (
+            <Chip key={z} label={z} />
+          ))}
+        </View>
+      )}
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>{t('detail.synopsis')}</Text>
+        <Text numberOfLines={showFullSynopsis ? undefined : 3} style={styles.synopsis}>
+          {cleanSynopsis(data.synopsis)}
+        </Text>
+        {data.synopsis !== '' && cleanSynopsis(data.synopsis).length > 150 && (
+          <TouchableOpacity
+            onPress={() => setShowFullSynopsis(!showFullSynopsis)}
+            style={styles.moreBtn}>
+            <Text style={styles.moreText}>
+              {showFullSynopsis ? t('detail.showLess') : t('detail.showMore')}
+            </Text>
+          </TouchableOpacity>
         )}
-        renderItem={({ item }) => {
-          if (!item) return null;
-          const currentChapterNum = getChapterNum(item.chapter);
-          const isLastReaded =
-            lastReadChapterNum >= 0 &&
-            currentChapterNum >= 0 &&
-            currentChapterNum === lastReadChapterNum;
-          const isLastReadedByLink = !isLastReaded && lastReaded?.link === item.chapterUrl;
-          const isRead =
-            lastReadChapterNum >= 0 &&
-            currentChapterNum >= 0 &&
-            currentChapterNum <= lastReadChapterNum;
-          return (
-            <TouchableOpacity
-              style={[styles.chapterItem, isRead ? { opacity: 0.5 } : {}]}
-              onPress={() =>
-                readComic(
-                  item.chapterUrl,
-                  isLastReaded || isLastReadedByLink ? lastReaded : undefined,
-                )
-              }>
-              <View style={styles.chapterTitleContainer}>
-                <Text
-                  style={[
-                    globalStyles.text,
-                    styles.chapterText,
-                    isRead ? { color: colorScheme === 'dark' ? '#666' : '#999' } : {},
-                  ]}>
-                  {item.chapter.includes('Chapter') ? item.chapter : `Chapter ${item.chapter}`}
-                </Text>
-              </View>
-              <View style={styles.chapterDetailsContainer}>
-                {'releaseDate' in item && (
-                  <>
-                    <Text style={[globalStyles.text, styles.chapterDetailText]}>
-                      <Icon color={styles.chapterDetailText.color} name="calendar" size={12} />{' '}
-                      {item.releaseDate}
-                    </Text>
-                    <Text style={[globalStyles.text, styles.chapterDetailText]}>
-                      <Icon color={styles.chapterDetailText.color} name="eye" size={12} />{' '}
-                      {t('detail.viewsCount', { views: item.views })}
-                    </Text>
-                  </>
-                )}
-                {(isLastReaded || isLastReadedByLink) && (
-                  <Text
-                    style={[globalStyles.text, styles.chapterDetailText, styles.lastReadedText]}>
-                    <Icon color={styles.lastReadedText.color} name="book" size={12} />{' '}
-                    {t('detail.lastRead')}
-                  </Text>
-                )}
-                {isRead && !isLastReaded && !isLastReadedByLink && (
-                  <Text style={[globalStyles.text, styles.chapterDetailText, { color: '#888' }]}>
-                    <Icon color="#888" name="check" size={12} /> {t('detail.alreadyRead')}
-                  </Text>
-                )}
-              </View>
-            </TouchableOpacity>
-          );
-        }}
-        ItemSeparatorComponent={() => <Divider />}
-        keyExtractor={(item, index) => item.chapter + index}
+      </View>
+
+      <View style={styles.forumWrap}>
+        <MediaForumSection
+          navigation={props.navigation}
+          defaultCategory="comics"
+          horizontalMargin={0}
+          linkedMedia={{
+            media_key: normalizeMediaKey('comics', props.route.params.link || data.title),
+            type: 'comics',
+            title: data.title,
+            poster_url: data.thumbnailUrl,
+            link: props.route.params.link,
+          }}
+        />
+      </View>
+
+      <SectionHeader title={t('detail.chapters')} />
+      <View style={styles.searchWrap}>
+        <SearchField
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          onClear={() => setSearchQuery('')}
+          placeholder={t('detail.searchChapterShort')}
+        />
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={styles.container}>
+      <AppBar title={data.title} showBack onBack={() => props.navigation.goBack()} />
+      <FlashList
+        // @ts-ignore
+        data={filteredChapters}
+        renderItem={renderChapter}
+        ItemSeparatorComponent={undefined}
+        keyExtractor={(item: ChapterLike, index: number) => (item?.chapter || '') + index}
+        ListHeaderComponent={ListHeader}
+        ListEmptyComponent={
+          <EmptyState icon="book-open-page-variant-outline" title={t('detail.noChapters')} />
+        }
         contentContainerStyle={{
-          backgroundColor: styles.mainContainer.backgroundColor,
           paddingLeft: insets.left,
           paddingRight: insets.right,
-          paddingBottom: insets.bottom,
+          paddingBottom: insets.bottom + 30,
         }}
-        ListHeaderComponentStyle={[styles.mainContainer, { marginBottom: 12 }]}
-        ListHeaderComponent={
-          <>
-            {'headerImageUrl' in data ? (
-              <ReanimatedImage
-                style={[{ width: '100%', height: IMG_HEIGHT }, imageStyle]}
-                source={{ uri: data.headerImageUrl }}
-              />
-            ) : (
-              <Reanimated.View
-                style={[
-                  { width: '100%', height: IMG_HEIGHT },
-                  imageStyle,
-                  {
-                    backgroundColor: colorScheme === 'dark' ? '#0f0f0f' : '#fafafa',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    overflow: 'hidden',
-                  },
-                ]}>
-                <ImageLoading
-                  source={{ uri: (data as any).thumbnailUrl }}
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    opacity: colorScheme === 'dark' ? 0.4 : 0.8,
-                  }}
-                  blurRadius={10}
-                  resizeMode="cover"
-                />
-              </Reanimated.View>
-            )}
-            <LinearGradient
-              colors={['transparent', 'black']}
-              style={{
-                width: '100%',
-                height: 60,
-                position: 'absolute',
-                transform: [
-                  {
-                    translateY: 155,
-                  },
-                ],
-              }}
-            />
-            <View style={[styles.mainContainer, styles.mainContent]}>
-              <View style={{ flexDirection: 'column', alignItems: 'center' }}>
-                <ImageLoading
-                  source={{ uri: data.thumbnailUrl }}
-                  style={styles.thumbnail}
-                  resizeMode="cover"
-                />
-                <Surface
-                  elevation={0}
-                  style={{
-                    backgroundColor: 'rgba(59, 130, 246, 0.9)',
-                    transform: styles.thumbnail.transform,
-                    flexDirection: 'row',
-                    gap: 5,
-                    marginTop: 8,
-                    paddingHorizontal: 8,
-                    paddingVertical: 4,
-                    borderRadius: 4,
-                  }}>
-                  <Text style={[globalStyles.text, styles.type]}>{data.type}</Text>
-                </Surface>
-                <Surface
-                  elevation={0}
-                  style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                    transform: styles.thumbnail.transform,
-                    marginTop: 6,
-                    paddingHorizontal: 8,
-                    paddingVertical: 4,
-                    borderRadius: 4,
-                  }}>
-                  <Text style={[globalStyles.text, styles.status]}>{data.status}</Text>
-                </Surface>
-              </View>
-              <View style={styles.infoContainer}>
-                <Text style={[globalStyles.text, styles.title]}>{data.title}</Text>
-                <Text
-                  style={[globalStyles.text, styles.title, styles.indonesianTitle]}
-                  numberOfLines={4}>
-                  {'indonesianTitle' in data ? data.indonesianTitle : (data as any).altTitle}
-                </Text>
-                <Text style={[globalStyles.text, styles.author]}>{data.author || '-'}</Text>
-                <View style={styles.genreContainer}>
-                  {data.genres.map(z => {
-                    return (
-                      <View
-                        key={z}
-                        style={{
-                          borderRadius: 4,
-                          backgroundColor:
-                            z === 'Ecchi'
-                              ? 'rgba(255, 0, 0, 0.5)'
-                              : colorScheme === 'dark'
-                                ? 'rgba(255, 255, 255, 0.08)'
-                                : 'rgba(0, 0, 0, 0.05)',
-                        }}>
-                        <Text style={styles.genre} key={z}>
-                          {z}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-            </View>
-            <View
-              style={{ flexDirection: 'column', flex: 1, marginTop: 10, paddingHorizontal: 16 }}>
-              <View style={styles.secondaryInfoContainer}>
-                <View style={styles.additionalInfo}>
-                  {'indonesianTitle' in data ? (
-                    <>
-                      <View style={styles.additionalInfoItem}>
-                        <Text style={[globalStyles.text, styles.additionalInfoText]}>
-                          <Icon color={styles.additionalInfoText.color} name="check-circle" />{' '}
-                          {data.minAge}
-                        </Text>
-                      </View>
-                      <View style={styles.additionalInfoItem}>
-                        <Text style={[globalStyles.text, styles.additionalInfoText]}>
-                          <Icon color={styles.additionalInfoText.color} name="map-signs" />{' '}
-                          {data.readingDirection}
-                        </Text>
-                      </View>
-                      <View style={styles.additionalInfoItem}>
-                        <Text style={[globalStyles.text, styles.additionalInfoText]}>
-                          <Icon color={styles.additionalInfoText.color} name="tag" /> {data.concept}
-                        </Text>
-                      </View>
-                    </>
-                  ) : undefined}
-                  {'releaseYear' in data && (
-                    <View style={styles.additionalInfoItem}>
-                      <Text style={[globalStyles.text, styles.additionalInfoText]}>
-                        <Icon color={styles.additionalInfoText.color} name="calendar" />{' '}
-                        {(data as any).releaseYear}
-                      </Text>
-                    </View>
-                  )}
-                </View>
-
-                <View style={styles.synopsisContainer}>
-                  <Text style={[globalStyles.text, styles.synopsisTitle]}>
-                    {t('detail.synopsis')}
-                  </Text>
-                  <Text
-                    style={[globalStyles.text, styles.synopsisText]}
-                    numberOfLines={showFullSynopsis ? undefined : 3}>
-                    {cleanSynopsis(data.synopsis)}
-                  </Text>
-                  {data.synopsis !== '' && cleanSynopsis(data.synopsis).length > 150 && (
-                    <TouchableOpacity
-                      onPress={() => setShowFullSynopsis(!showFullSynopsis)}
-                      style={{ marginTop: 4 }}>
-                      <Text style={{ color: '#3b82f6', fontSize: 13, fontWeight: 'bold' }}>
-                        {showFullSynopsis ? t('detail.showLess') : t('detail.showMore')}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </View>
-              <View style={{ flexDirection: 'column', flex: 1, marginTop: 16 }}>
-                <Button
-                  buttonColor="rgba(59, 130, 246, 0.15)"
-                  textColor="#3b82f6"
-                  mode="contained-tonal"
-                  icon="playlist-plus"
-                  style={{ borderRadius: 6, marginBottom: 16 }}
-                  onPress={() => {
-                    if (!data.chapters[data.chapters.length - 1]) {
-                      ToastAndroid.show(tSync('detail.searchChapterTitle'), ToastAndroid.SHORT);
-                      return;
-                    }
-                    const lastData = data.chapters[data.chapters.length - 1];
-                    const watchLaterJson: watchLaterJSON = {
-                      title: data.title,
-                      link: props.route.params.link,
-                      rating: 'Komik',
-                      releaseYear:
-                        'releaseDate' in lastData
-                          ? lastData.releaseDate
-                          : 'releaseYear' in data
-                            ? ((data as any).releaseYear ?? 'Data tidak tersedia')
-                            : 'Data tidak tersedia',
-                      thumbnailUrl: data.thumbnailUrl,
-                      genre: data.genres,
-                      date: Date.now(),
-                      isComics: true,
-                    };
-                    controlWatchLater('add', watchLaterJson);
-                    ToastAndroid.show(tSync('detail.addedReadLaterToast'), ToastAndroid.SHORT);
-                  }}>
-                  {isInList ? t('detail.alreadyAddedBtn') : t('detail.readLaterBtn')}
-                </Button>
-                <View style={{ marginTop: -4, marginBottom: 14 }}>
-                  <MediaForumSection
-                    navigation={props.navigation}
-                    defaultCategory="comics"
-                    horizontalMargin={0}
-                    linkedMedia={{
-                      media_key: normalizeMediaKey('comics', props.route.params.link || data.title),
-                      type: 'comics',
-                      title: data.title,
-                      poster_url: data.thumbnailUrl,
-                      link: props.route.params.link,
-                    }}
-                  />
-                </View>
-                <View style={styles.listChapterTextContainer}>
-                  <Text style={[globalStyles.text, styles.listChapterText]}>
-                    {t('detail.chapters')}
-                  </Text>
-                </View>
-                <View style={styles.chapterButtonsContainer}>
-                  {lastReaded && lastReaded.episode && (
-                    <Button
-                      mode="contained"
-                      buttonColor="#3b82f6"
-                      textColor="#fff"
-                      icon="book-open"
-                      style={{ borderRadius: 6 }}
-                      onPress={() => {
-                        readComic(lastReaded.link, lastReaded);
-                      }}>
-                      {t('detail.continueReadingWithEp', { ep: lastReaded.episode })}
-                    </Button>
-                  )}
-                  <Button
-                    onPress={() => {
-                      const chapterData = data.chapters[data.chapters.length - 1];
-                      if (!chapterData?.chapterUrl) {
-                        ToastAndroid.show(tSync('detail.chapterNotFound'), ToastAndroid.SHORT);
-                        return;
-                      }
-                      readComic(chapterData.chapterUrl);
-                    }}
-                    mode="contained-tonal"
-                    buttonColor={colorScheme === 'dark' ? '#2a2a2a' : '#e0e0e0'}
-                    textColor={colorScheme === 'dark' ? '#fff' : '#000'}
-                    style={{ borderRadius: 6 }}>
-                    {t('detail.readFirstChapter')}
-                  </Button>
-                  <Button
-                    onPress={() => {
-                      const chapterData = data.chapters[0];
-                      if (!chapterData?.chapterUrl) {
-                        ToastAndroid.show(tSync('detail.chapterNotFound'), ToastAndroid.SHORT);
-                        return;
-                      }
-                      readComic(chapterData?.chapterUrl);
-                    }}
-                    mode="contained-tonal"
-                    buttonColor={colorScheme === 'dark' ? '#2a2a2a' : '#e0e0e0'}
-                    textColor={colorScheme === 'dark' ? '#fff' : '#000'}
-                    style={{ borderRadius: 6 }}>
-                    {t('detail.readLatestChapter')}
-                  </Button>
-                </View>
-                <Searchbar
-                  style={styles.searchbar}
-                  inputStyle={styles.searchbarInput}
-                  iconColor="#3b82f6"
-                  placeholderTextColor={colorScheme === 'dark' ? '#888' : '#aaa'}
-                  onChangeText={setSearchQuery}
-                  value={searchQuery}
-                  placeholder={t('detail.searchChapterShort')}
-                  keyboardType="number-pad"
-                  elevation={0}
-                />
-              </View>
-            </View>
-          </>
-        }
         showsVerticalScrollIndicator={false}
       />
-    </KeyboardAvoidingView>
-  );
-}
-
-function useStyles() {
-  const colorScheme = useColorScheme();
-  const dimensions = useWindowDimensions();
-  return useMemo(
-    () =>
-      StyleSheet.create({
-        mainContainer: {
-          flex: 1,
-          backgroundColor: colorScheme === 'dark' ? '#0f0f0f' : '#fafafa',
-        },
-        mainContent: {
-          gap: 16,
-          flex: 1,
-          flexWrap: 'wrap',
-          flexDirection: 'row',
-          paddingHorizontal: 16,
-        },
-        infoContainer: {
-          gap: 6,
-          flex: 1,
-          flexDirection: 'column',
-          marginTop: 20,
-        },
-        thumbnail: {
-          width: dimensions.width * 0.32,
-          aspectRatio: 1 / 1.45,
-          borderRadius: 8,
-          transform: [{ translateY: -60 }],
-        },
-        type: {
-          color: '#fff',
-          fontSize: 12,
-          fontWeight: '700',
-        },
-        status: {
-          fontSize: 12,
-          color: colorScheme === 'dark' ? '#fff' : '#000',
-        },
-        title: {
-          flexShrink: 1,
-          fontSize: 24,
-          fontWeight: '800',
-          color: colorScheme === 'dark' ? '#e0e0e0' : '#222',
-        },
-        indonesianTitle: {
-          fontSize: 14,
-          fontWeight: '500',
-          color: colorScheme === 'dark' ? '#aaa' : '#666',
-        },
-        author: {
-          color: colorScheme === 'dark' ? '#aaa' : '#666',
-          fontSize: 13,
-          marginTop: 2,
-        },
-        secondaryInfoContainer: {
-          width: '100%',
-        },
-        genreContainer: {
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          gap: 6,
-          marginTop: 8,
-        },
-        genre: {
-          color: colorScheme === 'dark' ? '#ccc' : '#444',
-          fontSize: 12,
-          fontWeight: '600',
-          paddingHorizontal: 8,
-          paddingVertical: 4,
-        },
-        additionalInfo: {
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          gap: 12,
-          justifyContent: 'flex-start',
-          alignItems: 'center',
-          paddingVertical: 8,
-        },
-        additionalInfoItem: {
-          flexDirection: 'row',
-          alignItems: 'center',
-        },
-        additionalInfoText: {
-          color: colorScheme === 'dark' ? '#aaa' : '#666',
-          fontSize: 13,
-          fontWeight: '500',
-        },
-        synopsisContainer: {
-          marginTop: 8,
-        },
-        synopsisTitle: {
-          fontSize: 16,
-          fontWeight: '700',
-          marginBottom: 8,
-          color: colorScheme === 'dark' ? '#fff' : '#111',
-        },
-        synopsisText: {
-          fontSize: 14,
-          lineHeight: 22,
-          color: colorScheme === 'dark' ? '#bbb' : '#444',
-        },
-        listChapterTextContainer: {
-          paddingVertical: 8,
-          borderBottomWidth: 1,
-          borderBottomColor: colorScheme === 'dark' ? '#2a2a2a' : '#eee',
-          marginBottom: 8,
-        },
-        listChapterText: {
-          fontWeight: '700',
-          fontSize: 18,
-          color: colorScheme === 'dark' ? '#fff' : '#111',
-        },
-        chapterButtonsContainer: {
-          flexDirection: 'column',
-          gap: 8,
-        },
-        searchbar: {
-          backgroundColor: colorScheme === 'dark' ? '#1a1a1a' : '#f0f0f0',
-          borderRadius: 8,
-          height: 44,
-          marginTop: 8,
-          marginBottom: 8,
-        },
-        searchbarInput: {
-          minHeight: 0,
-          color: colorScheme === 'dark' ? '#fff' : '#000',
-          fontSize: 14,
-        },
-        chapterItem: {
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          paddingVertical: 16,
-          paddingHorizontal: 16,
-          backgroundColor: colorScheme === 'dark' ? '#121212' : '#fff',
-        },
-        chapterTitleContainer: {
-          flex: 2,
-        },
-        chapterText: {
-          fontSize: 15,
-          fontWeight: '500',
-          color: colorScheme === 'dark' ? '#ddd' : '#333',
-        },
-        chapterDetailsContainer: {
-          flex: 1,
-          alignItems: 'flex-end',
-        },
-        chapterDetailText: {
-          fontSize: 12,
-          color: colorScheme === 'dark' ? '#888' : '#666',
-          marginBottom: 3,
-        },
-        lastReadedText: {
-          color: '#3b82f6',
-          fontWeight: 'bold',
-        },
-        chapterDivider: {
-          backgroundColor: colorScheme === 'dark' ? '#1a1a1a' : '#eee',
-          height: 1,
-        },
-      }),
-    [colorScheme, dimensions.width],
+    </View>
   );
 }

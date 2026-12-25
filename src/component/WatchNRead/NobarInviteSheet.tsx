@@ -11,7 +11,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Modal, Portal, Button } from 'react-native-paper';
+import { Button } from 'react-native-paper';
+import { Sheet } from '../../ui';
 import Icon from '@react-native-vector-icons/fontawesome';
 import * as Clipboard from 'expo-clipboard';
 import { useAuth } from '../../misc/AuthContext';
@@ -272,246 +273,218 @@ export default function NobarInviteSheet({
     searchResults !== null
       ? searchResults
       : searchQuery.trim().length > 0
-      ? contacts.filter(c => {
-          const q = searchQuery.trim().toLowerCase();
-          return (
-            c.username.toLowerCase().includes(q) ||
-            (c.display_name || '').toLowerCase().includes(q)
-          );
-        })
-      : contacts;
+        ? contacts.filter(c => {
+            const q = searchQuery.trim().toLowerCase();
+            return (
+              c.username.toLowerCase().includes(q) ||
+              (c.display_name || '').toLowerCase().includes(q)
+            );
+          })
+        : contacts;
 
   return (
-    <Portal>
-      <Modal
-        visible={visible}
-        onDismiss={onDismiss}
-        contentContainerStyle={[
-          styles.modalContent,
-          { backgroundColor: isDark ? '#1a1a1a' : '#fff', maxHeight: '86%' },
-        ]}
-      >
-        {mode === 'dm' ? (
-          <View style={{ maxHeight: 460 }}>
-            <View style={styles.dmHeaderRow}>
-              <TouchableOpacity
-                style={styles.backIconBtn}
-                onPress={() => setMode('main')}
-                hitSlop={10}
-              >
-                <Icon name="arrow-left" size={16} color={isDark ? '#fff' : '#111'} />
-              </TouchableOpacity>
-              <Text style={[styles.dmHeaderTitle, { color: isDark ? '#fff' : '#000' }]}>
-                {t('nobar.dmPickerTitle')}
+    <Sheet visible={visible} onClose={onDismiss}>
+      {mode === 'dm' ? (
+        <View style={{ maxHeight: 460 }}>
+          <View style={styles.dmHeaderRow}>
+            <TouchableOpacity
+              style={styles.backIconBtn}
+              onPress={() => setMode('main')}
+              hitSlop={10}>
+              <Icon name="arrow-left" size={16} color={isDark ? '#F5F7FA' : '#08090C'} />
+            </TouchableOpacity>
+            <Text style={[styles.dmHeaderTitle, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
+              {t('nobar.dmPickerTitle')}
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.searchWrap,
+              {
+                backgroundColor: isDark ? '#22252E' : '#FFFFFF',
+                borderColor: isDark ? '#22252E' : '#DEE2E8',
+              },
+            ]}>
+            <Icon name="search" size={14} color={isDark ? '#A7AEBB' : '#4F5663'} />
+            <TextInput
+              style={[styles.searchInput, { color: isDark ? '#F5F7FA' : '#08090C' }]}
+              placeholder={t('nobar.dmSearchPlaceholder')}
+              placeholderTextColor={isDark ? '#7F8796' : '#6B7280'}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              autoCapitalize="none"
+            />
+          </View>
+
+          {loadingContacts ? (
+            <View style={styles.dmCenterState}>
+              <ActivityIndicator size="small" color="#2F6BFF" />
+            </View>
+          ) : displayedList.length === 0 ? (
+            <View style={styles.dmCenterState}>
+              <Text style={{ color: isDark ? '#A7AEBB' : '#4F5663', fontSize: 13 }}>
+                {t('nobar.dmNoContacts')}
               </Text>
             </View>
-
-            <View
-              style={[
-                styles.searchWrap,
-                {
-                  backgroundColor: isDark ? '#27272a' : '#f3f4f6',
-                  borderColor: isDark ? '#3f3f46' : '#e5e7eb',
-                },
-              ]}
-            >
-              <Icon name="search" size={14} color={isDark ? '#a1a1aa' : '#6b7280'} />
-              <TextInput
-                style={[styles.searchInput, { color: isDark ? '#fff' : '#111' }]}
-                placeholder={t('nobar.dmSearchPlaceholder')}
-                placeholderTextColor={isDark ? '#71717a' : '#9ca3af'}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                autoCapitalize="none"
-              />
-            </View>
-
-            {loadingContacts ? (
-              <View style={styles.dmCenterState}>
-                <ActivityIndicator size="small" color="#6366f1" />
-              </View>
-            ) : displayedList.length === 0 ? (
-              <View style={styles.dmCenterState}>
-                <Text style={{ color: isDark ? '#9ca3af' : '#6b7280', fontSize: 13 }}>
-                  {t('nobar.dmNoContacts')}
-                </Text>
-              </View>
-            ) : (
-              <FlatList
-                data={displayedList}
-                keyExtractor={item => item.id}
-                style={{ maxHeight: 300 }}
-                keyboardShouldPersistTaps="handled"
-                renderItem={({ item }) => {
-                  const isSent = !!sentIds[item.id];
-                  const isSending = sendingToId === item.id;
-                  const displayName = item.display_name || item.username;
-                  return (
-                    <View
-                      style={[
-                        styles.contactRow,
-                        { borderBottomColor: isDark ? '#27272a' : '#f1f5f9' },
-                      ]}
-                    >
-                      {item.avatar_url ? (
-                        <ForumImage
-                          uri={item.avatar_url}
-                          recyclingKey={item.avatar_url}
-                          style={styles.contactAvatar}
-                        />
-                      ) : (
-                        <View
-                          style={[
-                            styles.contactAvatar,
-                            styles.contactAvatarFallback,
-                            { backgroundColor: isDark ? '#27272a' : '#e5e7eb' },
-                          ]}
-                        >
-                          <Text
-                            style={{
-                              color: isDark ? '#f4f4f6' : '#374151',
-                              fontWeight: '700',
-                              fontSize: 13,
-                            }}
-                          >
-                            {displayName.charAt(0).toUpperCase()}
-                          </Text>
-                        </View>
-                      )}
-
-                      <View style={{ flex: 1 }}>
+          ) : (
+            <FlatList
+              data={displayedList}
+              keyExtractor={item => item.id}
+              style={{ maxHeight: 300 }}
+              keyboardShouldPersistTaps="handled"
+              renderItem={({ item }) => {
+                const isSent = !!sentIds[item.id];
+                const isSending = sendingToId === item.id;
+                const displayName = item.display_name || item.username;
+                return (
+                  <View
+                    style={[
+                      styles.contactRow,
+                      { borderBottomColor: isDark ? '#22252E' : '#EEF0F4' },
+                    ]}>
+                    {item.avatar_url ? (
+                      <ForumImage
+                        uri={item.avatar_url}
+                        recyclingKey={item.avatar_url}
+                        style={styles.contactAvatar}
+                      />
+                    ) : (
+                      <View
+                        style={[
+                          styles.contactAvatar,
+                          styles.contactAvatarFallback,
+                          { backgroundColor: isDark ? '#22252E' : '#DEE2E8' },
+                        ]}>
                         <Text
-                          style={[styles.contactName, { color: isDark ? '#fff' : '#111' }]}
-                          numberOfLines={1}
-                        >
-                          {displayName}
-                        </Text>
-                        <Text
-                          style={[styles.contactHandle, { color: isDark ? '#9ca3af' : '#6b7280' }]}
-                          numberOfLines={1}
-                        >
-                          @{item.username}
+                          style={{
+                            color: isDark ? '#F5F7FA' : '#4F5663',
+                            fontWeight: '600',
+                            fontSize: 13,
+                          }}>
+                          {displayName.charAt(0).toUpperCase()}
                         </Text>
                       </View>
+                    )}
 
-                      <TouchableOpacity
-                        disabled={isSent || isSending}
-                        onPress={() => handleSendInviteDM(item)}
-                        style={[
-                          styles.sendDmChip,
-                          {
-                            backgroundColor: isSent
-                              ? isDark
-                                ? '#14532d'
-                                : '#dcfce7'
-                              : '#6366f1',
-                          },
-                        ]}
-                      >
-                        {isSending ? (
-                          <ActivityIndicator size="small" color="#fff" />
-                        ) : (
-                          <Text
-                            style={{
-                              color: isSent ? (isDark ? '#86efac' : '#166534') : '#fff',
-                              fontSize: 12,
-                              fontWeight: '700',
-                            }}
-                          >
-                            {isSent ? t('nobar.dmInviteSent') : t('nobar.inviteFriendsBtn')}
-                          </Text>
-                        )}
-                      </TouchableOpacity>
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={[styles.contactName, { color: isDark ? '#F5F7FA' : '#08090C' }]}
+                        numberOfLines={1}>
+                        {displayName}
+                      </Text>
+                      <Text
+                        style={[styles.contactHandle, { color: isDark ? '#A7AEBB' : '#4F5663' }]}
+                        numberOfLines={1}>
+                        @{item.username}
+                      </Text>
                     </View>
-                  );
-                }}
-              />
-            )}
 
-            <Button
-              mode="text"
-              onPress={onDismiss}
-              textColor={isDark ? '#aaa' : '#666'}
-              style={{ marginTop: 8 }}
-            >
-              {t('common.close')}
-            </Button>
-          </View>
-        ) : (
-          <ScrollView showsVerticalScrollIndicator={false}>
-            <View style={styles.header}>
-              <Icon name="television" size={22} color="#6366f1" />
-              <Text style={[styles.title, { color: isDark ? '#fff' : '#000' }]}>
-                {t('nobar.inviteTitle')}
-              </Text>
-            </View>
+                    <TouchableOpacity
+                      disabled={isSent || isSending}
+                      onPress={() => handleSendInviteDM(item)}
+                      style={[
+                        styles.sendDmChip,
+                        {
+                          backgroundColor: isSent ? (isDark ? '#14532d' : '#dcfce7') : '#2F6BFF',
+                        },
+                      ]}>
+                      {isSending ? (
+                        <ActivityIndicator size="small" color="#fff" />
+                      ) : (
+                        <Text
+                          style={{
+                            color: isSent ? (isDark ? '#86efac' : '#166534') : '#fff',
+                            fontSize: 12,
+                            fontWeight: '600',
+                          }}>
+                          {isSent ? t('nobar.dmInviteSent') : t('nobar.inviteFriendsBtn')}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                );
+              }}
+            />
+          )}
 
-            <Text style={[styles.subtitle, { color: isDark ? '#aaa' : '#666' }]}>
-              {t('nobar.inviteSubtitle')}
+          <Button
+            mode="text"
+            onPress={onDismiss}
+            textColor={isDark ? '#A7AEBB' : '#4F5663'}
+            style={{ marginTop: 8 }}>
+            {t('common.close')}
+          </Button>
+        </View>
+      ) : (
+        <ScrollView showsVerticalScrollIndicator={false}>
+          <View style={styles.header}>
+            <Icon name="television" size={22} color="#2F6BFF" />
+            <Text style={[styles.title, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
+              {t('nobar.inviteTitle')}
             </Text>
+          </View>
 
+          <Text style={[styles.subtitle, { color: isDark ? '#A7AEBB' : '#4F5663' }]}>
+            {t('nobar.inviteSubtitle')}
+          </Text>
+
+          <TouchableOpacity
+            style={[styles.btn, { backgroundColor: '#2F6BFF' }]}
+            onPress={handleOpenDM}
+            activeOpacity={0.8}>
+            <Icon name="send" size={16} color="#fff" />
+            <Text style={styles.btnText}>{t('nobar.sendViaDM')}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.btn, { backgroundColor: '#25D366', marginTop: 10 }]}
+            onPress={shareLink}
+            activeOpacity={0.8}>
+            <Icon name="share-alt" size={16} color="#fff" />
+            <Text style={styles.btnText}>{t('nobar.shareLink')}</Text>
+          </TouchableOpacity>
+
+          {onPromoteToForum && (
             <TouchableOpacity
-              style={[styles.btn, { backgroundColor: '#6366f1' }]}
-              onPress={handleOpenDM}
-              activeOpacity={0.8}
-            >
-              <Icon name="send" size={16} color="#fff" />
-              <Text style={styles.btnText}>{t('nobar.sendViaDM')}</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.btn, { backgroundColor: '#25D366', marginTop: 10 }]}
-              onPress={shareLink}
-              activeOpacity={0.8}
-            >
-              <Icon name="share-alt" size={16} color="#fff" />
-              <Text style={styles.btnText}>{t('nobar.shareLink')}</Text>
-            </TouchableOpacity>
-
-            {onPromoteToForum && (
-              <TouchableOpacity
-                style={[
-                  styles.btn,
-                  {
-                    backgroundColor: isDark ? 'rgba(59,130,246,0.16)' : '#eff6ff',
-                    borderWidth: 1,
-                    borderColor: isDark ? 'rgba(59,130,246,0.45)' : '#93c5fd',
-                    marginTop: 10,
-                  },
-                ]}
-                onPress={onPromoteToForum}
-                activeOpacity={0.8}
-              >
-                <Icon name="bullhorn" size={16} color="#3b82f6" />
-                <Text style={[styles.btnText, { color: '#3b82f6' }]}>
-                  {t('forumFeed.promoteNobarBtn')}
-                </Text>
-              </TouchableOpacity>
-            )}
-
-            <TouchableOpacity
-              style={[styles.btn, { backgroundColor: isDark ? '#333' : '#eee', marginTop: 10 }]}
-              onPress={copyOnly}
-              activeOpacity={0.8}
-            >
-              <Icon name="copy" size={16} color={isDark ? '#fff' : '#000'} />
-              <Text style={[styles.btnText, { color: isDark ? '#fff' : '#000' }]}>
-                {t('nobar.copyCode')} ({roomId})
+              style={[
+                styles.btn,
+                {
+                  backgroundColor: isDark ? 'rgba(47,107,255,0.16)' : '#E7EDFF',
+                  borderWidth: 1,
+                  borderColor: isDark ? 'rgba(47,107,255,0.45)' : '#7FB0FF',
+                  marginTop: 10,
+                },
+              ]}
+              onPress={onPromoteToForum}
+              activeOpacity={0.8}>
+              <Icon name="bullhorn" size={16} color="#2F6BFF" />
+              <Text style={[styles.btnText, { color: '#2F6BFF' }]}>
+                {t('forumFeed.promoteNobarBtn')}
               </Text>
             </TouchableOpacity>
+          )}
 
-            <Button
-              mode="text"
-              onPress={onDismiss}
-              textColor={isDark ? '#aaa' : '#666'}
-              style={{ marginTop: 12 }}
-            >
-              {t('common.close')}
-            </Button>
-          </ScrollView>
-        )}
-      </Modal>
-    </Portal>
+          <TouchableOpacity
+            style={[styles.btn, { backgroundColor: isDark ? '#22252E' : '#DEE2E8', marginTop: 10 }]}
+            onPress={copyOnly}
+            activeOpacity={0.8}>
+            <Icon name="copy" size={16} color={isDark ? '#F5F7FA' : '#08090C'} />
+            <Text style={[styles.btnText, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
+              {t('nobar.copyCode')} ({roomId})
+            </Text>
+          </TouchableOpacity>
+
+          <Button
+            mode="text"
+            onPress={onDismiss}
+            textColor={isDark ? '#A7AEBB' : '#4F5663'}
+            style={{ marginTop: 12 }}>
+            {t('common.close')}
+          </Button>
+        </ScrollView>
+      )}
+    </Sheet>
   );
 }
 
@@ -561,7 +534,7 @@ const styles = StyleSheet.create({
   },
   dmHeaderTitle: {
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   searchWrap: {
     flexDirection: 'row',

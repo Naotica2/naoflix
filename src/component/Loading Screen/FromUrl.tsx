@@ -10,7 +10,6 @@ import AnimeAPI from '../../utils/AnimeAPI';
 import setHistory from '../../utils/historyControl';
 import controlWatchLater from '../../utils/watchLaterControl';
 
-import URL from 'url';
 import { DatabaseManager } from '../../utils/DatabaseManager';
 import DialogManager from '../../utils/dialogManager';
 import { generateUrlWithLatestDomain } from '../../utils/domainChanger';
@@ -38,7 +37,6 @@ function FromUrl(props: Props) {
 
   const tipIndex = useRef<number>(Math.floor(Math.random() * 6)).current;
   const randomTips = t(`loadingTips.${tipIndex}` as any);
-
 
   const handleError = useCallback(
     (err: Error) => {
@@ -88,8 +86,8 @@ function FromUrl(props: Props) {
         const subjectId = filmParts[0];
         const detailPath = filmParts.slice(1).join('/');
 
-        let se: number | undefined = undefined;
-        let ep: number | undefined = undefined;
+        let se: number | undefined;
+        let ep: number | undefined;
         let type: 'movie' | 'tv' = 'movie';
 
         if (filmQuery) {
@@ -132,9 +130,15 @@ function FromUrl(props: Props) {
             );
           })
           .catch(handleError);
-        return () => { abort.abort(); };
+        return () => {
+          abort.abort();
+        };
       }
-      if (props.route.params.type === 'anime' || props.route.params.type === 'movie' || props.route.params.type === undefined) {
+      if (
+        props.route.params.type === 'anime' ||
+        props.route.params.type === 'movie' ||
+        props.route.params.type === undefined
+      ) {
         AnimeAPI.fromUrl(link, resolution, !!resolution, undefined, abort.signal)
           .then(async result => {
             if (result === 'Unsupported') {
@@ -148,12 +152,9 @@ function FromUrl(props: Props) {
             try {
               if (result.type === 'animeDetail') {
                 if (result.genres.includes('')) {
-                  DialogManager.alert(
-                    tSync('common.warning'),
-                    tSync('player.ecchiWarning'),
-                  );
+                  DialogManager.alert(tSync('common.warning'), tSync('player.ecchiWarning'));
                 }
-                
+
                 // Use passed thumbnail if scraper couldn't find one
                 if (props.route.params.thumbnailUrl && !result.thumbnailUrl) {
                   result.thumbnailUrl = props.route.params.thumbnailUrl;
@@ -280,9 +281,7 @@ function FromUrl(props: Props) {
           link.includes('page=chapter') ||
           link.includes('fruatre.my.id');
         const isKomikindo =
-          (link.includes('komikindo') && !isKomikcast) ||
-          link.includes('bacakomik') ||
-          isBacakomik;
+          (link.includes('komikindo') && !isKomikcast) || link.includes('bacakomik') || isBacakomik;
         const isLuvyaa = link.startsWith('luvyaa://');
         const isSoftkomik = link.includes('softkomik');
         const isMynimeku = link.includes('mynimeku');

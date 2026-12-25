@@ -1,10 +1,6 @@
 import { AppState, AppStateStatus, ToastAndroid } from 'react-native';
 import RNFetchBlob from 'react-native-blob-util';
-import {
-  ActiveDownloadItem,
-  DownloadPauseReason,
-  OfflineAnimeItem,
-} from '../types/offlineAnime';
+import { ActiveDownloadItem, DownloadPauseReason, OfflineAnimeItem } from '../types/offlineAnime';
 import { tSync } from '../misc/LanguageContext';
 import { DatabaseManager } from './DatabaseManager';
 import deviceUserAgent from './deviceUserAgent';
@@ -99,7 +95,8 @@ class OfflineDownloadManager {
 
   private async loadPausedDownloadsFromStorage(): Promise<void> {
     try {
-      const raw = (await DatabaseManager.get(PAUSED_DB_KEY).catch(() => null)) ??
+      const raw =
+        (await DatabaseManager.get(PAUSED_DB_KEY).catch(() => null)) ??
         DatabaseManager.getSync(PAUSED_DB_KEY);
       if (!raw) return;
 
@@ -776,9 +773,7 @@ class OfflineDownloadManager {
         (item.id === legacyId && (item.source || '').toLowerCase() === cleanSource),
     );
     if (alreadyDownloaded) {
-      const fileExists = await RNFetchBlob.fs
-        .exists(alreadyDownloaded.filePath)
-        .catch(() => false);
+      const fileExists = await RNFetchBlob.fs.exists(alreadyDownloaded.filePath).catch(() => false);
       if (fileExists) {
         DialogManager.alert(
           tSync('offline.redownloadTitle'),
@@ -833,27 +828,21 @@ class OfflineDownloadManager {
     });
   }
 
-  private async resolveDirectUrl(
-    rawStreamUrl: string,
-    sourceUrl?: string,
-  ): Promise<string | null> {
+  private async resolveDirectUrl(rawStreamUrl: string, sourceUrl?: string): Promise<string | null> {
     let finalDownloadUrl = normalizeDirectDownloadUrl(rawStreamUrl);
     const isShortlink =
       finalDownloadUrl.includes('link.desustream.com') ||
       finalDownloadUrl.includes('desustream') ||
       finalDownloadUrl.includes('desudrive') ||
       finalDownloadUrl.includes('desuarchive') ||
+      finalDownloadUrl.includes('otakudesu.show') ||
       finalDownloadUrl.includes('otakudesu.cloud') ||
       finalDownloadUrl.includes('otakudesu.blog') ||
       finalDownloadUrl.includes('pixeldrain.com/u/');
 
     if (isShortlink) {
       try {
-        const resolved = await resolveOtakudesuDownloadUrl(
-          finalDownloadUrl,
-          undefined,
-          sourceUrl,
-        );
+        const resolved = await resolveOtakudesuDownloadUrl(finalDownloadUrl, undefined, sourceUrl);
         if (resolved) {
           finalDownloadUrl = normalizeDirectDownloadUrl(resolved);
         }
@@ -915,10 +904,7 @@ class OfflineDownloadManager {
           d => d.url !== item.streamUrl && d.url !== item.resolvedUrl,
         );
         const fresh =
-          altOpt?.url ||
-          (res as any).downloadLink ||
-          matchingResOpts[0]?.url ||
-          res.streamingLink;
+          altOpt?.url || (res as any).downloadLink || matchingResOpts[0]?.url || res.streamingLink;
         if (fresh) {
           item.streamUrl = fresh;
           item.resolvedUrl = undefined;
@@ -1040,10 +1026,7 @@ class OfflineDownloadManager {
       }
 
       const resolved = await this.resolveDirectUrl(item.streamUrl, item.sourceUrl);
-      if (
-        runMeta.outcome !== 'active' ||
-        this.activeRunMeta.get(id)?.runToken !== runToken
-      ) {
+      if (runMeta.outcome !== 'active' || this.activeRunMeta.get(id)?.runToken !== runToken) {
         return false;
       }
       if (!resolved) {
@@ -1084,10 +1067,7 @@ class OfflineDownloadManager {
         followRedirect: true,
       }).fetch('GET', finalDownloadUrl, cleanHeaders);
 
-      if (
-        runMeta.outcome !== 'active' ||
-        this.activeRunMeta.get(id)?.runToken !== runToken
-      ) {
+      if (runMeta.outcome !== 'active' || this.activeRunMeta.get(id)?.runToken !== runToken) {
         try {
           task.cancel(() => {});
         } catch {}
@@ -1100,10 +1080,7 @@ class OfflineDownloadManager {
 
       // Attach stateChange via cast because index.d.ts omits StatefulPromise.stateChange
       (task as any).stateChange?.((state: any) => {
-        if (
-          runMeta.outcome !== 'active' ||
-          this.activeRunMeta.get(id)?.runToken !== runToken
-        ) {
+        if (runMeta.outcome !== 'active' || this.activeRunMeta.get(id)?.runToken !== runToken) {
           return;
         }
         if (state?.status) {
@@ -1142,10 +1119,7 @@ class OfflineDownloadManager {
       let lastEmitTime = 0;
 
       task.progress((received: any, total: any) => {
-        if (
-          runMeta.outcome !== 'active' ||
-          this.activeRunMeta.get(id)?.runToken !== runToken
-        ) {
+        if (runMeta.outcome !== 'active' || this.activeRunMeta.get(id)?.runToken !== runToken) {
           return;
         }
         runMeta.lastProgressAt = Date.now();
@@ -1196,10 +1170,7 @@ class OfflineDownloadManager {
 
       task
         .then(async res => {
-          if (
-            runMeta.outcome !== 'active' ||
-            this.activeRunMeta.get(id)?.runToken !== runToken
-          ) {
+          if (runMeta.outcome !== 'active' || this.activeRunMeta.get(id)?.runToken !== runToken) {
             return;
           }
 
@@ -1329,10 +1300,7 @@ class OfflineDownloadManager {
           }
         })
         .catch(async err => {
-          if (
-            runMeta.outcome !== 'active' ||
-            this.activeRunMeta.get(id)?.runToken !== runToken
-          ) {
+          if (runMeta.outcome !== 'active' || this.activeRunMeta.get(id)?.runToken !== runToken) {
             return;
           }
 

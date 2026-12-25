@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ForumImage from '../component/Forum/ForumImage';
 import ForumImageLightbox from '../component/Forum/ForumImageLightbox';
 import ForumReportModal from '../component/Forum/ForumReportModal';
+import { AppBar, IconButton } from '../ui';
 import NestedCommentItem from '../component/Forum/NestedCommentItem';
 import PostCard from '../component/Forum/PostCard';
 import { useAuth } from '../misc/AuthContext';
@@ -235,7 +236,7 @@ const ReplyComposerDock = memo(function ReplyComposerDock({
       ]}>
       {replyTarget && (
         <View style={[styles.replyingRow, { borderBottomColor: borderCol }]}>
-          <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: '#3b82f6' }}>
+          <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: '#2F6BFF' }}>
             {t('forumFeed.replyToUser', { username: replyTarget.author_username })}
           </Text>
           <TouchableOpacity onPress={onClearReplyTarget}>
@@ -265,7 +266,7 @@ const ReplyComposerDock = memo(function ReplyComposerDock({
           style={styles.dockIconBtn}
           hitSlop={6}>
           {processingReplyImg ? (
-            <ActivityIndicator size="small" color="#3b82f6" />
+            <ActivityIndicator size="small" color="#2F6BFF" />
           ) : (
             <MaterialIcons name="add-photo-alternate" size={20} color={mutedCol} />
           )}
@@ -292,13 +293,13 @@ const ReplyComposerDock = memo(function ReplyComposerDock({
           value={replyText}
           onChangeText={setReplyText}
           placeholder={t('forumFeed.replyPlaceholder')}
-          placeholderTextColor="#71717a"
+          placeholderTextColor="#7F8796"
           multiline
           maxLength={2000}
           style={[
             styles.replyInput,
             {
-              backgroundColor: isDark ? '#16161c' : '#f4f4f5',
+              backgroundColor: isDark ? '#16161c' : '#EEF0F4',
               color: textCol,
             },
           ]}
@@ -643,43 +644,36 @@ function ForumPostDetailScreen({ navigation, route }: Props) {
     setLightbox({ visible: true, images: [img], index: 0 });
   }, []);
 
-  const bg = isDark ? '#0a0a0c' : '#f4f4f5';
-  const surface = isDark ? '#0f0f12' : '#ffffff';
-  const borderCol = isDark ? '#1e1e24' : '#e4e4e7';
-  const textCol = isDark ? '#f4f4f5' : '#09090b';
-  const mutedCol = isDark ? '#a1a1aa' : '#52525b';
+  const bg = isDark ? '#050608' : '#F7F8FA';
+  const surface = bg;
+  const borderCol = isDark ? '#22252E' : '#DEE2E8';
+  const textCol = isDark ? '#F5F7FA' : '#08090C';
+  const mutedCol = isDark ? '#A7AEBB' : '#4F5663';
 
   return (
     <View style={[styles.root, { backgroundColor: bg }]}>
-      <View
-        style={[
-          styles.header,
-          {
-            paddingTop: insets.top + 8,
-            backgroundColor: surface,
-            borderBottomColor: borderCol,
-          },
-        ]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={10} style={styles.backBtn}>
-          <MaterialIcons name="arrow-back" size={22} color={textCol} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: textCol }]} numberOfLines={1}>
-          {t('forumFeed.detailTitle')}
-        </Text>
-        <TouchableOpacity onPress={() => loadThread(true)} hitSlop={10} style={styles.backBtn}>
-          <MaterialIcons name="refresh" size={20} color={mutedCol} />
-        </TouchableOpacity>
-      </View>
+      <AppBar
+        showBack
+        onBack={() => navigation.goBack()}
+        title={t('forumFeed.detailTitle')}
+        right={
+          <IconButton
+            icon="refresh"
+            accessibilityLabel={t('common.retry')}
+            onPress={() => loadThread(true)}
+          />
+        }
+      />
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         {loading && !post ? (
           <View style={styles.centerBox}>
-            <ActivityIndicator size="large" color="#3b82f6" />
+            <ActivityIndicator size="large" color="#2F6BFF" />
           </View>
         ) : !post ? (
           <View style={styles.centerBox}>
-            <MaterialIcons name="forum" size={44} color={isDark ? '#3f3f46' : '#d4d4d8'} />
-            <Text style={{ fontSize: 16, fontWeight: '700', color: textCol, marginTop: 10 }}>
+            <MaterialIcons name="forum" size={44} color={isDark ? '#22252E' : '#d4d4d8'} />
+            <Text style={{ fontSize: 16, fontWeight: '600', color: textCol, marginTop: 10 }}>
               {t('forumFeed.notFoundTitle')}
             </Text>
             <Text
@@ -701,8 +695,8 @@ function ForumPostDetailScreen({ navigation, route }: Props) {
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={() => loadThread(true)}
-                tintColor="#3b82f6"
-                colors={['#3b82f6']}
+                tintColor="#2F6BFF"
+                colors={['#2F6BFF']}
               />
             }
             keyboardShouldPersistTaps="handled">
@@ -728,8 +722,8 @@ function ForumPostDetailScreen({ navigation, route }: Props) {
                 style={[
                   styles.subthreadBanner,
                   {
-                    backgroundColor: isDark ? 'rgba(59,130,246,0.12)' : '#eff6ff',
-                    borderColor: isDark ? 'rgba(59,130,246,0.35)' : '#bfdbfe',
+                    backgroundColor: isDark ? 'rgba(47,107,255,0.12)' : '#E7EDFF',
+                    borderColor: isDark ? 'rgba(47,107,255,0.35)' : '#C7D7FF',
                   },
                 ]}>
                 <Text
@@ -737,7 +731,7 @@ function ForumPostDetailScreen({ navigation, route }: Props) {
                     flex: 1,
                     fontSize: 12.5,
                     fontWeight: '600',
-                    color: isDark ? '#93c5fd' : '#1e40af',
+                    color: isDark ? '#7FB0FF' : '#1e40af',
                   }}>
                   {t('forumFeed.viewingSubthread')}
                 </Text>
@@ -748,7 +742,7 @@ function ForumPostDetailScreen({ navigation, route }: Props) {
                       initialPost: post,
                     })
                   }>
-                  <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#3b82f6' }}>
+                  <Text style={{ fontSize: 12.5, fontWeight: '600', color: '#2F6BFF' }}>
                     {t('forumFeed.backToFullThread')}
                   </Text>
                 </TouchableOpacity>
@@ -764,7 +758,7 @@ function ForumPostDetailScreen({ navigation, route }: Props) {
                 },
               ]}>
               <View style={[styles.commentsHeader, { borderBottomColor: borderCol }]}>
-                <Text style={{ fontSize: 14, fontWeight: '700', color: textCol }}>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: textCol }}>
                   {t('forumFeed.commentsHeader', { count: post.comments_count })}
                 </Text>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -778,15 +772,15 @@ function ForumPostDetailScreen({ navigation, route }: Props) {
                           styles.sortPill,
                           active && {
                             backgroundColor: isDark
-                              ? 'rgba(59,130,246,0.18)'
-                              : 'rgba(59,130,246,0.1)',
+                              ? 'rgba(47,107,255,0.18)'
+                              : 'rgba(47,107,255,0.1)',
                           },
                         ]}>
                         <Text
                           style={{
                             fontSize: 12,
                             fontWeight: active ? '700' : '600',
-                            color: active ? '#3b82f6' : mutedCol,
+                            color: active ? '#2F6BFF' : mutedCol,
                           }}>
                           {s === 'best'
                             ? t('forumFeed.commentSortBest')
@@ -894,7 +888,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     flex: 1,
     fontSize: 16.5,
-    fontWeight: '700',
+    fontWeight: '600',
     marginLeft: 4,
   },
   centerBox: {
@@ -995,7 +989,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#2F6BFF',
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -16,10 +16,7 @@ export function invalidateFollowCountsCache(userId?: string) {
   }
 }
 
-export async function getFollowCounts(
-  userId: string,
-  forceRefresh = false,
-): Promise<FollowCounts> {
+export async function getFollowCounts(userId: string, forceRefresh = false): Promise<FollowCounts> {
   if (!userId) return { followers: 0, following: 0 };
 
   if (!forceRefresh) {
@@ -31,13 +28,19 @@ export async function getFollowCounts(
 
   try {
     const [followersRes, followingRes] = await Promise.all([
-      supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', userId),
-      supabase.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', userId)
+      supabase
+        .from('follows')
+        .select('follower_id', { count: 'exact', head: true })
+        .eq('following_id', userId),
+      supabase
+        .from('follows')
+        .select('following_id', { count: 'exact', head: true })
+        .eq('follower_id', userId),
     ]);
 
     const counts: FollowCounts = {
       followers: followersRes.count || 0,
-      following: followingRes.count || 0
+      following: followingRes.count || 0,
     };
     followCountsCache.set(userId, { counts, fetchedAt: Date.now() });
     return counts;
@@ -49,14 +52,14 @@ export async function getFollowCounts(
 
 export async function isFollowing(followerId: string, followingId: string): Promise<boolean> {
   if (!followerId || !followingId) return false;
-  
+
   try {
     const { count, error } = await supabase
       .from('follows')
       .select('follower_id', { count: 'exact', head: true })
       .eq('follower_id', followerId)
       .eq('following_id', followingId);
-      
+
     if (error) throw error;
     return (count || 0) > 0;
   } catch (e) {
@@ -67,12 +70,12 @@ export async function isFollowing(followerId: string, followingId: string): Prom
 
 export async function followUser(followerId: string, followingId: string): Promise<boolean> {
   if (!followerId || !followingId || followerId === followingId) return false;
-  
+
   try {
     const { error } = await supabase
       .from('follows')
       .insert({ follower_id: followerId, following_id: followingId });
-      
+
     if (error) {
       if (error.code === '23505') return true; // Already following (Unique violation)
       throw error;
@@ -88,14 +91,14 @@ export async function followUser(followerId: string, followingId: string): Promi
 
 export async function unfollowUser(followerId: string, followingId: string): Promise<boolean> {
   if (!followerId || !followingId) return false;
-  
+
   try {
     const { error } = await supabase
       .from('follows')
       .delete()
       .eq('follower_id', followerId)
       .eq('following_id', followingId);
-      
+
     if (error) throw error;
     invalidateFollowCountsCache(followerId);
     invalidateFollowCountsCache(followingId);

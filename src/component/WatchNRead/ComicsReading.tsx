@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking, useWindowDimensions, View, ToastAndroid } from 'react-native';
 import { SystemBars } from 'react-native-edge-to-edge';
 import {
-  Appbar,
   Button,
   IconButton,
   Portal,
@@ -28,6 +27,7 @@ import { useLevel } from '../../misc/LevelContext';
 import { EXP_REWARDS } from '../../utils/LevelSystem';
 import { useTimeTracker } from '../../utils/UserTracker';
 import { tSync, useLanguage } from '../../misc/LanguageContext';
+import { AppBar } from '../../ui';
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'ComicsReading'>;
 
@@ -193,26 +193,24 @@ export default function ComicsReading(props: Props) {
     props.navigation.setOptions({
       headerTitle: headerChapterTitle,
       headerShown: !isFullscreen,
-      headerTransparent: true,
+      headerTransparent: false,
       header: headerProps => (
-        <Appbar.Header elevated style={{ backgroundColor: theme.colors.elevation.level2 }}>
-          {headerProps.back && (
-            <Appbar.BackAction
-              onPress={() => {
-                headerProps.navigation.goBack();
-              }}
+        <AppBar
+          showBack
+          onBack={() => headerProps.navigation.goBack()}
+          title={
+            typeof headerProps.options.headerTitle === 'string'
+              ? headerProps.options.headerTitle
+              : ''
+          }
+          right={
+            <IconButton
+              icon="download"
+              accessibilityLabel="Download"
+              onPress={startComicsDownload}
             />
-          )}
-          <Appbar.Content
-            titleStyle={{ fontWeight: 'bold' }}
-            title={
-              typeof headerProps.options.headerTitle === 'string'
-                ? headerProps.options.headerTitle
-                : ''
-            }
-          />
-          <Appbar.Action icon={'download'} onPress={startComicsDownload} />
-        </Appbar.Header>
+          }
+        />
       ),
     });
   }, [
@@ -249,10 +247,12 @@ export default function ComicsReading(props: Props) {
               : url.includes('komiku') || linkStr.includes('komiku')
                 ? 'https://komiku.id/'
                 : url.includes('komikindo') || linkStr.includes('komikindo')
-                  ? 'https://komikindo.ch/'
-                  : linkStr.startsWith('http')
-                    ? linkStr
-                    : '';
+                  ? 'https://komikindo.sh/'
+                  : url.includes('bacakomik') || linkStr.includes('bacakomik')
+                    ? 'https://bacakomik.cx/'
+                    : linkStr.startsWith('http')
+                      ? linkStr
+                      : '';
 
         const task = RNFetchBlob.fetch('GET', url, {
           'User-Agent': deviceUserAgent,
@@ -478,9 +478,9 @@ export default function ComicsReading(props: Props) {
     [isCompactWidth],
   );
 
-  const bgColor = theme.dark ? '#121212' : '#ffffff';
-  const shimmerBase = theme.dark ? '#333333' : '#e0e0e0';
-  const shimmerHighlight = theme.dark ? '#444444' : '#f0f0f0';
+  const bgColor = theme.dark ? '#0F0F0F' : '#ffffff';
+  const shimmerBase = theme.dark ? '#333333' : '#F2F2F2';
+  const shimmerHighlight = theme.dark ? '#22252E' : '#EEF0F4';
   const errorTextColor = theme.dark ? '#ffb4ab' : '#ba1a1a';
 
   const errorSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="${errorTextColor}"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`;
@@ -554,7 +554,7 @@ export default function ComicsReading(props: Props) {
 
       .img-wrapper.is-error {
         min-height: 250px;
-        background-color: ${theme.dark ? '#2a2a2a' : '#ffebee'};
+        background-color: ${theme.dark ? '#303030' : '#ffebee'};
         cursor: pointer;
         display: flex;
         flex-direction: column;
@@ -711,7 +711,7 @@ export default function ComicsReading(props: Props) {
 
       const fetchOptions = {
         root: null,
-        rootMargin: '150% 0px 150% 0px',
+        rootMargin: '55% 0px 55% 0px',
         threshold: 0.01
       };
 
@@ -746,46 +746,75 @@ export default function ComicsReading(props: Props) {
         markImageError(img);
       };
 
+      const imgLoadQueue = [];
+      let imgLoadingCount = 0;
+      const MAX_PARALLEL_IMG = 2;
+
+      function pumpImageQueue() {
+        while (imgLoadingCount < MAX_PARALLEL_IMG && imgLoadQueue.length > 0) {
+          const img = imgLoadQueue.shift();
+          if (!img || img.dataset.loading === '1' || img.src) continue;
+          img.dataset.loading = '1';
+          imgLoadingCount++;
+          let released = false;
+          const release = () => {
+            if (released) return;
+            released = true;
+            imgLoadingCount = Math.max(0, imgLoadingCount - 1);
+            pumpImageQueue();
+          };
+          const wrapper = document.getElementById('wrap-' + img.id);
+          img.onload = () => {
+            img.classList.add('loaded');
+            if (wrapper) {
+              wrapper.classList.add('has-loaded');
+              wrapper.classList.remove('is-error');
+            }
+            release();
+          };
+          img.onerror = () => {
+            const rawSrc = img.dataset.src || '';
+            const attempt = Number(img.dataset.attempt || '0');
+            if (rawSrc && attempt < 1) {
+              img.dataset.attempt = String(attempt + 1);
+              const sep = rawSrc.includes('?') ? '&' : '?';
+              setTimeout(() => {
+                img.src = rawSrc + sep + 'retry=' + Date.now();
+              }, 250);
+              release();
+              return;
+            }
+            if (rawSrc && rawSrc.startsWith('http') && !img.dataset.rnFetchAttempted) {
+              img.dataset.rnFetchAttempted = '1';
+              sendToRN({ type: 'FETCH_IMAGE', id: img.id, url: rawSrc });
+              release();
+              return;
+            }
+            if (
+              rawSrc &&
+              rawSrc.startsWith('http') &&
+              !rawSrc.includes('wsrv.nl') &&
+              !img.dataset.proxyFallback
+            ) {
+              img.dataset.proxyFallback = '1';
+              img.src = 'https://wsrv.nl/?url=' + encodeURIComponent(rawSrc);
+              release();
+              return;
+            }
+            markImageError(img);
+            release();
+          };
+          img.src = img.dataset.src;
+        }
+      }
+
       window.fetchObserver = new IntersectionObserver((entries) => {
         entries.forEach(entry => {
           const img = entry.target;
           if (entry.isIntersecting && !img.src) {
-             const wrapper = document.getElementById('wrap-' + img.id);
-             img.onload = () => {
-               img.classList.add('loaded');
-               wrapper.classList.add('has-loaded');
-               wrapper.classList.remove('is-error'); 
-             };
-             img.onerror = () => {
-               const rawSrc = img.dataset.src || '';
-               const attempt = Number(img.dataset.attempt || '0');
-               if (rawSrc && attempt < 1) {
-                 img.dataset.attempt = String(attempt + 1);
-                 const sep = rawSrc.includes('?') ? '&' : '?';
-                 setTimeout(() => {
-                   img.src = rawSrc + sep + 'retry=' + Date.now();
-                 }, 250);
-                 return;
-               }
-               if (rawSrc && rawSrc.startsWith('http') && !img.dataset.rnFetchAttempted) {
-                 img.dataset.rnFetchAttempted = '1';
-                 sendToRN({ type: 'FETCH_IMAGE', id: img.id, url: rawSrc });
-                 return;
-               }
-               if (
-                 rawSrc &&
-                 rawSrc.startsWith('http') &&
-                 !rawSrc.includes('wsrv.nl') &&
-                 !img.dataset.proxyFallback
-               ) {
-                 img.dataset.proxyFallback = '1';
-                 img.src = 'https://wsrv.nl/?url=' + encodeURIComponent(rawSrc);
-                 return;
-               }
-               markImageError(img);
-             };
-             img.src = img.dataset.src;
-             window.fetchObserver.unobserve(img);
+            window.fetchObserver.unobserve(img);
+            imgLoadQueue.push(img);
+            pumpImageQueue();
           }
         });
       }, fetchOptions);

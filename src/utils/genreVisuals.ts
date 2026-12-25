@@ -9,11 +9,11 @@ export interface GenreVisualMeta {
 }
 
 const DEFAULT_PALETTE: Omit<GenreVisualMeta, 'icon' | 'bucket'>[] = [
-  { accent: '#3b82f6', tintLight: '#eff6ff', tintDark: 'rgba(59, 130, 246, 0.16)' },
+  { accent: '#2F6BFF', tintLight: '#E7EDFF', tintDark: 'rgba(47, 107, 255, 0.16)' },
   { accent: '#8b5cf6', tintLight: '#f5f3ff', tintDark: 'rgba(139, 92, 246, 0.16)' },
   { accent: '#ec4899', tintLight: '#fdf2f8', tintDark: 'rgba(236, 72, 153, 0.16)' },
   { accent: '#10b981', tintLight: '#ecfdf5', tintDark: 'rgba(16, 185, 129, 0.16)' },
-  { accent: '#f59e0b', tintLight: '#fffbeb', tintDark: 'rgba(245, 158, 11, 0.16)' },
+  { accent: '#2F6BFF', tintLight: '#fffbeb', tintDark: 'rgba(47, 107, 255, 0.16)' },
   { accent: '#06b6d4', tintLight: '#ecfeff', tintDark: 'rgba(6, 182, 212, 0.16)' },
   { accent: '#ef4444', tintLight: '#fef2f2', tintDark: 'rgba(239, 68, 68, 0.16)' },
 ];
@@ -35,9 +35,9 @@ const GENRE_RULES: Record<string, GenreVisualMeta> = {
   },
   comedy: {
     icon: 'sentiment-very-satisfied',
-    accent: '#f59e0b',
+    accent: '#2F6BFF',
     tintLight: '#fffbeb',
-    tintDark: 'rgba(245, 158, 11, 0.18)',
+    tintDark: 'rgba(47, 107, 255, 0.18)',
     bucket: 'popular',
   },
   fantasy: {
@@ -49,7 +49,7 @@ const GENRE_RULES: Record<string, GenreVisualMeta> = {
   },
   isekai: {
     icon: 'flight-takeoff',
-    accent: '#6366f1',
+    accent: '#2F6BFF',
     tintLight: '#eef2ff',
     tintDark: 'rgba(99, 102, 241, 0.18)',
     bucket: 'popular',
@@ -77,16 +77,16 @@ const GENRE_RULES: Record<string, GenreVisualMeta> = {
   },
   school: {
     icon: 'school',
-    accent: '#3b82f6',
-    tintLight: '#eff6ff',
-    tintDark: 'rgba(59, 130, 246, 0.18)',
+    accent: '#2F6BFF',
+    tintLight: '#E7EDFF',
+    tintDark: 'rgba(47, 107, 255, 0.18)',
     bucket: 'story',
   },
   'school-life': {
     icon: 'school',
-    accent: '#3b82f6',
-    tintLight: '#eff6ff',
-    tintDark: 'rgba(59, 130, 246, 0.18)',
+    accent: '#2F6BFF',
+    tintLight: '#E7EDFF',
+    tintDark: 'rgba(47, 107, 255, 0.18)',
     bucket: 'story',
   },
   'sci-fi': {
@@ -99,7 +99,7 @@ const GENRE_RULES: Record<string, GenreVisualMeta> = {
   mecha: {
     icon: 'smart-toy',
     accent: '#64748b',
-    tintLight: '#f8fafc',
+    tintLight: '#FFFFFF',
     tintDark: 'rgba(100, 116, 139, 0.22)',
     bucket: 'action',
   },
@@ -133,16 +133,16 @@ const GENRE_RULES: Record<string, GenreVisualMeta> = {
   },
   supernatural: {
     icon: 'nights-stay',
-    accent: '#6366f1',
+    accent: '#2F6BFF',
     tintLight: '#eef2ff',
     tintDark: 'rgba(99, 102, 241, 0.18)',
     bucket: 'action',
   },
   'super-power': {
     icon: 'bolt',
-    accent: '#f59e0b',
+    accent: '#2F6BFF',
     tintLight: '#fffbeb',
-    tintDark: 'rgba(245, 158, 11, 0.18)',
+    tintDark: 'rgba(47, 107, 255, 0.18)',
     bucket: 'action',
   },
   demons: {
@@ -210,7 +210,7 @@ const GENRE_RULES: Record<string, GenreVisualMeta> = {
   },
   historical: {
     icon: 'history-edu',
-    accent: '#d97706',
+    accent: '#1D4ED8',
     tintLight: '#fffbeb',
     tintDark: 'rgba(217, 119, 6, 0.18)',
     bucket: 'story',
@@ -231,8 +231,8 @@ const GENRE_RULES: Record<string, GenreVisualMeta> = {
   },
   game: {
     icon: 'sports-esports',
-    accent: '#2563eb',
-    tintLight: '#eff6ff',
+    accent: '#1D4ED8',
+    tintLight: '#E7EDFF',
     tintDark: 'rgba(37, 99, 235, 0.18)',
     bucket: 'other',
   },
@@ -252,8 +252,8 @@ const GENRE_RULES: Record<string, GenreVisualMeta> = {
   },
   shounen: {
     icon: 'emoji-events',
-    accent: '#2563eb',
-    tintLight: '#eff6ff',
+    accent: '#1D4ED8',
+    tintLight: '#E7EDFF',
     tintDark: 'rgba(37, 99, 235, 0.18)',
     bucket: 'popular',
   },
@@ -267,7 +267,7 @@ const GENRE_RULES: Record<string, GenreVisualMeta> = {
   seinen: {
     icon: 'shield',
     accent: '#475569',
-    tintLight: '#f8fafc',
+    tintLight: '#FFFFFF',
     tintDark: 'rgba(71, 85, 105, 0.22)',
     bucket: 'story',
   },
@@ -315,7 +315,7 @@ const GENRE_RULES: Record<string, GenreVisualMeta> = {
   },
   'award-winning': {
     icon: 'star',
-    accent: '#d97706',
+    accent: '#1D4ED8',
     tintLight: '#fffbeb',
     tintDark: 'rgba(217, 119, 6, 0.18)',
     bucket: 'popular',

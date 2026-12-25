@@ -1,7 +1,7 @@
 import { createNativeStackNavigator, NativeStackScreenProps } from '@react-navigation/native-stack';
-import { memo, useEffect, useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View, useColorScheme } from 'react-native';
-import { Appbar, Surface, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import { Appbar, Surface, Text, TouchableRipple } from 'react-native-paper';
 import MaterialIcons from '@react-native-vector-icons/material-icons';
 import { UtilsStackNavigator, RootStackNavigator } from '../../types/navigation';
 import { TranslationKey, useLanguage } from '../../misc/LanguageContext';
@@ -51,11 +51,27 @@ function Utils({ route }: NativeStackScreenProps<RootStackNavigator, 'Utils'>) {
         component={SearchAnimeByImage}
         options={{ title: t('utils.searchImageTitle') }}
       />
-      <Stack.Screen name="Changelog" component={Changelog} options={{ title: t('utils.changelogTitle') }} />
+      <Stack.Screen
+        name="Changelog"
+        component={Changelog}
+        options={{ title: t('utils.changelogTitle') }}
+      />
       <Stack.Screen name="Setting" component={Setting} options={{ title: t('settings.title') }} />
-      <Stack.Screen name="About" component={About} options={{ title: t('settings.aboutBtnTitle') }} />
-      <Stack.Screen name="ExtensionManager" component={ExtensionManager} options={{ title: t('utils.extNavTitle') }} />
-      <Stack.Screen name="HomePreferences" component={HomePreferences} options={{ title: t('utils.homePrefsNavTitle') }} />
+      <Stack.Screen
+        name="About"
+        component={About}
+        options={{ title: t('settings.aboutBtnTitle') }}
+      />
+      <Stack.Screen
+        name="ExtensionManager"
+        component={ExtensionManager}
+        options={{ title: t('utils.extNavTitle') }}
+      />
+      <Stack.Screen
+        name="HomePreferences"
+        component={HomePreferences}
+        options={{ title: t('utils.homePrefsNavTitle') }}
+      />
     </Stack.Navigator>
   );
 }
@@ -111,30 +127,20 @@ function ChooseScreen(props: NativeStackScreenProps<UtilsStackNavigator, 'Choose
   const { t } = useLanguage();
 
   return (
-    <ScrollView
-      contentContainerStyle={[styles.container]}>
+    <ScrollView contentContainerStyle={[styles.container]}>
       {Screens.map((screen, index) => (
         <Surface key={index} style={styles.surface} elevation={0}>
           <TouchableRipple
             background={{ color: 'white', foreground: true }}
             onPress={() => props.navigation.navigate(screen.screen as any)}
             style={styles.touchable}
-            rippleColor="rgba(59, 130, 246, 0.2)">
+            rippleColor="rgba(47, 107, 255, 0.2)">
             <View style={styles.content}>
-              <View
-                style={[
-                  styles.iconContainer,
-                ]}>
+              <View style={[styles.iconContainer]}>
                 <MaterialIcons name={screen.icon} size={28} color={screen.color} />
               </View>
-              <Text
-                style={[styles.titleText]}>
-                {t(screen.titleKey)}
-              </Text>
-              <Text
-                style={[styles.descText]}>
-                {t(screen.descKey)}
-              </Text>
+              <Text style={[styles.titleText]}>{t(screen.titleKey)}</Text>
+              <Text style={[styles.descText]}>{t(screen.descKey)}</Text>
             </View>
           </TouchableRipple>
         </Surface>
@@ -145,7 +151,6 @@ function ChooseScreen(props: NativeStackScreenProps<UtilsStackNavigator, 'Choose
 
 function useStyles() {
   const dimensions = useWindowDimensions();
-  const theme = useTheme();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
   const GAP = 12;
@@ -160,16 +165,16 @@ function useStyles() {
           padding: GAP,
           gap: GAP,
           paddingBottom: 24,
-          backgroundColor: isDark ? '#0f0f0f' : '#fafafa',
+          backgroundColor: isDark ? '#050608' : '#F7F8FA',
         },
         surface: {
           borderRadius: 12,
           overflow: 'hidden',
-          backgroundColor: isDark ? '#1a1a1a' : '#fff',
+          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
           width: devidedWidth < 150 ? '100%' : devidedWidth,
           minHeight: 140,
           borderWidth: 1,
-          borderColor: isDark ? '#2a2a2a' : '#e0e0e0',
+          borderColor: isDark ? '#22252E' : '#EEF0F4',
         },
         touchable: {
           flex: 1,
@@ -187,21 +192,21 @@ function useStyles() {
           justifyContent: 'center',
           alignItems: 'center',
           marginBottom: 12,
-          backgroundColor: isDark ? '#222' : '#f0f0f0',
+          backgroundColor: isDark ? '#22252E' : '#EEF0F4',
         },
         titleText: {
           textAlign: 'center',
-          fontWeight: '700',
+          fontWeight: '600',
           marginBottom: 6,
-          color: isDark ? '#f0f0f0' : '#111',
+          color: isDark ? '#EEF0F4' : '#08090C',
           fontSize: 15,
         },
         descText: {
           textAlign: 'center',
-          color: isDark ? '#aaa' : '#666',
+          color: isDark ? '#A7AEBB' : '#4F5663',
           fontSize: 12,
         },
       }),
-    [theme.colors.surface, devidedWidth, isDark],
+    [devidedWidth, isDark],
   );
 }

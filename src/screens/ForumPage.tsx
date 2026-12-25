@@ -12,7 +12,6 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   ToastAndroid,
   TouchableOpacity,
   useColorScheme,
@@ -22,6 +21,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ForumImageLightbox from '../component/Forum/ForumImageLightbox';
 import ForumReportModal from '../component/Forum/ForumReportModal';
+import { AppBar, Button, EmptyState, IconButton, SearchField } from '../ui';
 import PostCard from '../component/Forum/PostCard';
 import { useAuth } from '../misc/AuthContext';
 import { useLanguage } from '../misc/LanguageContext';
@@ -51,13 +51,13 @@ import {
 type Props = BottomTabScreenProps<HomeNavigator, 'ForumPage'>;
 
 const CATEGORIES: { key: ForumFilterCategory; labelKey: string; color: string }[] = [
-  { key: 'all', labelKey: 'forumFeed.catAll', color: '#3b82f6' },
-  { key: 'general', labelKey: 'forumFeed.catGeneral', color: '#64748b' },
-  { key: 'anime', labelKey: 'forumFeed.catAnime', color: '#3b82f6' },
-  { key: 'film', labelKey: 'forumFeed.catFilm', color: '#10b981' },
-  { key: 'comics', labelKey: 'forumFeed.catComics', color: '#f59e0b' },
-  { key: 'review', labelKey: 'forumFeed.catReview', color: '#eab308' },
-  { key: 'nobar', labelKey: 'forumFeed.catNobar', color: '#6366f1' },
+  { key: 'all', labelKey: 'forumFeed.catAll', color: '#2F6BFF' },
+  { key: 'general', labelKey: 'forumFeed.catGeneral', color: '#8B93A3' },
+  { key: 'anime', labelKey: 'forumFeed.catAnime', color: '#2F6BFF' },
+  { key: 'film', labelKey: 'forumFeed.catFilm', color: '#F5A524' },
+  { key: 'comics', labelKey: 'forumFeed.catComics', color: '#10B981' },
+  { key: 'review', labelKey: 'forumFeed.catReview', color: '#EAB308' },
+  { key: 'nobar', labelKey: 'forumFeed.catNobar', color: '#F472B6' },
 ];
 
 const SORTS: { key: ForumSort; labelKey: string; icon: string }[] = [
@@ -69,9 +69,9 @@ const SORTS: { key: ForumSort; labelKey: string; icon: string }[] = [
 const PAGE_SIZE = 15;
 
 function ForumSkeletonCard({ isDark, width }: { isDark: boolean; width: number }) {
-  const bg = isDark ? '#18181f' : '#e4e4e7';
-  const cardBg = isDark ? '#0f0f12' : '#ffffff';
-  const border = isDark ? '#1e1e24' : '#e4e4e7';
+  const bg = isDark ? '#18181f' : '#DEE2E8';
+  const cardBg = isDark ? '#050608' : '#F7F8FA';
+  const border = isDark ? '#0E1014' : '#DEE2E8';
   return (
     <View
       style={{
@@ -159,9 +159,7 @@ function ForumPage({ navigation, route }: Props) {
   const loadedKeyRef = useRef<string | null>(
     initialCachedPosts !== null ? 'all:hot:::false' : null,
   );
-  const loadedGenRef = useRef<number>(
-    initialCachedPosts !== null ? getForumCacheGeneration() : -1,
-  );
+  const loadedGenRef = useRef<number>(initialCachedPosts !== null ? getForumCacheGeneration() : -1);
 
   useEffect(() => {
     postsRef.current = posts;
@@ -593,9 +591,9 @@ function ForumPage({ navigation, route }: Props) {
     ],
   );
 
-  const headerChromeBg = isDark ? '#0a0a0c' : '#f4f4f5';
-  const surfaceBg = isDark ? '#0f0f12' : '#ffffff';
-  const borderCol = isDark ? '#1e1e24' : '#e4e4e7';
+  const headerChromeBg = isDark ? '#050608' : '#F7F8FA';
+  const surfaceBg = isDark ? '#050608' : '#F7F8FA';
+  const borderCol = isDark ? '#22252E' : '#DEE2E8';
 
   const ListHeader = useMemo(
     () => (
@@ -628,8 +626,8 @@ function ForumPage({ navigation, route }: Props) {
                 style={[
                   styles.catChip,
                   {
-                    backgroundColor: active ? '#3b82f6' : isDark ? '#141419' : '#ffffff',
-                    borderColor: active ? '#3b82f6' : borderCol,
+                    backgroundColor: active ? '#2F6BFF' : isDark ? '#141419' : '#FFFFFF',
+                    borderColor: active ? '#2F6BFF' : borderCol,
                   },
                 ]}>
                 {!active && <View style={[styles.catDot, { backgroundColor: cat.color }]} />}
@@ -638,7 +636,7 @@ function ForumPage({ navigation, route }: Props) {
                   style={{
                     fontSize: isCompact ? 11.5 : 12.5,
                     fontWeight: active ? '700' : '600',
-                    color: active ? '#ffffff' : isDark ? '#cbd5e1' : '#3f3f46',
+                    color: active ? '#ffffff' : isDark ? '#A7AEBB' : '#4F5663',
                   }}>
                   {t(cat.labelKey as any)}
                 </Text>
@@ -670,20 +668,20 @@ function ForumPage({ navigation, route }: Props) {
                   style={[
                     styles.sortBtn,
                     active && {
-                      backgroundColor: isDark ? 'rgba(59,130,246,0.16)' : 'rgba(59,130,246,0.1)',
+                      backgroundColor: isDark ? 'rgba(47,107,255,0.16)' : 'rgba(47,107,255,0.1)',
                     },
                   ]}>
                   <MaterialIcons
                     name={s.icon as any}
                     size={15}
-                    color={active ? '#3b82f6' : isDark ? '#71717a' : '#71717a'}
+                    color={active ? '#2F6BFF' : isDark ? '#7F8796' : '#4F5663'}
                   />
                   <Text
                     maxFontSizeMultiplier={1.15}
                     style={{
                       fontSize: 12.5,
                       fontWeight: active ? '700' : '600',
-                      color: active ? '#3b82f6' : isDark ? '#a1a1aa' : '#52525b',
+                      color: active ? '#2F6BFF' : isDark ? '#A7AEBB' : '#4F5663',
                     }}>
                     {t(s.labelKey as any)}
                   </Text>
@@ -701,25 +699,25 @@ function ForumPage({ navigation, route }: Props) {
             style={[
               styles.savedBtn,
               {
-                borderColor: savedOnly ? '#3b82f6' : borderCol,
+                borderColor: savedOnly ? '#2F6BFF' : borderCol,
                 backgroundColor: savedOnly
                   ? isDark
-                    ? 'rgba(59,130,246,0.16)'
-                    : 'rgba(59,130,246,0.1)'
+                    ? 'rgba(47,107,255,0.16)'
+                    : 'rgba(47,107,255,0.1)'
                   : 'transparent',
               },
             ]}>
             <MaterialIcons
               name={savedOnly ? 'bookmark' : 'bookmark-border'}
               size={15}
-              color={savedOnly ? '#3b82f6' : isDark ? '#a1a1aa' : '#52525b'}
+              color={savedOnly ? '#2F6BFF' : isDark ? '#A7AEBB' : '#4F5663'}
             />
             <Text
               maxFontSizeMultiplier={1.1}
               style={{
                 fontSize: 12,
                 fontWeight: '600',
-                color: savedOnly ? '#3b82f6' : isDark ? '#a1a1aa' : '#52525b',
+                color: savedOnly ? '#2F6BFF' : isDark ? '#A7AEBB' : '#4F5663',
               }}>
               {t('forumFeed.savedOnly')}
             </Text>
@@ -731,17 +729,17 @@ function ForumPage({ navigation, route }: Props) {
             style={[
               styles.filterBanner,
               {
-                backgroundColor: isDark ? 'rgba(59,130,246,0.12)' : '#eff6ff',
-                borderColor: isDark ? 'rgba(59,130,246,0.35)' : '#bfdbfe',
+                backgroundColor: isDark ? 'rgba(47,107,255,0.12)' : '#E7EDFF',
+                borderColor: isDark ? 'rgba(47,107,255,0.35)' : '#C7D7FF',
               },
             ]}>
-            <MaterialIcons name="filter-list" size={16} color="#3b82f6" />
+            <MaterialIcons name="filter-list" size={16} color="#2F6BFF" />
             <Text
               style={{
                 flex: 1,
                 fontSize: 12.5,
                 fontWeight: '600',
-                color: isDark ? '#93c5fd' : '#1e40af',
+                color: isDark ? '#7FB0FF' : '#1e40af',
               }}
               numberOfLines={1}>
               {t('forumFeed.filteredByTitle', { title: filterMedia.title })}
@@ -755,7 +753,7 @@ function ForumPage({ navigation, route }: Props) {
                 });
               }}
               style={styles.filterResetBtn}>
-              <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#3b82f6' }}>
+              <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#2F6BFF' }}>
                 {t('forumFeed.clearFilter')}
               </Text>
             </TouchableOpacity>
@@ -781,35 +779,13 @@ function ForumPage({ navigation, route }: Props) {
 
   return (
     <View style={[styles.container, { backgroundColor: headerChromeBg }]}>
-      <View
-        style={[
-          styles.topBar,
-          {
-            paddingTop: insets.top + 8,
-            backgroundColor: surfaceBg,
-            borderBottomColor: borderCol,
-          },
-        ]}>
-        <View style={styles.topBarInner}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text
-              style={[
-                styles.headerTitle,
-                { color: isDark ? '#f4f4f5' : '#09090b', fontSize: isCompact ? 18 : 20 },
-              ]}
-              numberOfLines={1}>
-              {t('forumFeed.title')}
-            </Text>
-            <Text
-              style={{ fontSize: 11.5, color: isDark ? '#71717a' : '#71717a', marginTop: 1 }}
-              numberOfLines={1}>
-              {t('forumFeed.subtitle')}
-            </Text>
-          </View>
-
-          <View style={styles.topActions}>
-            <TouchableOpacity
-              activeOpacity={0.75}
+      <AppBar
+        title={t('forumFeed.title')}
+        right={
+          <>
+            <IconButton
+              icon={searchOpen ? 'close' : 'magnify'}
+              accessibilityLabel={t('common.search')}
               onPress={() => {
                 if (searchOpen && activeSearch) {
                   setSearchDraft('');
@@ -817,76 +793,44 @@ function ForumPage({ navigation, route }: Props) {
                 }
                 setSearchOpen(prev => !prev);
               }}
-              style={[
-                styles.headerIconBtn,
-                {
-                  backgroundColor: searchOpen
-                    ? isDark
-                      ? 'rgba(59,130,246,0.18)'
-                      : '#eff6ff'
-                    : isDark
-                      ? '#18181d'
-                      : '#f4f4f5',
-                },
-              ]}>
-              <MaterialIcons
-                name={searchOpen ? 'close' : 'search'}
-                size={20}
-                color={searchOpen ? '#3b82f6' : isDark ? '#d4d4d8' : '#3f3f46'}
-              />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.75}
+            />
+            <IconButton
+              icon="tune"
+              accessibilityLabel={t('forumFeed.title')}
               onPress={handleOpenSettings}
-              style={[styles.headerIconBtn, { backgroundColor: isDark ? '#18181d' : '#f4f4f5' }]}>
-              <MaterialIcons name="tune" size={19} color={isDark ? '#d4d4d8' : '#3f3f46'} />
-            </TouchableOpacity>
+            />
+          </>
+        }
+      />
+      {searchOpen && (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            paddingHorizontal: 16,
+            paddingBottom: 8,
+          }}>
+          <View style={{ flex: 1 }}>
+            <SearchField
+              value={searchDraft}
+              onChangeText={setSearchDraft}
+              onSubmit={() => setActiveSearch(searchDraft.trim())}
+              onClear={() => {
+                setSearchDraft('');
+                setActiveSearch('');
+              }}
+              placeholder={t('forumFeed.searchPlaceholder')}
+              autoFocus
+            />
           </View>
+          <Button
+            title={t('common.search')}
+            size="sm"
+            onPress={() => setActiveSearch(searchDraft.trim())}
+          />
         </View>
-
-        {searchOpen && (
-          <View style={styles.searchBarRow}>
-            <View
-              style={[
-                styles.searchInputBox,
-                {
-                  backgroundColor: isDark ? '#16161b' : '#f4f4f5',
-                  borderColor: borderCol,
-                },
-              ]}>
-              <MaterialIcons name="search" size={18} color="#71717a" />
-              <TextInput
-                value={searchDraft}
-                onChangeText={setSearchDraft}
-                onSubmitEditing={() => setActiveSearch(searchDraft.trim())}
-                returnKeyType="search"
-                autoFocus
-                placeholder={t('forumFeed.searchPlaceholder')}
-                placeholderTextColor="#71717a"
-                style={[styles.searchInput, { color: isDark ? '#f4f4f5' : '#09090b' }]}
-              />
-              {searchDraft.length > 0 && (
-                <TouchableOpacity
-                  onPress={() => {
-                    setSearchDraft('');
-                    setActiveSearch('');
-                  }}
-                  hitSlop={8}>
-                  <MaterialIcons name="cancel" size={16} color="#71717a" />
-                </TouchableOpacity>
-              )}
-            </View>
-            <TouchableOpacity
-              onPress={() => setActiveSearch(searchDraft.trim())}
-              style={styles.searchSubmitBtn}>
-              <Text style={{ color: '#ffffff', fontSize: 12.5, fontWeight: '700' }}>
-                {t('common.search')}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        )}
-      </View>
+      )}
 
       {loading && posts.length === 0 ? (
         <ScrollView contentContainerStyle={{ paddingBottom: 96 }}>
@@ -912,48 +856,24 @@ function ForumPage({ navigation, route }: Props) {
             paddingHorizontal: isTablet ? 14 : 0,
           }}
           ListEmptyComponent={
-            <View style={styles.emptyBox}>
-              <MaterialIcons
-                name={errorMsg ? 'wifi-off' : 'forum'}
-                size={42}
-                color={isDark ? '#3f3f46' : '#d4d4d8'}
-              />
-              <Text
-                style={{
-                  fontSize: 15,
-                  fontWeight: '700',
-                  color: isDark ? '#e4e4e7' : '#18181b',
-                  marginTop: 10,
-                }}>
-                {errorMsg ? t('common.error') : t('forumFeed.emptyTitle')}
-              </Text>
-              <Text
-                style={{
-                  fontSize: 13,
-                  color: '#71717a',
-                  textAlign: 'center',
-                  marginTop: 4,
-                  paddingHorizontal: 28,
-                }}>
-                {errorMsg
+            <EmptyState
+              icon={errorMsg ? 'wifi-off' : 'forum-outline'}
+              title={errorMsg ? t('common.error') : t('forumFeed.emptyTitle')}
+              message={
+                errorMsg
                   ? t('forumFeed.errorLoad')
                   : filterMedia
                     ? t('forumFeed.emptyFilterDesc', { title: filterMedia.title })
-                    : t('forumFeed.emptyDesc')}
-              </Text>
-              <TouchableOpacity
-                onPress={errorMsg ? handleRefresh : handleOpenComposer}
-                style={styles.emptyActionBtn}>
-                <Text style={{ color: '#ffffff', fontWeight: '700', fontSize: 13 }}>
-                  {errorMsg ? t('common.retry') : t('forumFeed.composerTitle')}
-                </Text>
-              </TouchableOpacity>
-            </View>
+                    : t('forumFeed.emptyDesc')
+              }
+              actionLabel={errorMsg ? t('common.retry') : t('forumFeed.composerTitle')}
+              onAction={errorMsg ? handleRefresh : handleOpenComposer}
+            />
           }
           ListFooterComponent={
             loadingMore ? (
               <View style={{ paddingVertical: 18, alignItems: 'center' }}>
-                <ActivityIndicator size="small" color="#3b82f6" />
+                <ActivityIndicator size="small" color="#2F6BFF" />
               </View>
             ) : null
           }
@@ -990,11 +910,11 @@ function ForumPage({ navigation, route }: Props) {
               activeOpacity={1}
               style={[styles.modalCard, { backgroundColor: surfaceBg, borderColor: borderCol }]}>
               <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: isDark ? '#f4f4f5' : '#09090b' }]}>
+                <Text style={[styles.modalTitle, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
                   {t('forumFeed.title')}
                 </Text>
                 <TouchableOpacity onPress={() => setSettingsOpen(false)} hitSlop={10}>
-                  <MaterialIcons name="close" size={20} color="#71717a" />
+                  <MaterialIcons name="close" size={20} color="#7F8796" />
                 </TouchableOpacity>
               </View>
 
@@ -1004,18 +924,18 @@ function ForumPage({ navigation, route }: Props) {
                     style={{
                       fontSize: 14,
                       fontWeight: '600',
-                      color: isDark ? '#e4e4e7' : '#18181b',
+                      color: isDark ? '#F5F7FA' : '#08090C',
                     }}>
                     {blurNsfw ? t('forumFeed.blurNsfwOn') : t('forumFeed.blurNsfwOff')}
                   </Text>
-                  <Text style={{ fontSize: 12, color: '#71717a', marginTop: 2 }}>
+                  <Text style={{ fontSize: 12, color: '#7F8796', marginTop: 2 }}>
                     {t('forumFeed.nsfwRevealHint')}
                   </Text>
                 </View>
                 <Switch
                   value={blurNsfw}
                   onValueChange={handleToggleBlurPref}
-                  trackColor={{ false: '#3f3f46', true: '#3b82f6' }}
+                  trackColor={{ false: '#3f3f46', true: '#2F6BFF' }}
                   thumbColor="#ffffff"
                 />
               </View>
@@ -1023,8 +943,8 @@ function ForumPage({ navigation, route }: Props) {
               <Text
                 style={{
                   fontSize: 13,
-                  fontWeight: '700',
-                  color: isDark ? '#cbd5e1' : '#3f3f46',
+                  fontWeight: '600',
+                  color: isDark ? '#A7AEBB' : '#4F5663',
                   marginTop: 14,
                   marginBottom: 8,
                 }}>
@@ -1032,9 +952,9 @@ function ForumPage({ navigation, route }: Props) {
               </Text>
 
               {loadingBlocked ? (
-                <ActivityIndicator size="small" color="#3b82f6" style={{ marginVertical: 14 }} />
+                <ActivityIndicator size="small" color="#2F6BFF" style={{ marginVertical: 14 }} />
               ) : blockedUsers.length === 0 ? (
-                <Text style={{ fontSize: 12.5, color: '#71717a', paddingVertical: 8 }}>
+                <Text style={{ fontSize: 12.5, color: '#7F8796', paddingVertical: 8 }}>
                   {t('forumFeed.blockedUsersEmpty')}
                 </Text>
               ) : (
@@ -1042,14 +962,14 @@ function ForumPage({ navigation, route }: Props) {
                   {blockedUsers.map(u => (
                     <View key={u.id} style={[styles.blockedRow, { borderBottomColor: borderCol }]}>
                       <Text
-                        style={{ flex: 1, fontSize: 13.5, color: isDark ? '#e4e4e7' : '#18181b' }}
+                        style={{ flex: 1, fontSize: 13.5, color: isDark ? '#F5F7FA' : '#08090C' }}
                         numberOfLines={1}>
                         @{u.username}
                       </Text>
                       <TouchableOpacity
                         onPress={() => handleUnblockUser(u)}
                         style={styles.unblockBtn}>
-                        <Text style={{ fontSize: 12, fontWeight: '700', color: '#3b82f6' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '600', color: '#2F6BFF' }}>
                           {t('forumFeed.unblockBtn')}
                         </Text>
                       </TouchableOpacity>
@@ -1100,8 +1020,8 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   headerTitle: {
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    fontWeight: '600',
+    letterSpacing: 0,
   },
   topActions: {
     flexDirection: 'row',
@@ -1140,7 +1060,7 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
   searchSubmitBtn: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#2F6BFF',
     height: 40,
     paddingHorizontal: 13,
     borderRadius: 9,
@@ -1214,7 +1134,7 @@ const styles = StyleSheet.create({
   },
   emptyActionBtn: {
     marginTop: 14,
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#2F6BFF',
     paddingHorizontal: 16,
     paddingVertical: 9,
     borderRadius: 9,
@@ -1224,7 +1144,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#2F6BFF',
     paddingHorizontal: 14,
     height: 42,
     borderRadius: 21,
@@ -1237,7 +1157,7 @@ const styles = StyleSheet.create({
   composeFabText: {
     color: '#ffffff',
     fontSize: 13.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   modalBackdrop: {
     flex: 1,
@@ -1261,7 +1181,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   settingRow: {
     flexDirection: 'row',
@@ -1280,7 +1200,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
-    backgroundColor: 'rgba(59,130,246,0.12)',
+    backgroundColor: 'rgba(47,107,255,0.12)',
   },
 });
 

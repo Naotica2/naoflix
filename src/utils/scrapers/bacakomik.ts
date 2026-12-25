@@ -1,15 +1,10 @@
 import cheerio from 'cheerio';
 import deviceUserAgent from '../deviceUserAgent';
 import cleanSynopsis from '../cleanSynopsis';
-import {
-  KomikuDetail,
-  KomikuReading,
-  KomikuSearch,
-  LatestKomikuRelease,
-} from './komiku';
+import { KomikuDetail, KomikuReading, KomikuSearch, LatestKomikuRelease } from './komiku';
 
 export const __ALIAS = 'bacakomik';
-export const DOMAIN = 'bacakomik.my';
+export const DOMAIN = 'bacakomik.cx';
 export const BASE_URL = `https://${DOMAIN}`;
 
 function cleanTitle(raw: string): string {
@@ -48,7 +43,8 @@ async function fetchPage(url: string, signal?: AbortSignal): Promise<string> {
     const response = await fetch(normalizeUrl(url), {
       headers: {
         'User-Agent': deviceUserAgent,
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+        Accept:
+          'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
         'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
       },
       signal: controller.signal,
@@ -123,7 +119,8 @@ export async function getPopularBacakomikReleases(
   signal?: AbortSignal,
 ): Promise<LatestKomikuRelease[]> {
   try {
-    const url = page === 1 ? `${BASE_URL}/komik-populer/` : `${BASE_URL}/komik-populer/page/${page}/`;
+    const url =
+      page === 1 ? `${BASE_URL}/komik-populer/` : `${BASE_URL}/komik-populer/page/${page}/`;
     const html = await fetchPage(url, signal);
     const $ = cheerio.load(html);
     return parseBacakomikCards($);
@@ -158,7 +155,8 @@ export async function getBacakomikByGenre(
     if (slug === 'manhwa') {
       return await getManhwaBacakomikReleases(page, signal);
     }
-    const url = page === 1 ? `${BASE_URL}/genres/${slug}/` : `${BASE_URL}/genres/${slug}/page/${page}/`;
+    const url =
+      page === 1 ? `${BASE_URL}/genres/${slug}/` : `${BASE_URL}/genres/${slug}/page/${page}/`;
     const html = await fetchPage(url, signal);
     const $ = cheerio.load(html);
     return parseBacakomikCards($);
@@ -177,15 +175,9 @@ export async function getBacakomikDetailFromUrl(
 
   const title = cleanTitle($('h1.entry-title, .infox h1, h1').first().text()) || 'Komik';
   const imgEl = $('.thumb img').first();
-  const rawThumb =
-    imgEl.attr('data-lazy-src') ||
-    imgEl.attr('data-src') ||
-    imgEl.attr('src') ||
-    '';
+  const rawThumb = imgEl.attr('data-lazy-src') || imgEl.attr('data-src') || imgEl.attr('src') || '';
   const thumb = proxyImg(rawThumb);
-  const rawSynopsis = $('.desc, .entry-content-single, .sinopsis')
-    .first()
-    .text();
+  const rawSynopsis = $('.desc, .entry-content-single, .sinopsis').first().text();
   const synopsis = cleanSynopsis(rawSynopsis);
 
   const genres: string[] = [];
@@ -204,15 +196,15 @@ export async function getBacakomikDetailFromUrl(
   });
 
   let type: 'Manga' | 'Manhwa' | 'Manhua' = 'Manga';
-  const rawType = metadata['Jenis Komik'] || metadata['Type'] || '';
+  const rawType = metadata['Jenis Komik'] || metadata.Type || '';
   if (/manhwa/i.test(rawType)) type = 'Manhwa';
   else if (/manhua/i.test(rawType)) type = 'Manhua';
 
   let status: 'Ongoing' | 'End' | 'Data tidak tersedia' = 'Ongoing';
-  const rawStatus = metadata['Status'] || '';
+  const rawStatus = metadata.Status || '';
   if (/tamat|end|complete/i.test(rawStatus)) status = 'End';
 
-  const author = metadata['Author'] || metadata['Pengarang'] || 'Unknown';
+  const author = metadata.Author || metadata.Pengarang || 'Unknown';
   const alternativeTitle = metadata['Judul Alternatif'] || '';
 
   const chapters: KomikuDetail['chapters'] = [];
@@ -238,8 +230,10 @@ export async function getBacakomikDetailFromUrl(
     type,
     author,
     status,
-    minAge: metadata['Jumlah Pembaca'] ? `${metadata['Jumlah Pembaca']} Pembaca` : 'Data tidak tersedia',
-    concept: metadata['Serialisasi'] || 'Data tidak tersedia',
+    minAge: metadata['Jumlah Pembaca']
+      ? `${metadata['Jumlah Pembaca']} Pembaca`
+      : 'Data tidak tersedia',
+    concept: metadata.Serialisasi || 'Data tidak tersedia',
     readingDirection: 'Data tidak tersedia',
     headerImageUrl: thumb,
     thumbnailUrl: thumb,
@@ -258,11 +252,7 @@ export async function getBacakomikReading(
 
   const images: string[] = [];
   $('#anjay_ini_id_kh img, #chimg-auh img, #readerarea img').each((_i, el) => {
-    const src =
-      $(el).attr('data-lazy-src') ||
-      $(el).attr('data-src') ||
-      $(el).attr('src') ||
-      '';
+    const src = $(el).attr('data-lazy-src') || $(el).attr('data-src') || $(el).attr('src') || '';
     if (
       src &&
       !src.startsWith('data:') &&
@@ -276,12 +266,15 @@ export async function getBacakomikReading(
   });
 
   const rawTitle = $('h1.entry-title, h1').first().text().trim();
-  const fullTitle = cleanTitle(rawTitle).replace(/\s*(?:Bahasa Indonesia|Sub Indo)$/i, '').trim();
+  const fullTitle = cleanTitle(rawTitle)
+    .replace(/\s*(?:Bahasa Indonesia|Sub Indo)$/i, '')
+    .trim();
   let title = fullTitle || 'Komik';
   let chapter = '';
 
-  const chapMatch = fullTitle.match(/(?:\s*[-–|:]?\s*)((?:Chapter|Ch\.?)\s*\d+(?:[.,]\d+)?(?:\s*[^\d\s].*)?)$/i)
-    || fullTitle.match(/((?:Chapter|Ch\.?)\s*\d+(?:[.,]\d+)?)/i);
+  const chapMatch =
+    fullTitle.match(/(?:\s*[-–|:]?\s*)((?:Chapter|Ch\.?)\s*\d+(?:[.,]\d+)?(?:\s*[^\d\s].*)?)$/i) ||
+    fullTitle.match(/((?:Chapter|Ch\.?)\s*\d+(?:[.,]\d+)?)/i);
   if (chapMatch) {
     chapter = chapMatch[1].replace(/^ch\.?\s*/i, 'Chapter ').trim();
     title = fullTitle.replace(chapMatch[0], '').trim() || fullTitle;
@@ -294,11 +287,9 @@ export async function getBacakomikReading(
     }
   }
   const prevChapter =
-    $('a.ch-prev-btn, .nextprev a[rel="prev"], a[rel="prev"]').attr('href') ||
-    undefined;
+    $('a.ch-prev-btn, .nextprev a[rel="prev"], a[rel="prev"]').attr('href') || undefined;
   const nextChapter =
-    $('a.ch-next-btn, .nextprev a[rel="next"], a[rel="next"]').attr('href') ||
-    undefined;
+    $('a.ch-next-btn, .nextprev a[rel="next"], a[rel="next"]').attr('href') || undefined;
 
   return {
     title,
@@ -330,13 +321,14 @@ export async function bacakomikSearch(
       const title = cleanTitle(rawTitle);
       const imgEl = $el.find('img');
       const rawImg =
-        imgEl.attr('data-lazy-src') ||
-        imgEl.attr('data-src') ||
-        imgEl.attr('src') ||
-        '';
+        imgEl.attr('data-lazy-src') || imgEl.attr('data-src') || imgEl.attr('src') || '';
       const img = proxyImg(rawImg);
-      const ch = $el.find('.lsch a').text().replace(/\s+/g, ' ').trim() || $el.find('.adds .epx, .epxs').text().trim();
-      const rawType = $el.find('.typeflag').attr('class')?.replace('typeflag', '').trim() || $el.find('.typearm').text().trim();
+      const ch =
+        $el.find('.lsch a').text().replace(/\s+/g, ' ').trim() ||
+        $el.find('.adds .epx, .epxs').text().trim();
+      const rawType =
+        $el.find('.typeflag').attr('class')?.replace('typeflag', '').trim() ||
+        $el.find('.typearm').text().trim();
       let type: 'Manga' | 'Manhwa' | 'Manhua' = 'Manga';
       if (/manhwa/i.test(rawType)) type = 'Manhwa';
       else if (/manhua/i.test(rawType)) type = 'Manhua';

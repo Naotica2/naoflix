@@ -1,15 +1,34 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
+import { ScrollView } from 'react-native';
 import Markdown from 'react-native-marked';
-import { useTheme } from 'react-native-paper';
 import CHANGELOG from '../../../../CHANGELOG.md';
+import { useTheme } from '../../../ui';
 
 function Changelog() {
-  const theme = useTheme();
+  const { colors } = useTheme();
+  const theme = useMemo(
+    () => ({
+      colors: {
+        text: colors.textPrimary,
+        background: 'transparent',
+        code: colors.danger,
+        link: colors.accent,
+        border: colors.hairline,
+      },
+    }),
+    [colors],
+  );
   return (
-    <Markdown
-      flatListProps={{ style: { backgroundColor: theme.colors.elevation.level1 } }}
-      value={CHANGELOG}
-    />
+    <ScrollView style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <Markdown
+        theme={theme as any}
+        flatListProps={{
+          style: { backgroundColor: 'transparent', paddingHorizontal: 16, paddingVertical: 12 },
+          showsVerticalScrollIndicator: false,
+        }}
+        value={CHANGELOG}
+      />
+    </ScrollView>
   );
 }
 

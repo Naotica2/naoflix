@@ -11,7 +11,7 @@ export interface RemoteConfig {
 }
 
 const DEFAULT_CONFIG: RemoteConfig = {
-  lk21_base_url: 'https://tv13.lk21official.cc',
+  lk21_base_url: 'https://tv14.lk21official.cc',
   lk21_dramamu_url: 'https://tv1.nontondrama.vip',
   lk21_search_api: 'https://gudangvape.com',
   anichin_domain: 'https://anichin.cafe',
@@ -22,7 +22,7 @@ let cachedConfig: RemoteConfig | null = null;
 export async function syncRemoteConfig(): Promise<void> {
   try {
     // Adding timestamp to prevent CDN or browser caching of the json
-    const res = await fetch(CONFIG_URL + '?t=' + Date.now()); 
+    const res = await fetch(CONFIG_URL + '?t=' + Date.now());
     if (res.ok) {
       const json = await res.json();
       DatabaseManager.set('remoteConfig', JSON.stringify(json));
@@ -36,7 +36,7 @@ export async function syncRemoteConfig(): Promise<void> {
 
 export function getRemoteConfig(): RemoteConfig {
   if (cachedConfig) return cachedConfig;
-  
+
   const saved = DatabaseManager.getSync('remoteConfig');
   if (saved) {
     try {

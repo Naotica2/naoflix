@@ -37,8 +37,7 @@ const fetchLatestDomain = async (signal?: AbortSignal) => {
       BASE.domain = domainName.trim();
       BASE.url = 'https://' + BASE.domain;
     }
-  } catch {
-  }
+  } catch {}
 };
 
 const newAnime = async (page = 1, signal?: AbortSignal): Promise<NewAnimeList[]> => {
@@ -246,10 +245,28 @@ const fromUrl = async (
       const mp4_360 = downloadItems.filter((_, el) => $(el).text().includes('360p'));
       const mp4_480 = downloadItems.filter((_, el) => $(el).text().includes('480p'));
       const mp4_720 = downloadItems.filter((_, el) => $(el).text().includes('720p'));
-      const chosenItem = (mp4_360.length ? mp4_360 : (mp4_480.length ? mp4_480 : (mp4_720.length ? mp4_720 : downloadItems))).first();
-      
-      const pdrainLink = chosenItem.find('a').filter((_, a) => $(a).text().toLowerCase().includes('pdrain') || $(a).text().toLowerCase().includes('pixeldrain')).attr('href');
-      const filedonLink = chosenItem.find('a').filter((_, a) => $(a).text().toLowerCase().includes('filedon')).attr('href');
+      const chosenItem = (
+        mp4_360.length
+          ? mp4_360
+          : mp4_480.length
+            ? mp4_480
+            : mp4_720.length
+              ? mp4_720
+              : downloadItems
+      ).first();
+
+      const pdrainLink = chosenItem
+        .find('a')
+        .filter(
+          (_, a) =>
+            $(a).text().toLowerCase().includes('pdrain') ||
+            $(a).text().toLowerCase().includes('pixeldrain'),
+        )
+        .attr('href');
+      const filedonLink = chosenItem
+        .find('a')
+        .filter((_, a) => $(a).text().toLowerCase().includes('filedon'))
+        .attr('href');
       const anyLink = chosenItem.find('a').first().attr('href');
       downloadLink = pdrainLink || filedonLink || anyLink || '';
     }
@@ -276,12 +293,12 @@ const fromUrl = async (
     }
 
     const changeResScript = $('script').eq(16).text();
-    const reqNonceAction = changeResScript
-      .split('processData:!0,cache:!0,data:{action:"')[1]
-      ?.split('"')[0] || '';
-    const reqResolutionWithNonceAction = changeResScript
-      .split('processData:!0,cache:!0,data:{...e,nonce:window.__x__nonce,action:"')[1]
-      ?.split('"')[0] || '';
+    const reqNonceAction =
+      changeResScript.split('processData:!0,cache:!0,data:{action:"')[1]?.split('"')[0] || '';
+    const reqResolutionWithNonceAction =
+      changeResScript
+        .split('processData:!0,cache:!0,data:{...e,nonce:window.__x__nonce,action:"')[1]
+        ?.split('"')[0] || '';
 
     const isValidResolution = (el: Element) =>
       $(el).text().trim().startsWith('o') ||
@@ -317,13 +334,19 @@ const fromUrl = async (
       })),
     ];
 
-    let streamingLink: string | undefined = undefined;
-    let resolution: string | undefined = undefined;
+    let streamingLink: string | undefined;
+    let resolution: string | undefined;
 
     // Prefer 360p by default (user requirement: default reso 360p)
     if (resolutionRaw.length > 0 && reqNonceAction && reqResolutionWithNonceAction) {
       const preferred360 =
-        resolutionRaw.find(r => r.resolution.startsWith('360p') && (r.resolution.includes('filedon') || r.resolution.includes('pdrain') || r.resolution.includes('od'))) ||
+        resolutionRaw.find(
+          r =>
+            r.resolution.startsWith('360p') &&
+            (r.resolution.includes('filedon') ||
+              r.resolution.includes('pdrain') ||
+              r.resolution.includes('od')),
+        ) ||
         resolutionRaw.find(r => r.resolution.startsWith('360p')) ||
         resolutionRaw.find(r => r.resolution.startsWith('480p')) ||
         resolutionRaw[0];
@@ -412,7 +435,9 @@ const getStreamLink = async (
     }
 
     // 2. Check for playerjs file URL
-    const playerJsMatch = String(data).match(/\{id\s*:\s*["']playerjs["'],\s*file\s*:\s*["']([^"']+)["']/i);
+    const playerJsMatch = String(data).match(
+      /\{id\s*:\s*["']playerjs["'],\s*file\s*:\s*["']([^"']+)["']/i,
+    );
     if (playerJsMatch && playerJsMatch[1]) {
       return playerJsMatch[1].trim();
     }
@@ -649,11 +674,7 @@ async function fetchStreamingResolution(
     const params = new URLSearchParams();
     params.append('action', reqNonceAction);
     const data = await axios
-      .post(
-        BASE.url + '/wp-admin/admin-ajax.php',
-        params.toString(),
-        requestOptions,
-      )
+      .post(BASE.url + '/wp-admin/admin-ajax.php', params.toString(), requestOptions)
       .then(response => response.data)
       .catch(e => {
         err = true;
@@ -693,11 +714,7 @@ async function fetchStreamingResolution(
   postParams.append('nonce', nonce);
 
   const response = await axios
-    .post(
-      BASE.url + '/wp-admin/admin-ajax.php',
-      postParams.toString(),
-      requestOptions,
-    )
+    .post(BASE.url + '/wp-admin/admin-ajax.php', postParams.toString(), requestOptions)
     .then(a => a.data)
     .catch(e => {
       err = true;
@@ -708,12 +725,11 @@ async function fetchStreamingResolution(
   }
   const data = response?.data;
   if (!data) return undefined;
-  const decodedIframe = cheerio.load(Buffer.from(data, 'base64').toString('utf8'))('div > iframe').attr('src');
+  const decodedIframe = cheerio
+    .load(Buffer.from(data, 'base64').toString('utf8'))('div > iframe')
+    .attr('src');
   if (!decodedIframe) return undefined;
-  return await getStreamLink(
-    decodedIframe,
-    signal,
-  );
+  return await getStreamLink(decodedIframe, signal);
 }
 
 async function jadwalAnime(signal?: AbortSignal) {

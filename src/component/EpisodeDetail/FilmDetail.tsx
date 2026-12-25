@@ -2,17 +2,17 @@ import Icon from '@react-native-vector-icons/fontawesome';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   ScrollView,
   StyleSheet,
   Text,
   ToastAndroid,
   TouchableOpacity,
-  useColorScheme,
   useWindowDimensions,
   View,
 } from 'react-native';
-import { ActivityIndicator, Button } from 'react-native-paper';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RootStackNavigator } from '../../types/navigation';
@@ -21,20 +21,19 @@ import { FilmAPI } from '../../utils/FilmAPI';
 import { hasIndonesian, getLanguageOptions } from '../../utils/scrapers/lk21';
 import controlWatchLater from '../../utils/watchLaterControl';
 import { DatabaseManager } from '../../utils/DatabaseManager';
-import ImageLoading from '../misc/ImageLoading';
 import cleanSynopsis from '../../utils/cleanSynopsis';
 import { tSync, useLanguage } from '../../misc/LanguageContext';
 import { normalizeMediaKey } from '../../types/forum';
 import MediaForumSection from '../Forum/MediaForumSection';
+import { ActionRow, Chip, SectionHeader, useTheme } from '../../ui';
+import { invalidateRequestCache } from '../../utils/requestCache';
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'FilmDetail'>;
 
 function FilmDetail(props: Props) {
   const { data } = props.route.params;
   const { t } = useLanguage();
-  const styles = useStyles();
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
+  const { colors, spacing, type, weight } = useTheme();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isTV = data.subjectType == 2 || data.type === 'TV' || data.type === 'Series';
@@ -80,12 +79,16 @@ function FilmDetail(props: Props) {
     if (!description) {
       let cancelled = false;
       const detailPath = selectedLang?.detailPath || data.id;
-      FilmAPI.getFilmDetails(data.source || 'lk21', data.id, detailPath).then(res => {
-        if (!cancelled && res?.description) {
-          setDescription(res.description);
-        }
-      }).catch(() => {});
-      return () => { cancelled = true; };
+      FilmAPI.getFilmDetails(data.source || 'lk21', data.id, detailPath)
+        .then(res => {
+          if (!cancelled && res?.description) {
+            setDescription(res.description);
+          }
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
     }
   }, [data.id, data.source, selectedLang, description]);
 
@@ -96,7 +99,7 @@ function FilmDetail(props: Props) {
       setLoadingSeasons(true);
       try {
         const detailPath = selectedLang?.detailPath || data.id;
-        if (data.type === 'TV' || data.type === 'Series') {
+        if (isTV) {
           const res = await FilmAPI.getSeasonInfo(data.source || 'lk21', data.id, detailPath);
           if (!cancelled) {
             setSeasons(res);
@@ -115,11 +118,12 @@ function FilmDetail(props: Props) {
     return () => {
       cancelled = true;
     };
-  }, [data.id, selectedLang, isTV, data.type, data.source]);
+  }, [data.id, selectedLang, isTV, data.source]);
 
   const handleRefreshSeasons = useCallback(async () => {
     setLoadingSeasons(true);
     try {
+      invalidateRequestCache('film:season:');
       const detailPath = selectedLang?.detailPath || data.id;
       const result = await FilmAPI.getSeasonInfo(data.source || 'lk21', data.id, detailPath);
       setSeasons(result);
@@ -135,18 +139,15 @@ function FilmDetail(props: Props) {
     setSelectedEpisode(1);
   }, [selectedSeason]);
 
-  const posterWidth = Math.min(130, width * 0.32);
-  const posterHeight = posterWidth * 1.48;
-
   const genres = useMemo(() => {
     return data.genres
       ? data.genres
-      : (data.genre
-          ? data.genre
-              .split(',')
-              .map((g: string) => g.trim())
-              .filter(Boolean)
-          : []);
+      : data.genre
+        ? data.genre
+            .split(',')
+            .map((g: string) => g.trim())
+            .filter(Boolean)
+        : [];
   }, [data.genres, data.genre]);
 
   const handleToggleWatchLater = useCallback(() => {
@@ -188,7 +189,7 @@ function FilmDetail(props: Props) {
     const e = selectedEpisode;
     try {
       const detailPath = selectedLang?.detailPath || data.id;
-      
+
       let streams = await FilmAPI.getPlayStreams(
         data.source || 'lk21',
         data.id,
@@ -197,54 +198,32 @@ function FilmDetail(props: Props) {
         isTV ? e : undefined,
       );
 
-      if (!streams.length && !isTV) {
-        streams = await FilmAPI.getPlayStreams(
-          data.source || 'lk21',
-          data.id,
-          detailPath,
-          1,
-          1,
-        );
-      }
-
-      if (!streams.length) {
-        if (detailPath !== data.id) {
-          let fallbackStreams = await FilmAPI.getPlayStreams(
-            data.source || 'lk21',
-            data.id,
-            data.id,
-            isTV ? s : undefined,
-            isTV ? e : undefined,
-          );
-          
-          if (!fallbackStreams.length && !isTV) {
-            fallbackStreams = await FilmAPI.getPlayStreams(
+      if (!streams || streams.length === 0) {
+        if (!langOptions || langOptions.length === 1) {
+          ToastAndroid.show(tSync('detail.noEpisodeVideo'), ToastAndroid.LONG);
+          setIsLoading(false);
+          return;
+        }
+        for (const opt of langOptions) {
+          if (opt.detailPath === detailPath) continue;
+          try {
+            const alt = await FilmAPI.getPlayStreams(
               data.source || 'lk21',
               data.id,
-              data.id,
-              1,
-              1,
+              opt.detailPath,
+              isTV ? s : undefined,
+              isTV ? e : undefined,
             );
-          }
-
-          if (fallbackStreams.length) {
-            props.navigation.navigate('FilmPlayer', {
-              streams: fallbackStreams,
-              title: isTV ? `${data.title} S${s}E${e}` : data.title,
-              subjectId: data.id,
-              detailPath: data.id,
-              type: isTV ? 'tv' : 'movie',
-              season: isTV ? s : undefined,
-              episode: isTV ? e : undefined,
-              seasons: isTV ? (seasons || undefined) : undefined,
-              poster: data.poster || data.cover,
-              language: selectedLang?.label,
-              source: data.source || 'lk21',
-            });
-            setIsLoading(false);
-            return;
-          }
+            if (alt && alt.length > 0) {
+              streams = alt;
+              setSelectedLang(opt);
+              break;
+            }
+          } catch {}
         }
+      }
+
+      if (!streams || streams.length === 0) {
         ToastAndroid.show(tSync('detail.noEpisodeVideo'), ToastAndroid.LONG);
         setIsLoading(false);
         return;
@@ -258,251 +237,448 @@ function FilmDetail(props: Props) {
         type: isTV ? 'tv' : 'movie',
         season: isTV ? s : undefined,
         episode: isTV ? e : undefined,
-        seasons: isTV ? (seasons || undefined) : undefined,
+        seasons: isTV ? seasons || undefined : undefined,
         poster: data.poster || data.cover,
         language: selectedLang?.label,
         source: data.source || 'lk21',
+        description: description ? cleanSynopsis(description) : '',
       });
     } catch (e: any) {
       ToastAndroid.show(e.message || tSync('detail.failedLoadVideo'), ToastAndroid.LONG);
     } finally {
       setIsLoading(false);
     }
-  }, [data, selectedSeason, selectedEpisode, isTV, props.navigation, selectedLang, seasons]);
+  }, [
+    data,
+    selectedSeason,
+    selectedEpisode,
+    isTV,
+    props.navigation,
+    selectedLang,
+    seasons,
+    langOptions,
+    description,
+  ]);
 
   const cleanedDescription = useMemo(() => {
     return cleanSynopsis(description);
   }, [description]);
 
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        container: { flex: 1, backgroundColor: colors.canvas },
+        heroImage: {
+          width,
+          height: 210,
+          backgroundColor: colors.surface2,
+        },
+        headerRow: {
+          flexDirection: 'row',
+          paddingHorizontal: spacing.lg,
+          marginTop: -62,
+          gap: spacing.md,
+          alignItems: 'flex-end',
+        },
+        poster: {
+          width: 96,
+          height: 142,
+          borderRadius: 8,
+          borderWidth: 2,
+          borderColor: colors.canvas,
+          backgroundColor: colors.surface2,
+        },
+        headerInfo: { flex: 1, paddingBottom: 2 },
+        backBtn: {
+          position: 'absolute',
+          top: insets.top + 8,
+          left: 12,
+          width: 40,
+          height: 40,
+          borderRadius: 20,
+          backgroundColor: 'rgba(0,0,0,0.58)',
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+        heroOverlay: { position: 'absolute', left: 16, right: 16, bottom: 14 },
+        heroTitle: {
+          fontSize: 21,
+          lineHeight: 25,
+          fontWeight: weight.heavy,
+          letterSpacing: -0.4,
+          color: colors.textPrimary,
+        },
+        heroMetaRow: {
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 6,
+          marginTop: 6,
+        },
+        heroMetaText: { fontSize: 12, lineHeight: 16, color: colors.textSecondary },
+        heroMetaDot: { fontSize: 12, lineHeight: 16, color: colors.textMuted },
+        content: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+        title: {
+          fontSize: type.title1.fontSize,
+          lineHeight: type.title1.lineHeight,
+          fontWeight: weight.semibold,
+          color: colors.textPrimary,
+        },
+        metaRow: {
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 6,
+          marginTop: 6,
+        },
+        metaText: {
+          fontSize: type.meta.fontSize,
+          color: colors.textSecondary,
+        },
+        metaDot: { fontSize: type.meta.fontSize, color: colors.textMuted },
+        chipsRow: {
+          flexDirection: 'row',
+          gap: spacing.sm,
+          paddingHorizontal: spacing.lg,
+          paddingTop: spacing.md,
+        },
+        synopsisSection: { paddingHorizontal: spacing.lg, marginTop: spacing.lg },
+        synopsisText: {
+          fontSize: type.body.fontSize,
+          lineHeight: type.body.lineHeight,
+          color: colors.textSecondary,
+        },
+        moreBtn: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          marginTop: 6,
+        },
+        moreText: {
+          color: colors.accent,
+          fontSize: type.meta.fontSize,
+          fontWeight: weight.medium,
+        },
+        sectionBlock: { paddingHorizontal: spacing.lg, marginTop: spacing.lg },
+        infoGrid: {
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: spacing.sm,
+          paddingHorizontal: spacing.lg,
+          marginTop: spacing.sm,
+        },
+        infoCard: {
+          width: '48%',
+          flexGrow: 1,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderRadius: 10,
+          paddingHorizontal: spacing.md,
+          paddingVertical: spacing.sm,
+        },
+        infoLabel: {
+          fontSize: 10.5,
+          color: colors.textMuted,
+          textTransform: 'uppercase',
+          letterSpacing: 0.4,
+          marginBottom: 3,
+        },
+        infoValue: {
+          fontSize: type.body.fontSize,
+          fontWeight: weight.semibold,
+          color: colors.textPrimary,
+        },
+        episodesHeaderRow: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingHorizontal: spacing.lg,
+          marginTop: spacing.xl,
+        },
+        sectionTitle: {
+          fontSize: type.section.fontSize,
+          fontWeight: weight.medium,
+          color: colors.textPrimary,
+        },
+        refreshBtn: { padding: 4 },
+        seasonsRow: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+        loadingBox: { paddingVertical: 16, alignItems: 'center' },
+        emptyText: {
+          color: colors.textSecondary,
+          fontSize: type.meta.fontSize,
+          paddingHorizontal: spacing.lg,
+          paddingTop: spacing.sm,
+        },
+        episodesWrap: { paddingHorizontal: spacing.lg, marginTop: spacing.sm },
+        selectedEpText: {
+          paddingHorizontal: spacing.lg,
+          marginTop: spacing.md,
+          marginBottom: 4,
+          fontSize: type.meta.fontSize,
+          color: colors.textSecondary,
+        },
+      }),
+    [colors, spacing, type, weight, width, insets.top],
+  );
+
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: isDark ? '#0B0E14' : '#F8FAFC' }}
+      style={styles.container}
       contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
       showsVerticalScrollIndicator={false}>
-      <View style={{ width: '100%', height: 240, overflow: 'hidden' }}>
-        <ImageLoading
-          source={{ uri: data.poster }}
-          fallbackSearchTitle={data.title}
-          style={{ width: '100%', height: '100%' }}
-          blurRadius={12}
-          resizeMode="cover"
-        />
-        <LinearGradient
-          colors={['rgba(11,14,20,0.1)', 'rgba(11,14,20,0.7)', isDark ? '#0B0E14' : '#F8FAFC']}
-          style={StyleSheet.absoluteFillObject}
-        />
-      </View>
-
-      <View style={[styles.heroRow, { marginTop: -posterHeight * 0.45 }]}>
-        <View style={[styles.posterWrapper, { width: posterWidth, height: posterHeight }]}>
-          <ImageLoading
-            source={{ uri: data.poster }}
-            fallbackSearchTitle={data.title}
-            style={{ width: '100%', height: '100%' }}
-            resizeMode="cover"
+      <View>
+        <View>
+          <Image
+            source={{ uri: data.cover || data.poster }}
+            style={styles.heroImage}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            transition={150}
           />
+          <LinearGradient
+            colors={['rgba(5,6,8,0.2)', 'rgba(5,6,8,0.72)', colors.canvas]}
+            locations={[0, 0.6, 1]}
+            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+          />
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => props.navigation.goBack()}
+            style={styles.backBtn}>
+            <Icon name="arrow-left" size={18} color="#FFFFFF" />
+          </TouchableOpacity>
         </View>
-
-        <View style={styles.heroDetails}>
-          <View style={styles.badgeRow}>
-            <View style={[styles.typeBadge, { backgroundColor: isTV ? '#F59E0B' : '#3B82F6' }]}>
-              <Text style={styles.typeBadgeText}>{isTV ? t('detail.tvSeriesBadge') : t('detail.movieBadge')}</Text>
+        <View style={styles.headerRow}>
+          <Image
+            source={{ uri: data.poster || data.cover }}
+            style={styles.poster}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            transition={120}
+          />
+          <View style={styles.headerInfo}>
+            <Text style={styles.heroTitle} numberOfLines={3}>
+              {data.title}
+            </Text>
+            <View style={styles.heroMetaRow}>
+              <Text style={styles.heroMetaText}>
+                {isTV ? t('detail.tvSeriesBadge') : t('detail.movieBadge')}
+              </Text>
+              {data.imdbRatingValue ? (
+                <>
+                  <Text style={styles.heroMetaDot}>·</Text>
+                  <Text style={styles.heroMetaText}>
+                    <Icon name="star" size={11} color="#F5C518" /> {data.imdbRatingValue}
+                  </Text>
+                </>
+              ) : null}
+              {hasIndonesian(data) ? (
+                <>
+                  <Text style={styles.heroMetaDot}>·</Text>
+                  <Text style={styles.heroMetaText}>Sub Indo</Text>
+                </>
+              ) : null}
+              {data.releaseDate ? (
+                <>
+                  <Text style={styles.heroMetaDot}>·</Text>
+                  <Text style={styles.heroMetaText}>{data.releaseDate.slice(0, 4)}</Text>
+                </>
+              ) : null}
             </View>
-            {hasIndonesian(data) && (
-              <View style={[styles.typeBadge, { backgroundColor: '#EF4444' }]}>
-                <Text style={styles.typeBadgeText}>Sub Indo</Text>
-              </View>
-            )}
-            {data.imdbRatingValue ? (
-              <View style={styles.ratingBadge}>
-                <Icon name="star" size={11} color="#F5C518" />
-                <Text style={styles.ratingBadgeText}>{data.imdbRatingValue}</Text>
-              </View>
-            ) : null}
-          </View>
-
-          <Text style={[styles.heroTitle, { color: isDark ? '#F8FAFC' : '#0F172A' }]} numberOfLines={3}>
-            {data.title}
-          </Text>
-
-          <View style={styles.metaRow}>
-            {data.releaseDate ? (
-              <Text style={[styles.metaText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                <Icon name="calendar" size={11} color="#3B82F6" /> {data.releaseDate.slice(0, 4)}
-              </Text>
-            ) : null}
-            {data.countryName ? (
-              <Text style={[styles.metaText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
-                <Icon name="globe" size={11} color="#10B981" /> {data.countryName}
-              </Text>
-            ) : null}
           </View>
         </View>
       </View>
 
-      <View style={styles.actionRow}>
-        <TouchableOpacity
-          style={styles.primaryPlayButton}
-          activeOpacity={0.8}
-          disabled={isLoading}
-          onPress={handlePlay}>
-          {isLoading ? (
-            <ActivityIndicator size="small" color="#FFFFFF" style={{ marginRight: 8 }} />
-          ) : (
-            <Icon name="play" size={15} color="#FFFFFF" style={{ marginRight: 8 }} />
-          )}
-          <Text style={styles.primaryPlayButtonText}>
-            {isLoading
+      <ActionRow
+        actions={[
+          {
+            key: 'play',
+            primary: true,
+            icon: 'play',
+            label: isLoading
               ? t('common.loading')
               : isTV
-                ? t('detail.watchSeriesEp', { season: selectedSeason?.se ?? 1, ep: selectedEpisode })
-                : t('detail.watchNow')}
-          </Text>
-        </TouchableOpacity>
+                ? t('detail.watchSeriesEp', {
+                    season: selectedSeason?.se ?? 1,
+                    ep: selectedEpisode,
+                  })
+                : t('detail.watchNow'),
+            active: true,
+            onPress: isLoading ? undefined : handlePlay,
+          },
+          {
+            key: 'save',
+            icon: inWatchLater ? 'bookmark' : 'bookmark-outline',
+            label: inWatchLater ? t('detail.savedBtn') : t('detail.laterBtn'),
+            active: inWatchLater,
+            onPress: handleToggleWatchLater,
+          },
+        ]}
+      />
 
-        <TouchableOpacity
-          style={[styles.secondaryActionButton, inWatchLater && styles.secondaryActionButtonActive]}
-          activeOpacity={0.8}
-          onPress={handleToggleWatchLater}>
-          <Icon
-            name={inWatchLater ? 'check' : 'bookmark-o'}
-            size={15}
-            color={inWatchLater ? '#3B82F6' : (isDark ? '#E2E8F0' : '#1E293B')}
-            style={{ marginRight: 6 }}
-          />
-          <Text style={[styles.secondaryActionText, inWatchLater && { color: '#3B82F6', fontWeight: '700' }]}>
-            {inWatchLater ? t('detail.savedBtn') : t('detail.laterBtn')}
-          </Text>
-        </TouchableOpacity>
+      {isLoading ? (
+        <View style={styles.loadingBox}>
+          <ActivityIndicator size="small" color={colors.accent} />
+        </View>
+      ) : null}
+
+      <SectionHeader title={t('detail.infoTitle')} />
+      <View style={styles.infoGrid}>
+        {[
+          {
+            key: 'type',
+            label: t('detail.infoType'),
+            value: isTV ? t('detail.tvSeriesBadge') : t('detail.movieBadge'),
+          },
+          data.releaseDate || data.year
+            ? {
+                key: 'year',
+                label: t('detail.infoYear'),
+                value: String(data.releaseDate || data.year).slice(0, 4),
+              }
+            : null,
+          data.imdbRatingValue || data.rating
+            ? {
+                key: 'rating',
+                label: t('detail.infoRating'),
+                value: `★ ${data.imdbRatingValue ?? data.rating}`,
+              }
+            : null,
+          data.quality
+            ? { key: 'quality', label: t('detail.infoQuality'), value: data.quality }
+            : null,
+          data.countryName
+            ? { key: 'country', label: t('detail.infoCountry'), value: data.countryName }
+            : null,
+          data.status ? { key: 'status', label: t('detail.infoStatus'), value: data.status } : null,
+          hasIndonesian(data)
+            ? { key: 'audio', label: t('detail.infoAudio'), value: 'Sub Indo' }
+            : null,
+        ]
+          .filter((x): x is { key: string; label: string; value: string } => Boolean(x))
+          .map(item => (
+            <View
+              key={item.key}
+              style={[
+                styles.infoCard,
+                { backgroundColor: colors.surface1, borderColor: colors.hairline },
+              ]}>
+              <Text style={styles.infoLabel}>{item.label}</Text>
+              <Text style={styles.infoValue} numberOfLines={2}>
+                {item.value}
+              </Text>
+            </View>
+          ))}
       </View>
 
       {genres.length > 0 && (
-        <View style={styles.genreRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipsRow}>
           {genres.map((g: string) => (
-            <View key={g} style={styles.genrePill}>
-              <Text style={styles.genrePillText}>{g}</Text>
-            </View>
+            <Chip key={g} label={g} />
           ))}
-        </View>
+        </ScrollView>
       )}
 
-      <View style={styles.synopsisCard}>
-        <View style={styles.sectionHeaderLine}>
-          <View style={styles.sectionAccentDot} />
-          <Text style={[styles.sectionTitle, { color: isDark ? '#F1F5F9' : '#0F172A' }]}>
-            {t('detail.synopsis')}
-          </Text>
-        </View>
+      {langOptions.length > 1 && (
+        <>
+          <SectionHeader title={t('detail.languageOptions')} />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: spacing.lg }}>
+            {langOptions.map(lang => {
+              const active = selectedLang?.detailPath === lang.detailPath;
+              return (
+                <Chip
+                  key={lang.detailPath}
+                  label={lang.isIndonesian ? t('detail.indonesianLang') : lang.label}
+                  active={active}
+                  onPress={() => setSelectedLang(lang)}
+                />
+              );
+            })}
+          </ScrollView>
+        </>
+      )}
+
+      <View style={styles.synopsisSection}>
+        <Text style={styles.sectionTitle}>{t('detail.synopsis')}</Text>
         <Text
-          style={[styles.synopsisParagraph, { color: isDark ? '#94A3B8' : '#475569' }]}
+          style={[styles.synopsisText, { marginTop: spacing.sm }]}
           numberOfLines={showFullSynopsis ? undefined : 3}>
           {cleanedDescription}
         </Text>
         {cleanedDescription.length > 130 && (
           <TouchableOpacity
             onPress={() => setShowFullSynopsis(!showFullSynopsis)}
-            style={styles.expandSynopsisBtn}
+            style={styles.moreBtn}
             activeOpacity={0.7}>
-            <Text style={styles.expandSynopsisText}>
+            <Text style={styles.moreText}>
               {showFullSynopsis ? t('detail.showLess') : t('detail.showMore')}
             </Text>
             <Icon
               name={showFullSynopsis ? 'angle-up' : 'angle-down'}
               size={14}
-              color="#3B82F6"
+              color={colors.accent}
               style={{ marginLeft: 4 }}
             />
           </TouchableOpacity>
         )}
       </View>
 
-      {langOptions.length > 1 && (
-        <View style={{ paddingHorizontal: 16, marginTop: 14 }}>
-          <View style={styles.sectionHeaderLine}>
-            <View style={[styles.sectionAccentDot, { backgroundColor: '#8B5CF6' }]} />
-            <Text style={[styles.sectionTitle, { color: isDark ? '#F1F5F9' : '#0F172A' }]}>{t('detail.languageOptions')}</Text>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
-            {langOptions.map(lang => {
-              const active = selectedLang?.detailPath === lang.detailPath;
-              return (
-                <TouchableOpacity
-                  key={lang.detailPath}
-                  onPress={() => setSelectedLang(lang)}
-                  activeOpacity={0.7}
-                  style={[
-                    styles.langPill,
-                    active && styles.langPillActive,
-                  ]}>
-                  <Text style={[styles.langPillText, active && styles.langPillTextActive]}>
-                    {lang.isIndonesian ? t('detail.indonesianLang') : lang.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-      )}
-
       {isTV && (
-        <View style={{ paddingHorizontal: 16, marginTop: 16 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-            <View style={styles.sectionHeaderLine}>
-              <View style={[styles.sectionAccentDot, { backgroundColor: '#10B981' }]} />
-              <Text style={[styles.sectionTitle, { color: isDark ? '#F1F5F9' : '#0F172A' }]}>
-                {t('detail.seasonEpisodeHeader')}
-              </Text>
-            </View>
-            <TouchableOpacity 
+        <>
+          <View style={styles.episodesHeaderRow}>
+            <Text style={styles.sectionTitle}>{t('detail.seasonEpisodeHeader')}</Text>
+            <TouchableOpacity
               onPress={handleRefreshSeasons}
               disabled={loadingSeasons}
-              style={{ padding: 4 }}>
-              <Icon name="refresh" size={14} color={isDark ? '#8E95A5' : '#64748B'} />
+              style={styles.refreshBtn}>
+              <Icon name="refresh" size={14} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
           {loadingSeasons ? (
-            <ActivityIndicator size="small" color="#3B82F6" style={{ marginVertical: 14 }} />
+            <View style={styles.loadingBox}>
+              <ActivityIndicator size="small" color={colors.accent} />
+            </View>
           ) : !seasons || seasons.length === 0 ? (
-            <Text style={{ color: isDark ? '#64748B' : '#94A3B8', fontSize: 13 }}>
-              {t('detail.loadingEpsFailed')}
-            </Text>
+            <Text style={styles.emptyText}>{t('detail.loadingEpsFailed')}</Text>
           ) : (
             <>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
+                contentContainerStyle={styles.seasonsRow}>
                 {seasons.map(s => {
                   const active = selectedSeason?.se === s.se;
                   return (
-                    <TouchableOpacity
+                    <Chip
                       key={s.se}
+                      label={t('detail.seasonLabel', { season: s.se ?? s.seasonNumber ?? 1 })}
+                      active={active}
                       onPress={() => setSelectedSeason(s)}
-                      activeOpacity={0.7}
-                      style={[
-                        styles.seasonPill,
-                        active && styles.seasonPillActive,
-                      ]}>
-                      <Text style={[styles.seasonPillText, active && styles.seasonPillTextActive]}>
-                        {t('detail.seasonLabel', { season: s.se ?? s.seasonNumber ?? 1 })}
-                      </Text>
-                    </TouchableOpacity>
+                    />
                   );
                 })}
               </ScrollView>
 
-              <View style={{ marginTop: 10 }}>
+              <Text style={styles.selectedEpText}>
+                {t('detail.selectedEpisode', { ep: selectedEpisode })}
+                {'  ·  '}
+                {selectedSeason?.maxEp ?? 1} Episode
+              </Text>
+              <View style={styles.episodesWrap}>
                 <EpisodeGrid
                   maxEp={selectedSeason?.maxEp ?? 1}
                   selectedEp={selectedEpisode}
                   onSelect={setSelectedEpisode}
-                  isDark={isDark}
                 />
               </View>
             </>
           )}
-        </View>
+        </>
       )}
 
       <MediaForumSection
@@ -532,246 +708,17 @@ function FilmDetail(props: Props) {
   );
 }
 
-function useStyles() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
-  return useMemo(
-    () =>
-      StyleSheet.create({
-        heroRow: {
-          flexDirection: 'row',
-          paddingHorizontal: 16,
-          gap: 14,
-        },
-        posterWrapper: {
-          borderRadius: 12,
-          overflow: 'hidden',
-          backgroundColor: isDark ? '#161A23' : '#E2E8F0',
-          borderWidth: 1.5,
-          borderColor: isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.08)',
-          elevation: 8,
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.35,
-          shadowRadius: 8,
-        },
-        heroDetails: {
-          flex: 1,
-          justifyContent: 'flex-end',
-          paddingBottom: 4,
-          gap: 4,
-        },
-        badgeRow: {
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          gap: 6,
-          alignItems: 'center',
-          marginBottom: 2,
-        },
-        typeBadge: {
-          paddingHorizontal: 7,
-          paddingVertical: 2.5,
-          borderRadius: 5,
-        },
-        typeBadgeText: {
-          color: '#FFFFFF',
-          fontSize: 10.5,
-          fontWeight: '700',
-          letterSpacing: 0.3,
-        },
-        ratingBadge: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 4,
-          backgroundColor: 'rgba(245, 197, 24, 0.15)',
-          paddingHorizontal: 7,
-          paddingVertical: 2.5,
-          borderRadius: 5,
-          borderWidth: 1,
-          borderColor: 'rgba(245, 197, 24, 0.35)',
-        },
-        ratingBadgeText: {
-          color: isDark ? '#FDE047' : '#B45309',
-          fontSize: 11,
-          fontWeight: '700',
-        },
-        heroTitle: {
-          fontSize: 18,
-          fontWeight: '800',
-          lineHeight: 24,
-          letterSpacing: -0.2,
-        },
-        metaRow: {
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          gap: 10,
-          marginTop: 2,
-        },
-        metaText: {
-          fontSize: 11.5,
-          fontWeight: '500',
-        },
-        actionRow: {
-          flexDirection: 'row',
-          paddingHorizontal: 16,
-          gap: 10,
-          marginTop: 14,
-        },
-        primaryPlayButton: {
-          flex: 2,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: '#3B82F6',
-          borderRadius: 10,
-          paddingVertical: 12,
-          elevation: 4,
-          shadowColor: '#3B82F6',
-          shadowOffset: { width: 0, height: 3 },
-          shadowOpacity: 0.35,
-          shadowRadius: 6,
-        },
-        primaryPlayButtonText: {
-          color: '#FFFFFF',
-          fontSize: 14,
-          fontWeight: '700',
-        },
-        secondaryActionButton: {
-          flex: 1,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-          borderRadius: 10,
-          paddingVertical: 12,
-          borderWidth: 1,
-          borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
-        },
-        secondaryActionButtonActive: {
-          backgroundColor: isDark ? 'rgba(59, 130, 246, 0.16)' : 'rgba(59, 130, 246, 0.12)',
-          borderColor: 'rgba(59, 130, 246, 0.35)',
-        },
-        secondaryActionText: {
-          fontSize: 13,
-          fontWeight: '600',
-          color: isDark ? '#E2E8F0' : '#1E293B',
-        },
-        genreRow: {
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          gap: 6,
-          paddingHorizontal: 16,
-          marginTop: 14,
-        },
-        genrePill: {
-          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)',
-          borderWidth: 1,
-          borderColor: isDark ? 'rgba(255, 255, 255, 0.09)' : 'rgba(0, 0, 0, 0.07)',
-          borderRadius: 6,
-          paddingHorizontal: 9,
-          paddingVertical: 4,
-        },
-        genrePillText: {
-          fontSize: 11,
-          fontWeight: '600',
-          color: isDark ? '#94A3B8' : '#475569',
-        },
-        synopsisCard: {
-          marginHorizontal: 16,
-          marginTop: 14,
-          padding: 14,
-          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.035)' : '#FFFFFF',
-          borderWidth: 1,
-          borderColor: isDark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(0, 0, 0, 0.06)',
-          borderRadius: 12,
-        },
-        sectionHeaderLine: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-        },
-        sectionAccentDot: {
-          width: 3.5,
-          height: 14,
-          borderRadius: 2,
-          backgroundColor: '#3B82F6',
-        },
-        sectionTitle: {
-          fontSize: 14,
-          fontWeight: '700',
-        },
-        synopsisParagraph: {
-          fontSize: 13,
-          lineHeight: 21,
-          marginTop: 6,
-        },
-        expandSynopsisBtn: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          marginTop: 6,
-        },
-        expandSynopsisText: {
-          color: '#3B82F6',
-          fontSize: 12.5,
-          fontWeight: '700',
-        },
-        langPill: {
-          paddingHorizontal: 12,
-          paddingVertical: 7,
-          borderRadius: 8,
-          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)',
-          borderWidth: 1,
-          borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)',
-        },
-        langPillActive: {
-          backgroundColor: '#3B82F6',
-          borderColor: '#3B82F6',
-        },
-        langPillText: {
-          fontWeight: '600',
-          fontSize: 12,
-          color: isDark ? '#CBD5E1' : '#475569',
-        },
-        langPillTextActive: {
-          color: '#FFFFFF',
-        },
-        seasonPill: {
-          paddingHorizontal: 14,
-          paddingVertical: 7,
-          borderRadius: 8,
-          borderWidth: 1,
-          backgroundColor: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.05)',
-          borderColor: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)',
-        },
-        seasonPillActive: {
-          backgroundColor: '#3B82F6',
-          borderColor: '#3B82F6',
-        },
-        seasonPillText: {
-          fontSize: 12.5,
-          fontWeight: '700',
-          color: isDark ? '#CBD5E1' : '#475569',
-        },
-        seasonPillTextActive: {
-          color: '#FFFFFF',
-        },
-      }),
-    [isDark],
-  );
-}
-
 const EpisodeGrid = memo(
   ({
     maxEp,
     selectedEp,
     onSelect,
-    isDark,
   }: {
     maxEp: number;
     selectedEp: number;
     onSelect: (ep: number) => void;
-    isDark: boolean;
   }) => {
+    const { colors, radius, type } = useTheme();
     const { width: screenWidth } = useWindowDimensions();
     const cols = screenWidth < 380 ? 5 : screenWidth < 520 ? 6 : screenWidth < 768 ? 7 : 9;
     const gap = 8;
@@ -794,33 +741,25 @@ const EpisodeGrid = memo(
             style={{
               width: boxSize,
               height: boxSize,
-              borderRadius: 8,
+              borderRadius: radius.sm,
               justifyContent: 'center',
               alignItems: 'center',
-              backgroundColor: active
-                ? '#3B82F6'
-                : isDark
-                  ? 'rgba(255, 255, 255, 0.06)'
-                  : '#FFFFFF',
-              borderWidth: 1,
-              borderColor: active
-                ? '#3B82F6'
-                : isDark
-                  ? 'rgba(255, 255, 255, 0.1)'
-                  : 'rgba(0, 0, 0, 0.08)',
+              backgroundColor: active ? colors.accent : colors.surface2,
+              borderWidth: active ? 0 : StyleSheet.hairlineWidth,
+              borderColor: colors.hairline,
             }}>
             <Text
               style={{
-                fontSize: 13,
-                fontWeight: '700',
-                color: active ? '#FFFFFF' : isDark ? '#E2E8F0' : '#1E293B',
+                fontSize: type.bodyMedium.fontSize,
+                fontWeight: active ? '700' : '600',
+                color: active ? colors.onAccent : colors.textPrimary,
               }}>
               {item}
             </Text>
           </TouchableOpacity>
         );
       },
-      [selectedEp, onSelect, boxSize, isDark],
+      [selectedEp, onSelect, boxSize, colors, radius, type],
     );
 
     return (

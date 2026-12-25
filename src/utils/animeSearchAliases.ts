@@ -22,6 +22,7 @@ interface AniListMediaItem {
   title?: {
     romaji?: string | null;
     english?: string | null;
+    native?: string | null;
   } | null;
   synonyms?: (string | null)[] | null;
 }
@@ -31,7 +32,8 @@ const ANILIST_TIMEOUT_MS = 4500;
 const ALIAS_CACHE_TTL_MS = 30 * 60 * 1000;
 const MAX_ALIAS_CACHE_ENTRIES = 100;
 const STRONG_MATCH_SCORE = 2.4;
-const NON_LATIN_SCRIPT_RE = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0400-\u04ff\u0600-\u06ff\u0e00-\u0e7f]/;
+const NON_LATIN_SCRIPT_RE =
+  /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\u0400-\u04ff\u0600-\u06ff\u0e00-\u0e7f]/;
 const PLACEHOLDER_SYMBOL_RE = /[●★☆◎]/;
 
 const ALIAS_QUERY = `
@@ -44,6 +46,7 @@ query ($search: String, $type: MediaType) {
       title {
         romaji
         english
+        native
       }
       synonyms
     }
@@ -107,7 +110,10 @@ export function extractConciseTitle(title: string): string | undefined {
   }
 
   const withoutSeason = cleaned
-    .replace(/\s+(?:season\s*\d+|part\s*\d+|\d+(?:st|nd|rd|th)\s+season|final\s+season|bd|sub\s+indo)$/i, '')
+    .replace(
+      /\s+(?:season\s*\d+|part\s*\d+|\d+(?:st|nd|rd|th)\s+season|final\s+season|bd|sub\s+indo)$/i,
+      '',
+    )
     .trim();
   if (withoutSeason.length >= 4 && withoutSeason.toLowerCase() !== cleaned.toLowerCase()) {
     return withoutSeason;
@@ -141,7 +147,11 @@ function getFormatWeight(format?: string | null): number {
   return 0;
 }
 
-function scoreMediaForQuery(media: AniListMediaItem, queryKey: string): number {
+function scoreMediaForQuery(
+  media: AniListMediaItem,
+  queryKey: string,
+  rawQueryNormalized: string = '',
+): number {
   const romaji = cleanCandidateTitle(media.title?.romaji) || '';
   const english = cleanCandidateTitle(media.title?.english) || '';
   const latinSyns = (media.synonyms || [])
@@ -149,9 +159,26 @@ function scoreMediaForQuery(media: AniListMediaItem, queryKey: string): number {
     .filter((s): s is string => Boolean(s));
 
   const pool = [romaji, english, ...latinSyns].filter(Boolean);
-  if (pool.length === 0) return -1000;
+  if (pool.length === 0 && !media.title?.native) return -1000;
 
   let textMatchScore = 0;
+
+  // Cocokkan judul asli (Jepang/Kanji/Korea) dan sinonim non-Latin.
+  if (rawQueryNormalized) {
+    const nativeCandidates = [media.title?.native, ...(media.synonyms || [])]
+      .map(t => normalizeSearchText(t || '').toLowerCase())
+      .filter(Boolean);
+    for (const nativeTitle of nativeCandidates) {
+      if (nativeTitle === rawQueryNormalized) {
+        textMatchScore = Math.max(textMatchScore, 100);
+      } else if (
+        rawQueryNormalized.length >= 2 &&
+        (nativeTitle.includes(rawQueryNormalized) || rawQueryNormalized.includes(nativeTitle))
+      ) {
+        textMatchScore = Math.max(textMatchScore, 82);
+      }
+    }
+  }
   for (const title of pool) {
     const key = normalizeCompareKey(title);
     if (!key) continue;
@@ -169,7 +196,8 @@ function scoreMediaForQuery(media: AniListMediaItem, queryKey: string): number {
   }
 
   const hasJunk =
-    (media.title?.romaji && (PLACEHOLDER_SYMBOL_RE.test(media.title.romaji) || /\?\?/.test(media.title.romaji))) ||
+    (media.title?.romaji &&
+      (PLACEHOLDER_SYMBOL_RE.test(media.title.romaji) || /\?\?/.test(media.title.romaji))) ||
     false;
 
   const popBoost = Math.log10((media.popularity || 0) + 10) * 18;
@@ -204,8 +232,11 @@ function buildOrderedCandidates(
   mediaType: AniListMediaType,
 ): AnimeAliasResolution {
   const queryKey = normalizeCompareKey(rawQuery);
+  const rawQueryNormalized = normalizeSearchText(rawQuery).toLowerCase();
   const ranked = [...mediaList].sort(
-    (a, b) => scoreMediaForQuery(b, queryKey) - scoreMediaForQuery(a, queryKey),
+    (a, b) =>
+      scoreMediaForQuery(b, queryKey, rawQueryNormalized) -
+      scoreMediaForQuery(a, queryKey, rawQueryNormalized),
   );
 
   const primary = ranked[0];
@@ -291,7 +322,11 @@ function buildOrderedCandidates(
   return { romaji, english, countryOfOrigin: country, candidates };
 }
 
-function raceWithAbort<T>(promise: Promise<T>, signal: AbortSignal | undefined, fallback: T): Promise<T> {
+function raceWithAbort<T>(
+  promise: Promise<T>,
+  signal: AbortSignal | undefined,
+  fallback: T,
+): Promise<T> {
   if (!signal) return promise;
   if (signal.aborted) return Promise.resolve(fallback);
 
@@ -484,8 +519,8 @@ export async function runBilingualMediaSearch<T extends { title: string }>(
     return mergeAndRankResults([primaryList], [cleaned], getItemKey);
   }
 
-  const referenceTitles = [cleaned, aliasInfo.romaji, aliasInfo.english].filter(
-    (t): t is string => Boolean(t),
+  const referenceTitles = [cleaned, aliasInfo.romaji, aliasInfo.english].filter((t): t is string =>
+    Boolean(t),
   );
 
   const initialStrong = countStrongMatches(primaryList, referenceTitles);

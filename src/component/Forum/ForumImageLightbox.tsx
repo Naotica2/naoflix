@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   counterText: {
     color: '#ffffff',
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   closeBtn: {
     width: 36,

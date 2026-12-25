@@ -32,7 +32,8 @@ function parseBgeList($: ReturnType<typeof cheerio.load>): LatestKomikuRelease[]
       const imgEl = listItem.find('img').first();
       const thumbnailUrl = imgEl.attr('data-src') || imgEl.attr('src') || '';
       const detailUrl = listItem.find('a').attr('href') || '';
-      const type = (listItem.find('div.tpe1_inf b').text().trim() || 'Manga') as LatestKomikuRelease['type'];
+      const type = (listItem.find('div.tpe1_inf b').text().trim() ||
+        'Manga') as LatestKomikuRelease['type'];
       const latestChapter = listItem.find('div.new1').eq(1).find('span').eq(1).text().trim();
       const concept = listItem.find('div.tpe1_inf').clone().find('b').remove().end().text().trim();
       const shortDescription = listItem.find('div.kan p').text().trim();
@@ -144,24 +145,31 @@ export async function getKomikuDetailFromUrl(
     })
     .toArray();
   const titleRaw =
-    tableInfo.find(item => item.key === 'Judul:' || item.key === 'Judul Komik')?.value ?? 'Data tidak tersedia';
+    tableInfo.find(item => item.key === 'Judul:' || item.key === 'Judul Komik')?.value ??
+    'Data tidak tersedia';
   const title = he.decode(titleRaw);
   const indonesianTitleRaw =
-    tableInfo.find(item => item.key === 'Judul Alternatif:' || item.key === 'Judul Indonesia')?.value ?? 'Data tidak tersedia';
+    tableInfo.find(item => item.key === 'Judul Alternatif:' || item.key === 'Judul Indonesia')
+      ?.value ?? 'Data tidak tersedia';
   const indonesianTitle = he.decode(indonesianTitleRaw);
   const type =
-    (tableInfo.find(item => item.key === 'Tipe:' || item.key === 'Jenis Komik')?.value as KomikuDetail['type']) ??
+    (tableInfo.find(item => item.key === 'Tipe:' || item.key === 'Jenis Komik')
+      ?.value as KomikuDetail['type']) ?? 'Data tidak tersedia';
+  const author =
+    tableInfo.find(item => item.key === 'Author:' || item.key === 'Pengarang')?.value ??
     'Data tidak tersedia';
-  const author = tableInfo.find(item => item.key === 'Author:' || item.key === 'Pengarang')?.value ?? 'Data tidak tersedia';
   const status =
-    (tableInfo.find(item => item.key === 'Status:' || item.key === 'Status')?.value as KomikuDetail['status']) ??
-    'Data tidak tersedia';
+    (tableInfo.find(item => item.key === 'Status:' || item.key === 'Status')
+      ?.value as KomikuDetail['status']) ?? 'Data tidak tersedia';
   const minAge =
-    tableInfo.find(item => item.key === 'Rating:' || item.key === 'Umur Pembaca')?.value ?? 'Data tidak tersedia';
+    tableInfo.find(item => item.key === 'Rating:' || item.key === 'Umur Pembaca')?.value ??
+    'Data tidak tersedia';
   const concept =
-    tableInfo.find(item => item.key === 'Tema:' || item.key === 'Konsep Cerita')?.value ?? 'Data tidak tersedia';
+    tableInfo.find(item => item.key === 'Tema:' || item.key === 'Konsep Cerita')?.value ??
+    'Data tidak tersedia';
   const readingDirection =
-    tableInfo.find(item => item.key === 'Cara Baca:' || item.key === 'Cara Baca')?.value ?? 'Data tidak tersedia';
+    tableInfo.find(item => item.key === 'Cara Baca:' || item.key === 'Cara Baca')?.value ??
+    'Data tidak tersedia';
   const headerImageUrl = data.match(/url\((.*?)\)/)?.[1] ?? '';
   const thumbnailUrl = $('.ims > img').attr('src') ?? '';
   const genres = $('ul.genre > li')
@@ -231,7 +239,10 @@ export async function getKomikuReading(url: string, signal?: AbortSignal): Promi
     const chapFromTitle = title.match(/(?:Chapter|Ch\.?)\s*\d+(?:[.,]\d+)?/i);
     const chapFromUrl = url.match(/chapter[-/](\d+(?:[-.]\d+)?)/i);
     if (chapFromTitle) {
-      chapter = chapFromTitle[0].replace(/^ch\.?\s*/i, 'Chapter ').replace(',', '.').trim();
+      chapter = chapFromTitle[0]
+        .replace(/^ch\.?\s*/i, 'Chapter ')
+        .replace(',', '.')
+        .trim();
     } else if (chapFromUrl?.[1]) {
       chapter = `Chapter ${chapFromUrl[1].replace('-', '.')}`;
     } else {
@@ -266,16 +277,16 @@ export async function getKomikuReading(url: string, signal?: AbortSignal): Promi
     })
     .toArray();
   const nextChapter = normalizeUrl(
-    $('a[aria-label="Next"]').attr('href')
-    ?? $('svg[data-icon="caret-right"]').parent().attr('href')
-    ?? $('svg.fa-caret-right').closest('a').attr('href')
-    ?? '',
+    $('a[aria-label="Next"]').attr('href') ??
+      $('svg[data-icon="caret-right"]').parent().attr('href') ??
+      $('svg.fa-caret-right').closest('a').attr('href') ??
+      '',
   );
   const prevChapter = normalizeUrl(
-    $('a[aria-label="Prev"]').attr('href')
-    ?? $('svg[data-icon="caret-left"]').parent().attr('href')
-    ?? $('svg.fa-caret-left').closest('a').attr('href')
-    ?? '',
+    $('a[aria-label="Prev"]').attr('href') ??
+      $('svg[data-icon="caret-left"]').parent().attr('href') ??
+      $('svg.fa-caret-left').closest('a').attr('href') ??
+      '',
   );
 
   return {

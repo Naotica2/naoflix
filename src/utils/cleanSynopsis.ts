@@ -25,7 +25,10 @@ export function cleanSynopsis(raw?: string | null): string {
     .replace(/&mdash;/gi, '—');
 
   // 3. Remove metadata notes in brackets (e.g. [Written by MAL Rewrite], [Disalin dari ...], [Sumber: ...])
-  s = s.replace(/\[\s*(?:Written by|Disalin dari|Dikutip dari|Sumber|Source|Oleh|MAL Rewrite|Dipublikasikan)[^\]]*\]/gi, '');
+  s = s.replace(
+    /\[\s*(?:Written by|Disalin dari|Dikutip dari|Sumber|Source|Oleh|MAL Rewrite|Dipublikasikan)[^\]]*\]/gi,
+    '',
+  );
   s = s.replace(/\[\s*(?:b|i|u|s|url|img|quote|spoiler|code)[^\]]*\]/gi, '');
   s = s.replace(/\[\s*\/\s*(?:b|i|u|s|url|img|quote|spoiler|code)\s*\]/gi, '');
   s = s.replace(/\[\s*\.{2,}\s*\]/g, '');
@@ -37,7 +40,10 @@ export function cleanSynopsis(raw?: string | null): string {
   s = s.replace(/^Sinopsis\s+[A-Za-z0-9\s\-_]{3,40}\s*[:\-–—]\s*/i, '');
 
   // 5. Remove common translation / upload credit lines
-  s = s.replace(/(?:Credit|Kredit|Translator|Penerjemah|Encoder|TLC|Typesetter|RAW)\s*[:\-–—][^\n]*/gi, '');
+  s = s.replace(
+    /(?:Credit|Kredit|Translator|Penerjemah|Encoder|TLC|Typesetter|RAW)\s*[:\-–—][^\n]*/gi,
+    '',
+  );
   s = s.replace(/(?:Download|Streaming)\s+Anime\s+[^\n]*/gi, '');
   s = s.replace(/(?:Baca Komik|Baca Manga)\s+[A-Za-z0-9\s\-_]+bahasa indonesia[^\n]*/gi, '');
 

@@ -1,17 +1,40 @@
 # Changelog NaoFlix
 
-## [v2.2.1] - Komikcast Integration, Luvyaa Adult Content Toggle & Push Notifications
+## [v2.2.1] - Cinematic Black Redesign, Komikcast Integration & Push Notifications
 ### Added
+- **Cinematic Black Design System:** Perombakan total UI/UX seluruh aplikasi dengan tema gelap sinematik, aksen biru NaoFlix, tipografi baru, kartu poster/landscape, hero full-bleed, dan dukungan mode terang/gelap yang konsisten di semua halaman.
+- **New Branding & Loading Screen:** Logo resmi NaoFlix dipakai di top bar, splash screen native Android, layar loading awal, login, dan ikon notifikasi Android; layar loading awal kini menampilkan progress bertahap dengan animasi.
+- **Bilingual Search & Anime Movie:** Halaman pencarian dirombak dengan riwayat pencarian, chip kategori berwarna, dan pencarian judul lintas bahasa (Indonesia/Inggris/Jepang asli). Katalog Anime Movie kini ikut tampil di tab Anime.
+- **Real Episode Thumbnails:** Thumbnail episode anime kini memakai screenshot asli per episode (TVDB via AniZip), film/series memakai still episode TVmaze dan backdrop TMDB; "Lanjutkan Menonton" menampilkan cuplikan episode + timestamp durasi.
+- **Community Push Notifications:** Trigger notifikasi komunitas (komentar, balasan, dan upvote) via OneSignal beserta penanganan navigasi notifikasi ke detail postingan.
+- **Searchable 5-Tab Navigation:** Bottom navigation baru (Beranda, Jelajah, Komunitas, Pustaka, Akun) dengan akses DM lewat ikon inbox di top bar.
 - **Komikcast Comic Source:** Menghadirkan sumber komik baru **Komikcast** menggantikan Voratoon secara penuh. Mendukung rilis komik terbaru, komik populer, manhwa/webtoon, pencarian judul multi-token yang akurat, detail komik, hingga pembaca bab dengan resolusi gambar optimal.
 - **Luvyaa Adult Content Toggle (18+):** Menambahkan opsi sub-toggle *Sembunyikan Komik Dewasa (18+)* pada sumber Luvyaa di Extension Manager. Komik bergenre 18+ (Adult, Mature, Ecchi, Smut, Hentai) otomatis disaring dari Beranda, Katalog, dan Pencarian, serta dilindungi dengan layar sensor dan kunci bab pada halaman detail.
 - **Real-time Push Notifications & DM Auto-Bump:** Mengintegrasikan notifikasi instan OneSignal langsung dari database PostgreSQL (`pg_net`) dan memicu pembaruan posisi obrolan DM ke paling atas saat pesan baru masuk, serta mendaftarkan izin resmi `POST_NOTIFICATIONS` untuk Android 13+.
 
 ### Changed
+- **Film & Anime Watch Page:** Halaman nonton film/series dirombak mengikuti gaya halaman anime: header ringkas, sinopsis, action bar, pemilih season & grid episode, tombol prev/next, dan pemilih kualitas/server berbentuk chip; halaman detail film tetap memuat poster & info lengkap.
+- **History & Continue Watching:** Tag TV Series dibedakan dari Movie/Film, history film/series lama diklasifikasikan ulang dengan benar, dan banner profil dikembalikan di halaman akun & profil.
+- **Performance & Load More:** Menambahkan cache request per-source dengan antrean concurrency serta dedupe & guard *load more* di daftar Anime, Film, Komik, dan Forum agar scroll lebih lancar.
+- **Source Updates:** Memperbarui domain scraper yang mati: Komikindo (`komikindo.sh`), Bacakomik (`bacakomik.cx`), Otakudesu (`otakudesu.show`), dan LK21 (`tv14.lk21official.cc`).
+- **Search LK21:** Pencarian lebih akurat untuk judul lama/series dengan pemindaian halaman lanjutan sampai *exact match*.
+- **Player Experience:** Fullscreen Anime/Film diperbaiki, pemilih resolusi/server jadi chip modern, ikon like/dislike valid, dan kartu next episode menampilkan thumbnail episode berikutnya.
+- **Navigation Flow:** Kembali dari profil komentar/forum kini kembali ke halaman tontonan sebelumnya, dan tombol detail pada pemutar mengarah ke halaman detail yang benar.
+- **Profile Banner:** Banner profil ditampilkan kembali di halaman akun dan profil pengguna.
 - **Single Active Comic Source Enforcement:** Memperketat sistem seleksi sumber komik di *Extension Manager* dan preferensi aplikasi agar hanya 1 sumber komik yang boleh aktif dalam satu waktu (sistem radio switch).
 - **Auto-Migration Voratoon to Komikcast:** Pengguna yang sebelumnya mengaktifkan sumber Voratoon akan otomatis dimigrasikan ke sumber Komikcast tanpa perlu mengatur ulang secara manual.
 
 ### Removed
+- **Legacy Cleanup:** Menghapus modul dan komponen lama yang sudah tidak dipakai (`src/yts`, `src/theme`, serta halaman lama Search/Anime/Comic/Novel/Saya/WatchLater) agar codebase lebih ringan.
 - **Voratoon Source Removal:** Menghapus seluruh modul dan dependensi sumber Voratoon yang sudah tidak berfungsi.
+
+### Fixed
+- **DM Chat Date Separator:** Memperbaiki posisi label tanggal "Hari ini" di chat DM.
+- **Invalid Icons & Logo:** Memperbaiki ikon yang tampil sebagai tanda tanya dan menyamakan seluruh logo NaoFlix memakai aset resmi.
+- **Notification Icon:** Ikon notifikasi Android diganti logo resmi NaoFlix.
+- **Back/Stack Navigation:** Memperbaiki alur kembali dari profil komentar/forum ke pemutar dan detail film/series.
+- **TV Series Detection:** Memperbaiki serial TV yang salah terdeteksi sebagai Movie pada pemutar film dan riwayat.
+- **Fullscreen & Quality Picker:** Memperbaiki bug fullscreen yang kembali ke portrait dan mengganti dropdown resolusi/server menjadi button chips.
 
 ---
 

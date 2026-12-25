@@ -1,25 +1,18 @@
-import MaterialIcon from '@react-native-vector-icons/material-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-} from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActivityIndicator, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLanguage } from '../../misc/LanguageContext';
 import { RootStackNavigator } from '../../types/navigation';
 import AnimeAPI from '../../utils/AnimeAPI';
 import { GenreBucket, getGenreVisualMeta } from '../../utils/genreVisuals';
 import { OTAKUDESU_GENRES } from '../../utils/scrapers/animeindo';
-import { COMICS_GENRES, getActiveComicSource, getComicsGenres } from '../../utils/scrapers/comicsv2';
+import {
+  COMICS_GENRES,
+  getActiveComicSource,
+  getComicsGenres,
+} from '../../utils/scrapers/comicsv2';
 import {
   ANIME_SOURCE_LABELS,
   AnimeSourceId,
@@ -29,6 +22,7 @@ import {
   getSourceVersion,
 } from '../../utils/sourcePreferences';
 import GenreBentoCard, { GenreOptionItem } from '../misc/GenreBentoCard';
+import { AppBar, AppText, Chip, EmptyState, IconButton, SearchField, useTheme } from '../../ui';
 
 const GENRE_BUCKETS: { key: GenreBucket; labelKey: string }[] = [
   { key: 'all', labelKey: 'browse.genreGroupAll' },
@@ -42,7 +36,7 @@ type Props = NativeStackScreenProps<RootStackNavigator, 'GenreSelectionScreen'>;
 
 export default function GenreSelectionScreen({ navigation, route }: Props) {
   const { type } = route.params;
-  const isDark = useColorScheme() === 'dark';
+  const { colors, isDark } = useTheme();
   const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
@@ -148,115 +142,47 @@ export default function GenreSelectionScreen({ navigation, route }: Props) {
   const subtitleLabel = useMemo(() => t('browse.tapToExploreGenre'), [t]);
 
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right', 'bottom']}
-      style={[styles.container, { backgroundColor: isDark ? '#09090d' : '#f8fafc' }]}>
+    <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <View style={[styles.shell, { maxWidth: maxContentWidth }]}>
-        {/* Header Bar */}
-        <View style={[styles.headerBar, { paddingHorizontal: horizontalPad }]}>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            hitSlop={8}
-            style={[
-              styles.backBtn,
-              {
-                backgroundColor: isDark ? '#141418' : '#ffffff',
-                borderColor: isDark ? '#24242b' : '#e2e8f0',
-              },
-            ]}>
-            <MaterialIcon name="arrow-back" size={20} color={isDark ? '#f4f4f6' : '#0f172a'} />
-          </TouchableOpacity>
-          <View style={{ flex: 1 }}>
-            <Text
-              style={[styles.headerTitle, { color: isDark ? '#f8fafc' : '#0f172a' }]}
-              numberOfLines={1}>
-              {title}
-            </Text>
-            <Text style={[styles.headerSub, { color: isDark ? '#94a3b8' : '#64748b' }]}>
-              {t('browse.genreCatalogSource', { source: sourceLabel })} •{' '}
-              {t('browse.genresCount', { count: filteredGenres.length })}
-            </Text>
-          </View>
-          <TouchableOpacity
-            onPress={() => navigation.navigate('Utils', { screen: 'ExtensionManager' })}
-            activeOpacity={0.78}
-            style={[
-              styles.sourceBtn,
-              {
-                backgroundColor: isDark ? '#141418' : '#ffffff',
-                borderColor: isDark ? '#24242b' : '#e2e8f0',
-              },
-            ]}>
-            {loading ? (
-              <ActivityIndicator size="small" color="#3b82f6" />
-            ) : (
-              <MaterialIcon name="swap-horiz" size={18} color="#3b82f6" />
-            )}
-          </TouchableOpacity>
-        </View>
+        <AppBar
+          title={title}
+          showBack
+          onBack={() => navigation.goBack()}
+          right={
+            <IconButton
+              icon="swap-horizontal"
+              variant="surface"
+              onPress={() => navigation.navigate('Utils', { screen: 'ExtensionManager' })}
+              accessibilityLabel={t('browse.switchSource')}
+            />
+          }
+        />
 
-        {/* Search Input + Mood Buckets */}
-        <View style={{ paddingHorizontal: horizontalPad }}>
-          <View
-            style={[
-              styles.searchWrap,
-              {
-                backgroundColor: isDark ? '#141418' : '#ffffff',
-                borderColor: isDark ? '#24242b' : '#e2e8f0',
-              },
-            ]}>
-            <MaterialIcon name="search" size={19} color={isDark ? '#71717a' : '#64748b'} />
-            <TextInput
-              style={[styles.searchInput, { color: isDark ? '#f4f4f6' : '#0f172a' }]}
-              placeholder={t('browse.searchGenrePlaceholder')}
-              placeholderTextColor={isDark ? '#71717a' : '#94a3b8'}
+        <View style={{ paddingHorizontal: horizontalPad, paddingTop: 2 }}>
+          <AppText variant="meta" color="secondary">
+            {t('browse.genreCatalogSource', { source: sourceLabel })} •{' '}
+            {t('browse.genresCount', { count: filteredGenres.length })}
+          </AppText>
+          <View style={{ marginTop: 10, marginBottom: 10 }}>
+            <SearchField
               value={searchQuery}
               onChangeText={setSearchQuery}
-              autoCorrect={false}
+              onClear={() => setSearchQuery('')}
+              placeholder={t('browse.searchGenrePlaceholder')}
             />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={6}>
-                <MaterialIcon name="close" size={17} color={isDark ? '#a1a1aa' : '#64748b'} />
-              </TouchableOpacity>
-            )}
           </View>
-
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.bucketRow}>
-            {GENRE_BUCKETS.map(b => {
-              const active = bucket === b.key;
-              return (
-                <TouchableOpacity
-                  key={b.key}
-                  activeOpacity={0.75}
-                  onPress={() => setBucket(b.key)}
-                  style={[
-                    styles.bucketChip,
-                    {
-                      backgroundColor: active
-                        ? '#2563eb'
-                        : isDark
-                        ? '#141418'
-                        : '#ffffff',
-                      borderColor: active
-                        ? '#2563eb'
-                        : isDark
-                        ? '#27272a'
-                        : '#e2e8f0',
-                    },
-                  ]}>
-                  <Text
-                    style={[
-                      styles.bucketText,
-                      { color: active ? '#ffffff' : isDark ? '#cbd5e1' : '#475569' },
-                    ]}>
-                    {t(b.labelKey as any)}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+            contentContainerStyle={{ gap: 8, paddingBottom: 12 }}>
+            {GENRE_BUCKETS.map(b => (
+              <Chip
+                key={b.key}
+                label={t(b.labelKey as any)}
+                active={bucket === b.key}
+                onPress={() => setBucket(b.key)}
+              />
+            ))}
           </ScrollView>
         </View>
 
@@ -267,7 +193,11 @@ export default function GenreSelectionScreen({ navigation, route }: Props) {
             paddingTop: 4,
             paddingBottom: 32,
           }}>
-          {filteredGenres.length > 0 ? (
+          {loading && filteredGenres.length === 0 ? (
+            <View style={{ paddingVertical: 48, alignItems: 'center' }}>
+              <ActivityIndicator size="small" color={colors.accent} />
+            </View>
+          ) : filteredGenres.length > 0 ? (
             <View style={[styles.grid, { gap }]}>
               {filteredGenres.map(g => (
                 <GenreBentoCard
@@ -281,16 +211,11 @@ export default function GenreSelectionScreen({ navigation, route }: Props) {
               ))}
             </View>
           ) : (
-            <View style={styles.emptyBox}>
-              <MaterialIcon name="search-off" size={32} color={isDark ? '#52525b' : '#94a3b8'} />
-              <Text style={[styles.emptyText, { color: isDark ? '#94a3b8' : '#64748b' }]}>
-                {t('browse.genreNotFound')}
-              </Text>
-            </View>
+            <EmptyState icon="tag-off-outline" title={t('browse.genreNotFound')} />
           )}
         </ScrollView>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -314,8 +239,8 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    fontWeight: '600',
+    letterSpacing: 0,
   },
   headerSub: {
     fontSize: 11.5,
@@ -357,7 +282,7 @@ const styles = StyleSheet.create({
   },
   bucketText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   grid: {
     flexDirection: 'row',

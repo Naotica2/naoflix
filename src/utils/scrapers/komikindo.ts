@@ -1,26 +1,26 @@
 import * as cheerio from 'cheerio';
 import cleanSynopsis from '../cleanSynopsis';
-import {
-  ComicsDetail,
-  ComicsReading,
-  ComicsSearch,
-  LatestComicsRelease,
-} from './comicsv2';
+import { ComicsDetail, ComicsReading, LatestComicsRelease } from './comicsv2';
 export const __ALIAS = 'komikindo';
-const KOMIKINDO_BASE = 'https://komikindo.ch';
+const KOMIKINDO_BASE = 'https://komikindo.sh';
 
 async function fetchPage(url: string, signal?: AbortSignal): Promise<string> {
-  const res = await fetch(url, { signal, headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' } });
+  const res = await fetch(url, {
+    signal,
+    headers: {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    },
+  });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return await res.text();
 }
 
 function cleanTitle(s: string): string {
-  return s.replace(/^Komik\s+/i, '').replace(/\s+/g, ' ').trim();
-}
-
-function capitalize(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  return s
+    .replace(/^Komik\s+/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function parseKomikindoCards($: cheerio.CheerioAPI): LatestComicsRelease[] {
@@ -32,10 +32,7 @@ function parseKomikindoCards($: cheerio.CheerioAPI): LatestComicsRelease[] {
       ? $el.find('a[itemprop="url"]').first()
       : $el.find('a').first();
     const href = a.attr('href') || '';
-    const titleRaw =
-      a.attr('title') ||
-      $el.find('.tt h4, .tt h3, .tt').first().text().trim() ||
-      '';
+    const titleRaw = a.attr('title') || $el.find('.tt h4, .tt h3, .tt').first().text().trim() || '';
     const title = cleanTitle(titleRaw);
 
     let slug = href.replace(/\/$/, '').split('/').pop() || '';
@@ -94,7 +91,10 @@ export async function getPopularComicsReleases(
   page: number = 1,
   signal?: AbortSignal,
 ): Promise<LatestComicsRelease[]> {
-  const url = page <= 1 ? `${KOMIKINDO_BASE}/komik-populer/` : `${KOMIKINDO_BASE}/komik-populer/page/${page}/`;
+  const url =
+    page <= 1
+      ? `${KOMIKINDO_BASE}/komik-populer/`
+      : `${KOMIKINDO_BASE}/komik-populer/page/${page}/`;
   const html = await fetchPage(url, signal);
   const $ = cheerio.load(html);
   return parseKomikindoCards($);
@@ -110,10 +110,7 @@ export async function getManhwaComicsReleases(
   return parseKomikindoCards($);
 }
 
-export async function getComicsDetail(
-  urlRaw: string,
-  signal?: AbortSignal,
-): Promise<ComicsDetail> {
+export async function getComicsDetail(urlRaw: string, signal?: AbortSignal): Promise<ComicsDetail> {
   const slug = urlRaw.replace('komikindo://detail/', '').replace('komikindo://detail', '');
   if (!slug) throw new Error('Invalid komikindo detail URL');
 
@@ -122,12 +119,15 @@ export async function getComicsDetail(
   const $ = cheerio.load(html);
 
   const rawTitle = $('.infoanime h1.entry-title').text();
-  const title = rawTitle.replace(/^Komik\s+/i, '').replace(/\s+/g, ' ').trim();
+  const title = rawTitle
+    .replace(/^Komik\s+/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   let image = $('.infoanime .thumb img').attr('src') || '';
   if (image.includes('?resize')) image = image.split('?')[0];
 
   const synopsis = cleanSynopsis($('[itemprop="description"]').text());
-  
+
   const genres: string[] = [];
   $('.genre-info a').each((i, el) => {
     genres.push($(el).text().trim());
@@ -155,7 +155,8 @@ export async function getComicsDetail(
     }
     if (text.includes('Umur Pembaca:')) minAge = text.replace('Umur Pembaca:', '').trim();
     if (text.includes('Tema:')) concept = text.replace('Tema:', '').trim();
-    if (text.includes('Judul Alternatif:')) indonesianTitle = text.replace('Judul Alternatif:', '').trim();
+    if (text.includes('Judul Alternatif:'))
+      indonesianTitle = text.replace('Judul Alternatif:', '').trim();
   });
 
   const chapters: any[] = [];
@@ -205,7 +206,10 @@ export async function getComicsReading(
   const $ = cheerio.load(html);
 
   const titleRaw = $('.entry-title').text();
-  let title = titleRaw.replace(/^Komik\s+/i, '').replace(/\s+/g, ' ').trim();
+  let title = titleRaw
+    .replace(/^Komik\s+/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   let chapter = 'Data tidak tersedia';
 
   const chapMatch = title.match(/(?:\s*[-–|:]?\s*)((?:Chapter|Ch\.?|Bab)\s*\d+(?:[.,]\d+)?.*)/i);
@@ -213,12 +217,14 @@ export async function getComicsReading(
     chapter = chapMatch[1].replace(/^ch\.?\s*/i, 'Chapter ').trim();
     title = title.replace(chapMatch[0], '').trim() || title;
   } else {
-    const slugMatch = chapterSlug.match(/(?:chapter|ch)[-_]?(\d+(?:[-.]\d+)?)/i) || chapterSlug.match(/-(\d+(?:[-.]\d+)?)$/);
+    const slugMatch =
+      chapterSlug.match(/(?:chapter|ch)[-_]?(\d+(?:[-.]\d+)?)/i) ||
+      chapterSlug.match(/-(\d+(?:[-.]\d+)?)$/);
     if (slugMatch?.[1]) {
       chapter = `Chapter ${slugMatch[1].replace('-', '.')}`;
     }
   }
-  
+
   const images: string[] = [];
   $('#chimg-auh img').each((i, el) => {
     const src = $(el).attr('src') || $(el).attr('data-src') || '';

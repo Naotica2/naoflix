@@ -80,14 +80,14 @@ function MediaForumSection({
         styles.card,
         {
           marginHorizontal: horizontalMargin,
-          backgroundColor: isDark ? '#111216' : '#ffffff',
-          borderColor: isDark ? '#1e2028' : '#e4e4e7',
+          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+          borderColor: 'transparent',
         },
       ]}>
       <View style={styles.headerRow}>
         <View style={styles.titleWrap}>
-          <MaterialIcons name="forum" size={16} color="#3b82f6" />
-          <Text style={[styles.title, { color: isDark ? '#f4f4f5' : '#09090b' }]}>
+          <MaterialIcons name="forum" size={16} color="#2F6BFF" />
+          <Text style={[styles.title, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
             {t('forumFeed.detailSectionTitle')}
           </Text>
         </View>
@@ -103,10 +103,10 @@ function MediaForumSection({
 
       {loading ? (
         <View style={{ paddingVertical: 14, alignItems: 'center' }}>
-          <ActivityIndicator size="small" color="#3b82f6" />
+          <ActivityIndicator size="small" color="#2F6BFF" />
         </View>
       ) : posts.length === 0 ? (
-        <Text style={{ fontSize: 12.5, color: isDark ? '#71717a' : '#71717a', marginTop: 4 }}>
+        <Text style={{ fontSize: 12.5, color: isDark ? '#7F8796' : '#4F5663', marginTop: 4 }}>
           {t('forumFeed.detailNoThreads')}
         </Text>
       ) : (
@@ -124,20 +124,20 @@ function MediaForumSection({
               style={[
                 styles.previewItem,
                 {
-                  backgroundColor: isDark ? '#16171d' : '#f8fafc',
-                  borderColor: isDark ? '#23242e' : '#e4e4e7',
+                  backgroundColor: isDark ? '#16181F' : '#F7F8FA',
+                  borderColor: 'transparent',
                 },
               ]}>
               <Text
-                style={{ fontSize: 13, fontWeight: '600', color: isDark ? '#e4e4e7' : '#18181b' }}
+                style={{ fontSize: 13, fontWeight: '600', color: isDark ? '#F5F7FA' : '#08090C' }}
                 numberOfLines={2}>
                 {p.title}
               </Text>
               <View style={styles.previewMeta}>
-                <Text style={{ fontSize: 11.5, color: '#71717a' }}>
+                <Text style={{ fontSize: 11.5, color: '#7F8796' }}>
                   @{p.author_username} {'\u00b7'} {formatRelativeTime(p.created_at, language)}
                 </Text>
-                <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#3b82f6' }}>
+                <Text style={{ fontSize: 11.5, fontWeight: '600', color: '#2F6BFF' }}>
                   {formatCompactCount(p.score)} pt {'\u00b7'} {p.comments_count}{' '}
                   {t('comments.title').toLowerCase()}
                 </Text>
@@ -146,10 +146,10 @@ function MediaForumSection({
           ))}
 
           <TouchableOpacity onPress={handleOpenFilteredForum} style={styles.viewAllRow}>
-            <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#3b82f6' }}>
+            <Text style={{ fontSize: 12.5, fontWeight: '600', color: '#2F6BFF' }}>
               {t('forumFeed.detailViewAllBtn', { count: posts.length })}
             </Text>
-            <MaterialIcons name="chevron-right" size={16} color="#3b82f6" />
+            <MaterialIcons name="chevron-right" size={16} color="#2F6BFF" />
           </TouchableOpacity>
         </View>
       )}
@@ -159,10 +159,10 @@ function MediaForumSection({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 11,
-    borderWidth: 1,
-    padding: 13,
-    marginTop: 14,
+    borderRadius: 12,
+    borderWidth: 0,
+    padding: 14,
+    marginTop: 18,
   },
   headerRow: {
     flexDirection: 'row',
@@ -178,30 +178,30 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 14.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   discussBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#3b82f6',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 7,
+    backgroundColor: '#2F6BFF',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
   discussBtnText: {
     color: '#ffffff',
     fontSize: 11.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   previewList: {
     gap: 7,
     marginTop: 10,
   },
   previewItem: {
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
+    padding: 11,
+    borderRadius: 10,
+    borderWidth: 0,
   },
   previewMeta: {
     flexDirection: 'row',

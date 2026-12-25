@@ -40,6 +40,7 @@ type AniDetailEpsList = {
   title: string;
   link: string;
   releaseDate: string;
+  thumbnail?: string;
 };
 interface AniDetail extends FromUrl {
   type: 'animeDetail';

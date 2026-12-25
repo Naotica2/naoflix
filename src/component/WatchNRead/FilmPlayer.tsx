@@ -1,9 +1,7 @@
-import { Dropdown } from '@pirles/react-native-element-dropdown';
 import Icon from '@react-native-vector-icons/fontawesome';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -12,14 +10,13 @@ import {
   useColorScheme,
   View,
 } from 'react-native';
-import { ActivityIndicator, Button, useTheme } from 'react-native-paper';
+import { ActivityIndicator } from 'react-native-paper';
 import { useKeepAwake } from 'expo-keep-awake';
 import { SystemBars } from 'react-native-edge-to-edge';
 import Orientation, { OrientationType } from 'react-native-orientation-locker';
 import SystemNavigationBar from 'react-native-system-navigation-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/core';
-import useGlobalStyles from '../../assets/style';
 import { RootStackNavigator } from '../../types/navigation';
 import { FilmStream, FilmSeason } from '../../types/film';
 import { FilmAPI } from '../../utils/FilmAPI';
@@ -39,6 +36,8 @@ import { useLanguage } from '../../misc/LanguageContext';
 import { WebView } from 'react-native-webview';
 import { TouchableOpacity } from '../misc/TouchableOpacityRNGH';
 import { normalizeMediaKey } from '../../types/forum';
+import cleanSynopsis from '../../utils/cleanSynopsis';
+import { ActionRow } from '../../ui';
 import {
   buildNobarWebViewCommandScript,
   NOBAR_WEBVIEW_BRIDGE_SCRIPT,
@@ -165,31 +164,35 @@ const AD_BLOCK_SCRIPT = `
   })();
 `;
 
-
 function FilmPlayer(props: Props) {
-  const { streams, title, subjectId, detailPath, type, poster, language } = props.route.params;
+  const { title, subjectId, detailPath, type, poster, language } = props.route.params;
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
-  const theme = useTheme();
   const { profile, user } = useAuth();
   const { t } = useLanguage();
-  const globalStyles = useGlobalStyles();
   const styles = useStyles(isDark);
 
-  const isTV = type === 'tv';
+  const isTV =
+    type === 'tv' ||
+    (type as string) === 'TV' ||
+    (type as string) === 'series' ||
+    (type as string) === 'Series' ||
+    (props.route.params.seasons?.length || 0) > 0 ||
+    props.route.params.season !== undefined;
   const initialSeason = props.route.params.season || 1;
   const initialEpisode = props.route.params.episode || 1;
 
   useTimeTracker('movie');
   useKeepAwake();
 
-  const [currentStreams, setCurrentStreams] = useState<FilmStream[]>(
-    props.route.params.streams,
-  );
+  const [currentStreams, setCurrentStreams] = useState<FilmStream[]>(props.route.params.streams);
   const [selectedStream, setSelectedStream] = useState<FilmStream | null>(
     props.route.params.streams[0] || null,
   );
-  const [seasons] = useState<FilmSeason[]>(props.route.params.seasons || []);
+  const [seasons, setSeasons] = useState<FilmSeason[]>(props.route.params.seasons || []);
+  const [description, setDescription] = useState(props.route.params.description || '');
+  const [synopsisLoading, setSynopsisLoading] = useState(!(props.route.params.description || ''));
+  const [showFullSynopsis, setShowFullSynopsis] = useState(false);
 
   const [fullscreen, setFullscreen] = useState(false);
   const [showFullscreenControls, setShowFullscreenControls] = useState(false);
@@ -218,6 +221,40 @@ function FilmPlayer(props: Props) {
       if (hideControlsTimer.current) clearTimeout(hideControlsTimer.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isTV || seasons.length > 0) return;
+    let alive = true;
+    FilmAPI.getSeasonInfo(props.route.params.source || 'lk21', subjectId, detailPath)
+      .then(res => {
+        if (alive && Array.isArray(res)) setSeasons(res);
+      })
+      .catch(() => {})
+      .finally(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [isTV, seasons.length, props.route.params.source, subjectId, detailPath]);
+
+  useEffect(() => {
+    if (description) {
+      setSynopsisLoading(false);
+      return;
+    }
+    let alive = true;
+    setSynopsisLoading(true);
+    FilmAPI.getFilmDetails(props.route.params.source || 'lk21', subjectId, detailPath)
+      .then(res => {
+        if (alive && res?.description) setDescription(res.description);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setSynopsisLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [description, props.route.params.source, subjectId, detailPath]);
 
   const [isLoadingEp, setIsLoadingEp] = useState(false);
   const [season, setSeason] = useState(initialSeason);
@@ -259,11 +296,12 @@ function FilmPlayer(props: Props) {
     closeRoom,
   } = useWatchParty(roomId || null, isHost, watchPartyMetadata);
 
-  usePresenceActivity(t('player.presenceWatching', { title: `${title}${isTV ? ` S${season} E${episode}` : ''}` }));
+  usePresenceActivity(
+    t('player.presenceWatching', { title: `${title}${isTV ? ` S${season} E${episode}` : ''}` }),
+  );
 
   const { addExp } = useLevel();
   const awardedExpRef = useRef(new Set<string>());
-  const historyData = props.route.params.historyData;
   const lastWebViewPlaybackRef = useRef<{
     playerState: 'PLAYING' | 'PAUSED';
     currentTime: number;
@@ -325,16 +363,15 @@ function FilmPlayer(props: Props) {
 
   useEffect(() => {
     if (isNobarGuest && remoteState && webviewRef.current) {
-      webviewRef.current.injectJavaScript(
-        buildNobarWebViewCommandScript(remoteState),
-      );
+      webviewRef.current.injectJavaScript(buildNobarWebViewCommandScript(remoteState));
     }
   }, [isNobarGuest, remoteState]);
 
-  const filmLink = useMemo(() =>
-    isTV
-      ? `film://${subjectId}/${detailPath}?se=${season}&ep=${episode}`
-      : `film://${subjectId}/${detailPath}`,
+  const filmLink = useMemo(
+    () =>
+      isTV
+        ? `film://${subjectId}/${detailPath}?se=${season}&ep=${episode}`
+        : `film://${subjectId}/${detailPath}`,
     [subjectId, detailPath, isTV, season, episode],
   );
 
@@ -355,7 +392,7 @@ function FilmPlayer(props: Props) {
       filmLink,
       false,
       { thumbnailUrl: poster || '', episode: episodeStr } as any,
-      !isTV,
+      true,
     );
 
     if (isNobarGuest) {
@@ -374,34 +411,54 @@ function FilmPlayer(props: Props) {
         requestSync();
       }
     }
-  }, [addExp, episode, isTV, season, subjectId, title, poster, filmLink, isNobarGuest, requestSync]);
+  }, [
+    addExp,
+    episode,
+    isTV,
+    season,
+    subjectId,
+    title,
+    poster,
+    filmLink,
+    isNobarGuest,
+    requestSync,
+  ]);
 
   const insets = useSafeAreaInsets();
   const webviewRef = useRef<any>(null);
 
-  const enterFullscreen = useCallback((landscape?: OrientationType) => {
-    if (landscape === undefined) Orientation.lockToLandscape();
-    else {
-      switch (landscape) {
-        case 'LANDSCAPE-LEFT': Orientation.lockToLandscapeLeft(); break;
-        case 'LANDSCAPE-RIGHT': Orientation.lockToLandscapeRight(); break;
-        default: Orientation.lockToLandscape();
+  const enterFullscreen = useCallback(
+    (landscape?: OrientationType) => {
+      if (fullscreenRef.current) return;
+      fullscreenRef.current = true;
+      if (landscape === undefined) Orientation.lockToLandscape();
+      else {
+        switch (landscape) {
+          case 'LANDSCAPE-LEFT':
+            Orientation.lockToLandscapeLeft();
+            break;
+          case 'LANDSCAPE-RIGHT':
+            Orientation.lockToLandscapeRight();
+            break;
+          default:
+            Orientation.lockToLandscape();
+        }
       }
-    }
-    StatusBar.setHidden(true);
-    SystemBars.setHidden(true);
-    SystemNavigationBar.navigationHide();
-    SystemNavigationBar.stickyImmersive(true);
-    SystemNavigationBar.fullScreen(true);
-    setFullscreen(true);
-    setShowFullscreenControls(true);
-    startAutoHideTimer();
-    try {
-      webviewRef.current?.injectJavaScript("try { var v = document.querySelector('video') || document.querySelector('iframe'); if (v && v.requestFullscreen) v.requestFullscreen(); } catch(e) {} true;");
-    } catch (e) {}
-  }, [startAutoHideTimer]);
+      StatusBar.setHidden(true);
+      SystemBars.setHidden(true);
+      SystemNavigationBar.navigationHide();
+      SystemNavigationBar.stickyImmersive(true);
+      SystemNavigationBar.fullScreen(true);
+      setFullscreen(true);
+      setShowFullscreenControls(true);
+      startAutoHideTimer();
+    },
+    [startAutoHideTimer],
+  );
 
   const exitFullscreen = useCallback(() => {
+    if (!fullscreenRef.current) return;
+    fullscreenRef.current = false;
     cancelAutoHideTimer();
     setShowFullscreenControls(false);
     Orientation.lockToPortrait();
@@ -411,8 +468,10 @@ function FilmPlayer(props: Props) {
     SystemNavigationBar.fullScreen(false);
     setFullscreen(false);
     try {
-      webviewRef.current?.injectJavaScript("try { if (document.exitFullscreen) document.exitFullscreen(); } catch(e) {} true;");
-    } catch (e) {}
+      webviewRef.current?.injectJavaScript(
+        'try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch(e) {} true;',
+      );
+    } catch {}
   }, [cancelAutoHideTimer]);
 
   const orientationDidChange = useCallback(
@@ -437,81 +496,117 @@ function FilmPlayer(props: Props) {
     [enterFullscreen, exitFullscreen],
   );
 
-  useFocusEffect(useCallback(() => {
-    Orientation.addDeviceOrientationListener(orientationDidChange);
-    return () => {
-      Orientation.removeAllListeners();
-      Orientation.lockToPortrait();
-      StatusBar.setHidden(false);
-      SystemBars.setHidden(false);
-      SystemNavigationBar.navigationShow();
-      SystemNavigationBar.fullScreen(false);
-    };
-  }, [orientationDidChange]));
+  useFocusEffect(
+    useCallback(() => {
+      Orientation.addDeviceOrientationListener(orientationDidChange);
+      return () => {
+        Orientation.removeDeviceOrientationListener(orientationDidChange);
+        fullscreenRef.current = false;
+        Orientation.lockToPortrait();
+        StatusBar.setHidden(false);
+        SystemBars.setHidden(false);
+        SystemNavigationBar.navigationShow();
+        SystemNavigationBar.fullScreen(false);
+      };
+    }, [orientationDidChange]),
+  );
 
-  useBackHandler(useCallback(() => {
-    if (fullscreen) { exitFullscreen(); return true; }
-    return false;
-  }, [exitFullscreen, fullscreen]));
+  useBackHandler(
+    useCallback(() => {
+      if (fullscreen) {
+        exitFullscreen();
+        return true;
+      }
+      return false;
+    }, [exitFullscreen, fullscreen]),
+  );
 
-  const serverData = useMemo(() =>
-    currentStreams.map(s => ({
-      label: s.codecName || s.resolutions || t('player.server'),
-      value: s.id,
-    })),
+  const serverData = useMemo(
+    () =>
+      currentStreams.map(s => ({
+        label: s.codecName || s.resolutions || t('player.server'),
+        value: s.id,
+      })),
     [currentStreams, t],
   );
 
-  const handleServerChange = useCallback((serverId: string) => {
-    if (isNobarGuest) return;
-    const stream = currentStreams.find(s => s.id === serverId);
-    if (stream) {
-      setSelectedStream(stream);
-      setWebViewLoading(true);
-      lastWebViewPlaybackRef.current = null;
-      if (isHost && roomId) {
-        broadcastMediaChange(`${season}-${episode}|${stream.url}`);
-        broadcastState('PAUSED', 0);
-      }
-    }
-  }, [isNobarGuest, currentStreams, isHost, roomId, season, episode, broadcastMediaChange, broadcastState]);
-
-  const loadEpisode = useCallback(async (s: number, e: number, fromHostSync = false) => {
-    if (!fromHostSync && isNobarGuest) return;
-    setIsLoadingEp(true);
-    try {
-      const source = props.route.params.source || 'lk21';
-      const newStreams = await FilmAPI.getPlayStreams(source, subjectId, detailPath, s, e);
-      if (newStreams.length > 0) {
-        setCurrentStreams(newStreams);
-        setSelectedStream(newStreams[0]);
-        setSeason(s);
-        setEpisode(e);
+  const handleServerChange = useCallback(
+    (serverId: string) => {
+      if (isNobarGuest) return;
+      const stream = currentStreams.find(s => s.id === serverId);
+      if (stream) {
+        setSelectedStream(stream);
         setWebViewLoading(true);
         lastWebViewPlaybackRef.current = null;
-
-        const epLink = `film://${subjectId}/${detailPath}?se=${s}&ep=${e}`;
-        setHistory(
-          { title, thumbnailUrl: poster || '' } as any,
-          epLink,
-          false,
-          { thumbnailUrl: poster || '', episode: `S${s}E${e}` } as any,
-          !isTV,
-        );
-
         if (isHost && roomId) {
-          broadcastMediaChange(`${s}-${e}|${newStreams[0].url}`);
+          broadcastMediaChange(`${season}-${episode}|${stream.url}`);
           broadcastState('PAUSED', 0);
         }
-      } else {
-        ToastAndroid.show(t('player.episodeUnavailable'), ToastAndroid.SHORT);
       }
-    } catch {
-      ToastAndroid.show(t('player.failedLoadEpisode'), ToastAndroid.SHORT);
-    } finally {
-      setIsLoadingEp(false);
-    }
-  }, [isNobarGuest, props.route.params.source, subjectId, detailPath, title, poster, isHost, roomId, broadcastMediaChange, broadcastState, isTV, t]);
+    },
+    [
+      isNobarGuest,
+      currentStreams,
+      isHost,
+      roomId,
+      season,
+      episode,
+      broadcastMediaChange,
+      broadcastState,
+    ],
+  );
+
+  const loadEpisode = useCallback(
+    async (s: number, e: number, fromHostSync = false) => {
+      if (!fromHostSync && isNobarGuest) return;
+      setIsLoadingEp(true);
+      try {
+        const source = props.route.params.source || 'lk21';
+        const newStreams = await FilmAPI.getPlayStreams(source, subjectId, detailPath, s, e);
+        if (newStreams.length > 0) {
+          setCurrentStreams(newStreams);
+          setSelectedStream(newStreams[0]);
+          setSeason(s);
+          setEpisode(e);
+          setWebViewLoading(true);
+          lastWebViewPlaybackRef.current = null;
+
+          const epLink = `film://${subjectId}/${detailPath}?se=${s}&ep=${e}`;
+          setHistory(
+            { title, thumbnailUrl: poster || '' } as any,
+            epLink,
+            false,
+            { thumbnailUrl: poster || '', episode: `S${s}E${e}` } as any,
+            true,
+          );
+
+          if (isHost && roomId) {
+            broadcastMediaChange(`${s}-${e}|${newStreams[0].url}`);
+            broadcastState('PAUSED', 0);
+          }
+        } else {
+          ToastAndroid.show(t('player.episodeUnavailable'), ToastAndroid.SHORT);
+        }
+      } catch {
+        ToastAndroid.show(t('player.failedLoadEpisode'), ToastAndroid.SHORT);
+      } finally {
+        setIsLoadingEp(false);
+      }
+    },
+    [
+      isNobarGuest,
+      props.route.params.source,
+      subjectId,
+      detailPath,
+      title,
+      poster,
+      isHost,
+      roomId,
+      broadcastMediaChange,
+      broadcastState,
+      t,
+    ],
+  );
 
   // Handle nobar media change from host
   const lastMediaChangeRef = useRef<string | null>(null);
@@ -540,7 +635,16 @@ function FilmPlayer(props: Props) {
         }
       }
     }
-  }, [roomId, mediaChangeLink, isGuest, loadEpisode, season, episode, currentStreams, selectedStream]);
+  }, [
+    roomId,
+    mediaChangeLink,
+    isGuest,
+    loadEpisode,
+    season,
+    episode,
+    currentStreams,
+    selectedStream,
+  ]);
 
   const currentSeasonData = useMemo(() => {
     return seasons.find(s => (s.seasonNumber ?? s.se) === season);
@@ -578,9 +682,9 @@ function FilmPlayer(props: Props) {
     loadEpisode(season, prev);
   }, [isNobarGuest, hasPrevEpisode, isLoadingEp, episode, loadEpisode, season, t]);
 
-  
-  const webViewSource = useMemo(() => ({
-    html: `
+  const webViewSource = useMemo(
+    () => ({
+      html: `
       <!DOCTYPE html>
       <html>
       <head>
@@ -634,8 +738,10 @@ function FilmPlayer(props: Props) {
       </body>
       </html>
     `,
-    baseUrl: selectedStream?.headers?.Referer || 'https://tv13.lk21official.cc/'
-  }), [selectedStream?.url, selectedStream?.headers?.Referer, season, episode]);
+      baseUrl: selectedStream?.headers?.Referer || 'https://tv13.lk21official.cc/',
+    }),
+    [selectedStream?.url, selectedStream?.headers?.Referer, season, episode],
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
@@ -665,13 +771,13 @@ function FilmPlayer(props: Props) {
               <Icon name="arrow-left" size={18} color="#FFFFFF" />
             </TouchableOpacity>
             <View style={{ flex: 1, marginLeft: 8, marginRight: 12 }}>
-              <Text
-                style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700' }}
-                numberOfLines={1}>
+              <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '600' }} numberOfLines={1}>
                 {title}
               </Text>
-              <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '500' }} numberOfLines={1}>
-                {isTV ? `${t('player.season')} ${season} • ${t('common.episode')} ${episode}` : t('player.fullMovie')}
+              <Text style={{ color: '#A7AEBB', fontSize: 11, fontWeight: '500' }} numberOfLines={1}>
+                {isTV
+                  ? `${t('player.season')} ${season} • ${t('common.episode')} ${episode}`
+                  : t('player.fullMovie')}
               </Text>
             </View>
           </View>
@@ -684,7 +790,7 @@ function FilmPlayer(props: Props) {
             <WebView
               ref={webviewRef}
               source={webViewSource}
-              onMessage={(event) => {
+              onMessage={event => {
                 try {
                   const data = JSON.parse(event.nativeEvent.data);
                   if (data.type === 'FULLSCREEN_ENTER') {
@@ -791,13 +897,19 @@ function FilmPlayer(props: Props) {
               style={{ flex: 1, backgroundColor: '#000' }}
               onLoad={handleWebViewLoad}
               onLoadStart={() => setWebViewLoading(true)}
-              onShouldStartLoadWithRequest={(request) => {
+              onShouldStartLoadWithRequest={request => {
                 const url = request.url.toLowerCase();
                 const mainUrl = selectedStream?.url.toLowerCase() || '';
-                const baseRefUrl = (selectedStream?.headers?.Referer || 'https://tv13.lk21official.cc/').toLowerCase();
+                const baseRefUrl = (
+                  selectedStream?.headers?.Referer || 'https://tv13.lk21official.cc/'
+                ).toLowerCase();
 
                 // Block non-web URLs (intent://, market://, etc.) to prevent Android logo error screen
-                if (!url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('about:')) {
+                if (
+                  !url.startsWith('http://') &&
+                  !url.startsWith('https://') &&
+                  !url.startsWith('about:')
+                ) {
                   return false;
                 }
 
@@ -806,28 +918,54 @@ function FilmPlayer(props: Props) {
                 const normalizedBaseUrl = baseRefUrl.replace(/\/$/, '');
 
                 // Always allow the main stream URL, our synthetic WebView baseUrl, and about:blank
-                if (url === mainUrl || normalizedUrl === normalizedMainUrl || normalizedUrl === normalizedBaseUrl || url === 'about:blank') {
+                if (
+                  url === mainUrl ||
+                  normalizedUrl === normalizedMainUrl ||
+                  normalizedUrl === normalizedBaseUrl ||
+                  url === 'about:blank'
+                ) {
                   return true;
                 }
 
                 // Allow known player/CDN domains
                 const ALLOWED_DOMAINS = [
-                  'playcdn.de', 'videonode.de', 'emturbovid.com', 'abyssplayer.com', 'abyss.to',
-                  'iamcdn.net', 'mfw09.org', 'byse', 'gn1r5n.org', 'p2p-cdn', 'hlsjs', 'jwplayer',
-                  'cloudflare', 'cdn-cgi',
+                  'playcdn.de',
+                  'videonode.de',
+                  'emturbovid.com',
+                  'abyssplayer.com',
+                  'abyss.to',
+                  'iamcdn.net',
+                  'mfw09.org',
+                  'byse',
+                  'gn1r5n.org',
+                  'p2p-cdn',
+                  'hlsjs',
+                  'jwplayer',
+                  'cloudflare',
+                  'cdn-cgi',
                 ];
                 if (ALLOWED_DOMAINS.some(d => url.includes(d))) return true;
 
                 // Block redirects to LK21 website
-                if (request.isTopFrame !== false && (url.includes('lk21') || url.includes('nontondrama'))) {
+                if (
+                  request.isTopFrame !== false &&
+                  (url.includes('lk21') || url.includes('nontondrama'))
+                ) {
                   return false;
                 }
 
                 // Block known ad / popup domains globally
-                if (url.includes('yellowishgather') || url.includes('gather.com') ||
-                    url.includes('shopee') || url.includes('tokopedia') ||
-                    url.includes('lazada') || url.includes('bet') || url.includes('slot') ||
-                    url.includes('redirect') || url.includes('popunder')) {
+                if (
+                  url.includes('yellowishgather') ||
+                  url.includes('gather.com') ||
+                  url.includes('shopee') ||
+                  url.includes('tokopedia') ||
+                  url.includes('lazada') ||
+                  url.includes('bet') ||
+                  url.includes('slot') ||
+                  url.includes('redirect') ||
+                  url.includes('popunder')
+                ) {
                   return false;
                 }
 
@@ -838,9 +976,21 @@ function FilmPlayer(props: Props) {
                   // If it's an iframe navigation (not XHR/fetch, but actual frame navigation)
                   // We only allow known domains to prevent ads from hijacking the iframe
                   const ALLOWED_IFRAME_DOMAINS = [
-                    'playcdn.de', 'videonode.de', 'emturbovid.com', 'abyssplayer.com', 'abyss.to',
-                    'iamcdn.net', 'mfw09.org', 'byse', 'gn1r5n.org', 'p2p-cdn', 'hlsjs', 'jwplayer',
-                    'cloudflare', 'cdn-cgi', 'google.com/recaptcha',
+                    'playcdn.de',
+                    'videonode.de',
+                    'emturbovid.com',
+                    'abyssplayer.com',
+                    'abyss.to',
+                    'iamcdn.net',
+                    'mfw09.org',
+                    'byse',
+                    'gn1r5n.org',
+                    'p2p-cdn',
+                    'hlsjs',
+                    'jwplayer',
+                    'cloudflare',
+                    'cdn-cgi',
+                    'google.com/recaptcha',
                   ];
 
                   // Allow if it is in the whitelist
@@ -852,9 +1002,21 @@ function FilmPlayer(props: Props) {
               }}
             />
             {webViewLoading && (
-              <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.7)' }}>
-                <ActivityIndicator size="large" color="#3b82f6" />
-                <Text style={{ color: '#fff', marginTop: 10, fontSize: 13 }}>{t('player.loadingStream')}</Text>
+              <View
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  backgroundColor: 'rgba(0,0,0,0.7)',
+                }}>
+                <ActivityIndicator size="large" color="#2F6BFF" />
+                <Text style={{ color: '#fff', marginTop: 10, fontSize: 13 }}>
+                  {t('player.loadingStream')}
+                </Text>
               </View>
             )}
 
@@ -883,7 +1045,13 @@ function FilmPlayer(props: Props) {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                   }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 12 }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      flex: 1,
+                      marginRight: 12,
+                    }}>
                     <TouchableOpacity
                       onPress={exitFullscreen}
                       style={{
@@ -900,11 +1068,14 @@ function FilmPlayer(props: Props) {
                     <View style={{ flex: 1 }}>
                       <Text
                         numberOfLines={1}
-                        style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>
+                        style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '600' }}>
                         {title}
                       </Text>
-                      <Text style={{ color: '#9CA3AF', fontSize: 11, fontWeight: '500', marginTop: 1 }}>
-                        {isTV ? `${t('player.season')} ${season} • ${t('common.episode')} ${episode}` : t('player.fullMovie')}
+                      <Text
+                        style={{ color: '#A7AEBB', fontSize: 11, fontWeight: '500', marginTop: 1 }}>
+                        {isTV
+                          ? `${t('player.season')} ${season} • ${t('common.episode')} ${episode}`
+                          : t('player.fullMovie')}
                       </Text>
                     </View>
                   </View>
@@ -917,14 +1088,24 @@ function FilmPlayer(props: Props) {
                         style={{
                           flexDirection: 'row',
                           alignItems: 'center',
-                          backgroundColor: hasPrevEpisode && !isLoadingEp ? 'rgba(255, 255, 255, 0.18)' : 'rgba(255, 255, 255, 0.06)',
+                          backgroundColor:
+                            hasPrevEpisode && !isLoadingEp
+                              ? 'rgba(255, 255, 255, 0.18)'
+                              : 'rgba(255, 255, 255, 0.06)',
                           paddingHorizontal: 12,
                           paddingVertical: 6,
                           borderRadius: 8,
                           opacity: hasPrevEpisode && !isLoadingEp ? 1 : 0.5,
                         }}>
-                        <Icon name="backward" size={11} color="#FFFFFF" style={{ marginRight: 6 }} />
-                        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>{t('player.prev')}</Text>
+                        <Icon
+                          name="backward"
+                          size={11}
+                          color="#FFFFFF"
+                          style={{ marginRight: 6 }}
+                        />
+                        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>
+                          {t('player.prev')}
+                        </Text>
                       </TouchableOpacity>
 
                       <TouchableOpacity
@@ -933,13 +1114,24 @@ function FilmPlayer(props: Props) {
                         style={{
                           flexDirection: 'row',
                           alignItems: 'center',
-                          backgroundColor: hasNextEpisode && !isLoadingEp ? 'rgba(59, 130, 246, 0.85)' : 'rgba(255, 255, 255, 0.06)',
+                          backgroundColor:
+                            hasNextEpisode && !isLoadingEp
+                              ? 'rgba(47, 107, 255, 0.85)'
+                              : 'rgba(255, 255, 255, 0.06)',
                           paddingHorizontal: 12,
                           paddingVertical: 6,
                           borderRadius: 8,
                           opacity: hasNextEpisode && !isLoadingEp ? 1 : 0.5,
                         }}>
-                        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '600', marginRight: 6 }}>{t('player.next')}</Text>
+                        <Text
+                          style={{
+                            color: '#FFFFFF',
+                            fontSize: 12,
+                            fontWeight: '600',
+                            marginRight: 6,
+                          }}>
+                          {t('player.next')}
+                        </Text>
                         <Icon name="forward" size={11} color="#FFFFFF" />
                       </TouchableOpacity>
                     </View>
@@ -947,30 +1139,13 @@ function FilmPlayer(props: Props) {
                 </View>
               </View>
             )}
-
-            {!fullscreen && (
-              <TouchableOpacity
-                onPress={() => enterFullscreen()}
-                style={{
-                  position: 'absolute',
-                  top: 10,
-                  right: 10,
-                  width: 32,
-                  height: 32,
-                  borderRadius: 16,
-                  backgroundColor: 'rgba(0, 0, 0, 0.6)',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  zIndex: 10,
-                }}>
-                <Icon name="arrows-alt" size={13} color="#FFFFFF" />
-              </TouchableOpacity>
-            )}
           </View>
         ) : (
           <View style={{ flex: 1, zIndex: 1, justifyContent: 'center', alignItems: 'center' }}>
             <Icon name="exclamation-circle" color="#ff5252" size={48} />
-            <Text style={{ color: '#fff', marginTop: 10, fontSize: 15 }}>{t('player.videoUnavailable')}</Text>
+            <Text style={{ color: '#fff', marginTop: 10, fontSize: 15 }}>
+              {t('player.videoUnavailable')}
+            </Text>
           </View>
         )}
       </View>
@@ -979,7 +1154,7 @@ function FilmPlayer(props: Props) {
         (roomId && (isGuest || nobarPortraitTab === 'chat') ? (
           <KeyboardAvoidingView
             behavior="padding"
-            style={{ flex: 1, backgroundColor: isDark ? '#0f0f0f' : '#fafafa' }}>
+            style={{ flex: 1, backgroundColor: isDark ? '#050608' : '#F7F8FA' }}>
             {isHost && (
               <View style={styles.nobarTabBar}>
                 <TouchableOpacity
@@ -993,7 +1168,7 @@ function FilmPlayer(props: Props) {
                 <TouchableOpacity
                   onPress={() => setNobarPortraitTab('controls')}
                   style={styles.nobarTabBtn}>
-                  <Icon name="sliders" size={13} color={isDark ? '#9CA3AF' : '#4B5563'} />
+                  <Icon name="sliders" size={13} color={isDark ? '#A7AEBB' : '#4F5663'} />
                   <Text style={styles.nobarTabText}>{t('nobar.tabControls')}</Text>
                 </TouchableOpacity>
               </View>
@@ -1011,13 +1186,13 @@ function FilmPlayer(props: Props) {
             />
           </KeyboardAvoidingView>
         ) : (
-          <View style={{ flex: 1, backgroundColor: isDark ? '#0f0f0f' : '#fafafa' }}>
+          <View style={{ flex: 1, backgroundColor: isDark ? '#050608' : '#F7F8FA' }}>
             {roomId && isHost && (
               <View style={styles.nobarTabBar}>
                 <TouchableOpacity
                   onPress={() => setNobarPortraitTab('chat')}
                   style={styles.nobarTabBtn}>
-                  <Icon name="comments" size={13} color={isDark ? '#9CA3AF' : '#4B5563'} />
+                  <Icon name="comments" size={13} color={isDark ? '#A7AEBB' : '#4F5663'} />
                   <Text style={styles.nobarTabText}>{t('nobar.tabChat')}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -1030,208 +1205,348 @@ function FilmPlayer(props: Props) {
                 </TouchableOpacity>
               </View>
             )}
-            <KeyboardAwareScrollView bottomOffset={80} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
+            <KeyboardAwareScrollView
+              bottomOffset={80}
+              style={{ flex: 1 }}
+              contentContainerStyle={{ flexGrow: 1 }}>
               <View style={{ flex: 1 }}>
-              <View style={styles.headerSection}>
-                <Text style={styles.mainTitle} numberOfLines={2}>
-                  {title}
-                </Text>
-                <Text style={styles.epSubhead}>
-                  {isTV ? `${t('player.season')} ${season} • ${t('common.episode')} ${episode}` : t('player.fullMovie')}
-                </Text>
-                <View style={styles.metaBadgeRow}>
-                  <View style={styles.typeBadge}>
-                    <Text style={styles.typeBadgeText}>{(isTV ? t('player.tvSeriesBadge') : t('player.movieBadge')).toUpperCase()}</Text>
-                  </View>
-                  {language && (
-                    <View style={styles.langBadge}>
-                      <Text style={styles.langBadgeText}>{language}</Text>
-                    </View>
-                  )}
-                  {selectedStream && (
-                    <View style={styles.serverBadge}>
-                      <Text style={styles.serverBadgeText}>
-                        {(selectedStream.codecName || selectedStream.resolutions || 'HD').toUpperCase()}
+                <View style={styles.headerSection}>
+                  <Text style={styles.mainTitle} numberOfLines={2}>
+                    {title}
+                  </Text>
+                  <Text style={styles.epSubhead}>
+                    {isTV
+                      ? `${t('player.season')} ${season} • ${t('common.episode')} ${episode}`
+                      : t('player.fullMovie')}
+                  </Text>
+                  <View style={styles.metaBadgeRow}>
+                    <View style={styles.typeBadge}>
+                      <Text style={styles.typeBadgeText}>
+                        {(isTV ? t('player.tvSeriesBadge') : t('player.movieBadge')).toUpperCase()}
                       </Text>
                     </View>
-                  )}
-                </View>
-              </View>
-
-              <View style={styles.actionBar}>
-                <TouchableOpacity style={styles.actionItem} onPress={() => enterFullscreen()}>
-                  <View style={styles.actionIconWrap}>
-                    <Icon name="arrows-alt" size={16} color={isDark ? '#fff' : '#111827'} />
-                  </View>
-                  <Text style={styles.actionLabel}>{t('player.fullscreen')}</Text>
-                </TouchableOpacity>
-
-                {!isGuest && (
-                  <TouchableOpacity
-                    style={styles.actionItem}
-                    onPress={async () => {
-                      if (roomId) {
-                        setInviteVisible(true);
-                        return;
-                      }
-                      if (!profile || !user) {
-                        ToastAndroid.show(t('auth.loginRequiredNobar'), ToastAndroid.SHORT);
-                        return;
-                      }
-
-                      const newRoomId = Math.random().toString(36).substring(2, 10).toUpperCase();
-                      setRoomId(newRoomId);
-                      const pauseCmd = {
-                        playerState: 'PAUSED' as const,
-                        currentTime: lastWebViewPlaybackRef.current?.currentTime || 0,
-                        timestamp: Date.now(),
-                      };
-                      lastWebViewPlaybackRef.current = pauseCmd;
-                      webviewRef.current?.injectJavaScript(
-                        buildNobarWebViewCommandScript(pauseCmd),
-                      );
-                      setNobarPortraitTab('chat');
-                      setInviteVisible(true);
-                    }}>
-                    <View style={[styles.actionIconWrap, roomId ? { backgroundColor: 'rgba(99, 102, 241, 0.2)' } : undefined]}>
-                      <Icon name="users" size={16} color={roomId ? '#6366f1' : (isDark ? '#fff' : '#111827')} />
-                    </View>
-                    <Text style={[styles.actionLabel, roomId ? { color: '#6366f1', fontWeight: '700' } : undefined]}>
-                      {roomId ? `Room ${roomId}` : t('player.nobar')}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-
-                {detailPath ? (
-                  <TouchableOpacity
-                    style={styles.actionItem}
-                    onPress={() => {
-                      (props.navigation as any).push('FilmDetail', {
-                        item: {
-                          id: subjectId,
-                          title,
-                          poster,
-                          type: type || 'movie',
-                          detailPath,
-                        },
-                      });
-                    }}>
-                    <View style={styles.actionIconWrap}>
-                      <Icon name="info-circle" size={16} color={isDark ? '#fff' : '#111827'} />
-                    </View>
-                    <Text style={styles.actionLabel}>{t('player.detail')}</Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-
-              {currentStreams.length > 1 && (
-                <View style={styles.serverStrip}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Icon name="server" size={13} color={isDark ? '#9ca3af' : '#6b7280'} />
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: isDark ? '#d1d5db' : '#374151' }}>{t('player.server')}</Text>
-                  </View>
-                  <View style={{ minWidth: 150 }}>
-                    <Dropdown
-                      data={serverData}
-                      labelField="label"
-                      valueField="value"
-                      value={selectedStream?.id}
-                      onChange={(item) => handleServerChange(item.value)}
-                      style={styles.dropdownStyle}
-                      selectedTextStyle={{ color: isDark ? '#fff' : '#000', fontSize: 12, fontWeight: '600' }}
-                      placeholderStyle={{ color: isDark ? '#888' : '#666', fontSize: 12 }}
-                      itemTextStyle={{ color: isDark ? '#fff' : '#000', fontSize: 13 }}
-                      containerStyle={styles.dropdownContainerStyle}
-                      activeColor={isDark ? '#333' : '#e0e0e0'}
-                    />
+                    {language && (
+                      <View style={styles.langBadge}>
+                        <Text style={styles.langBadgeText}>{language}</Text>
+                      </View>
+                    )}
+                    {selectedStream && (
+                      <View style={styles.serverBadge}>
+                        <Text style={styles.serverBadgeText}>
+                          {(
+                            selectedStream.codecName ||
+                            selectedStream.resolutions ||
+                            'HD'
+                          ).toUpperCase()}
+                        </Text>
+                      </View>
+                    )}
                   </View>
                 </View>
-              )}
 
-              {isTV && seasons && seasons.length > 0 && (
-                <View style={styles.tvSection}>
-                  <Text style={styles.tvSectionTitle}>{t('player.season')}</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                    {seasons.map(s => {
-                      const active = season === s.se;
-                      return (
-                        <Button
-                          key={s.se}
-                          mode={active ? 'contained' : 'outlined'}
-                          compact
-                          style={{ borderRadius: 8 }}
-                          buttonColor={active ? '#3b82f6' : undefined}
-                          onPress={() => loadEpisode(s.se ?? 1, 1)}>
-                          {t('player.season')} {s.se}
-                        </Button>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              )}
+                <ActionRow
+                  actions={[
+                    {
+                      key: 'fullscreen',
+                      icon: 'fullscreen',
+                      label: t('player.fullscreen'),
+                      active: fullscreen,
+                      onPress: () => enterFullscreen(),
+                    },
+                    ...(!isGuest
+                      ? [
+                          {
+                            key: 'nobar',
+                            icon: 'account-group-outline',
+                            label: roomId ? `Room ${roomId}` : t('player.nobar'),
+                            active: Boolean(roomId),
+                            onPress: async () => {
+                              if (roomId) {
+                                setInviteVisible(true);
+                                return;
+                              }
+                              if (!profile || !user) {
+                                ToastAndroid.show(t('auth.loginRequiredNobar'), ToastAndroid.SHORT);
+                                return;
+                              }
+                              const newRoomId = Math.random()
+                                .toString(36)
+                                .substring(2, 10)
+                                .toUpperCase();
+                              setRoomId(newRoomId);
+                              const pauseCmd = {
+                                playerState: 'PAUSED' as const,
+                                currentTime: lastWebViewPlaybackRef.current?.currentTime || 0,
+                                timestamp: Date.now(),
+                              };
+                              lastWebViewPlaybackRef.current = pauseCmd;
+                              webviewRef.current?.injectJavaScript(
+                                buildNobarWebViewCommandScript(pauseCmd),
+                              );
+                              setNobarPortraitTab('chat');
+                              setInviteVisible(true);
+                            },
+                          },
+                        ]
+                      : []),
+                    ...(detailPath
+                      ? [
+                          {
+                            key: 'detail',
+                            icon: 'information-outline',
+                            label: t('player.detail'),
+                            onPress: () =>
+                              (props.navigation as any).push('FilmDetail', {
+                                data: {
+                                  id: subjectId,
+                                  title,
+                                  poster: poster || '',
+                                  type: isTV ? 'TV' : 'Movie',
+                                  detailPath,
+                                  source: 'lk21',
+                                },
+                              }),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
 
-              {isTV && (
-                <View style={styles.tvSection}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <Text style={styles.tvSectionTitle}>{t('common.episode')}</Text>
-                    <View style={{ flexDirection: 'row', gap: 6 }}>
-                      <Button
-                        mode="contained-tonal"
-                        onPress={goPrevEp}
-                        disabled={episode <= 1 || isLoadingEp}
-                        style={{ borderRadius: 8 }}
-                        icon="arrow-left"
-                        compact>
-                        {t('player.prev')}
-                      </Button>
-                      <Button
-                        mode="contained-tonal"
-                        onPress={goNextEp}
-                        disabled={isLoadingEp}
-                        style={{ borderRadius: 8 }}
-                        contentStyle={{ flexDirection: 'row-reverse' }}
-                        icon="arrow-right"
-                        compact>
-                        {t('player.next')}
-                      </Button>
+                {currentStreams.length > 1 && (
+                  <View style={styles.serverStrip}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Icon name="server" size={13} color={isDark ? '#A7AEBB' : '#4F5663'} />
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: '600',
+                          color: isDark ? '#A7AEBB' : '#4F5663',
+                        }}>
+                        {t('player.server')}
+                      </Text>
                     </View>
-                  </View>
-
-                  {seasons && seasons.length > 0 && (
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-                      {Array.from({ length: seasons.find(s => s.se === season)?.maxEp || 0 }, (_, i) => i + 1).map(ep => {
-                        const active = episode === ep;
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      style={{ flex: 1, marginLeft: 10 }}
+                      contentContainerStyle={{ gap: 7, alignItems: 'center' }}>
+                      {serverData.map(item => {
+                        const active = selectedStream?.id === item.value;
                         return (
-                          <Button
-                            key={ep}
-                            mode={active ? 'contained' : 'outlined'}
-                            compact
-                            style={{ borderRadius: 8, minWidth: 48 }}
-                            buttonColor={active ? '#3b82f6' : undefined}
-                            onPress={() => loadEpisode(season, ep)}>
-                            {ep}
-                          </Button>
+                          <TouchableOpacity
+                            key={item.value}
+                            onPress={() => handleServerChange(item.value)}
+                            style={[
+                              styles.serverChip,
+                              {
+                                backgroundColor: active
+                                  ? '#2F6BFF'
+                                  : isDark
+                                    ? '#16181F'
+                                    : '#F1F3F7',
+                                borderColor: active ? '#2F6BFF' : isDark ? '#262A34' : '#E2E6EE',
+                              },
+                            ]}>
+                            <Text
+                              style={[
+                                styles.serverChipText,
+                                { color: active ? '#FFFFFF' : isDark ? '#A7AEBB' : '#4F5663' },
+                              ]}>
+                              {item.label}
+                            </Text>
+                          </TouchableOpacity>
                         );
                       })}
                     </ScrollView>
-                  )}
+                  </View>
+                )}
 
-                  {isLoadingEp && (
-                    <ActivityIndicator size="small" color="#3b82f6" style={{ marginTop: 8 }} />
+                <View style={styles.synopsisCard}>
+                  <Text style={styles.synopsisTitle}>{t('detail.synopsis')}</Text>
+                  {synopsisLoading ? (
+                    <ActivityIndicator
+                      size="small"
+                      color="#2F6BFF"
+                      style={{ alignSelf: 'flex-start', marginTop: 8 }}
+                    />
+                  ) : (
+                    <>
+                      <Text
+                        style={styles.synopsisText}
+                        numberOfLines={showFullSynopsis ? undefined : 4}>
+                        {description ? cleanSynopsis(description) : '—'}
+                      </Text>
+                      {description && cleanSynopsis(description).length > 150 ? (
+                        <TouchableOpacity
+                          onPress={() => setShowFullSynopsis(v => !v)}
+                          style={{ marginTop: 6, alignSelf: 'flex-start' }}>
+                          <Text style={styles.synopsisMore}>
+                            {showFullSynopsis ? t('detail.showLess') : t('detail.showMore')}
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </>
                   )}
                 </View>
-              )}
 
-              <View style={{ marginVertical: 8 }}>
-                <CommentSection
-                  contentId={detailPath}
-                  contentType={'movie'}
-                />
+                {isTV && (
+                  <View style={styles.playlistCard}>
+                    {seasons && seasons.length > 0 && (
+                      <>
+                        <View style={styles.playlistHeaderRow}>
+                          <Text style={styles.playlistTitle}>{t('player.season')}</Text>
+                          <View style={styles.epCurrentPill}>
+                            <Text style={styles.epCurrentPillText}>
+                              {t('player.season')} {season}
+                            </Text>
+                          </View>
+                        </View>
+                        <ScrollView
+                          horizontal
+                          showsHorizontalScrollIndicator={false}
+                          contentContainerStyle={styles.chipRow}>
+                          {seasons.map(s => {
+                            const active = season === s.se;
+                            return (
+                              <TouchableOpacity
+                                key={s.se}
+                                onPress={() => loadEpisode(s.se ?? 1, 1)}
+                                style={[
+                                  styles.seasonChip,
+                                  {
+                                    backgroundColor: active
+                                      ? '#2F6BFF'
+                                      : isDark
+                                        ? '#16181F'
+                                        : '#F1F3F7',
+                                    borderColor: active
+                                      ? '#2F6BFF'
+                                      : isDark
+                                        ? '#262A34'
+                                        : '#E2E6EE',
+                                  },
+                                ]}>
+                                <Text
+                                  style={[
+                                    styles.seasonChipText,
+                                    { color: active ? '#FFFFFF' : isDark ? '#A7AEBB' : '#4F5663' },
+                                  ]}>
+                                  {t('player.season')} {s.se}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </ScrollView>
+                      </>
+                    )}
+
+                    <View
+                      style={[
+                        styles.playlistHeaderRow,
+                        seasons && seasons.length > 0 ? { marginTop: 14 } : null,
+                      ]}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Text style={styles.playlistTitle}>{t('common.episode')}</Text>
+                        <View style={styles.epCurrentPill}>
+                          <Text style={styles.epCurrentPillText}>
+                            {episode}
+                            {seasons?.find(s => s.se === season)?.maxEp
+                              ? ` / ${seasons.find(s => s.se === season)?.maxEp}`
+                              : ''}
+                          </Text>
+                        </View>
+                      </View>
+                      <View style={{ flexDirection: 'row', gap: 8 }}>
+                        <TouchableOpacity
+                          onPress={goPrevEp}
+                          disabled={episode <= 1 || isLoadingEp}
+                          style={[
+                            styles.epNavSquare,
+                            {
+                              backgroundColor: isDark ? '#16181F' : '#F1F3F7',
+                              borderColor: isDark ? '#262A34' : '#E2E6EE',
+                            },
+                            (episode <= 1 || isLoadingEp) && { opacity: 0.35 },
+                          ]}>
+                          <Icon
+                            name="chevron-left"
+                            size={11}
+                            color={isDark ? '#F5F7FA' : '#08090C'}
+                          />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={goNextEp}
+                          disabled={isLoadingEp}
+                          style={[
+                            styles.epNavSquare,
+                            {
+                              backgroundColor: isDark ? '#16181F' : '#F1F3F7',
+                              borderColor: isDark ? '#262A34' : '#E2E6EE',
+                            },
+                            isLoadingEp && { opacity: 0.35 },
+                          ]}>
+                          <Icon
+                            name="chevron-right"
+                            size={11}
+                            color={isDark ? '#F5F7FA' : '#08090C'}
+                          />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+
+                    {seasons && seasons.length > 0 ? (
+                      <View style={styles.epGrid}>
+                        {Array.from(
+                          {
+                            length:
+                              seasons.find(s => s.se === season)?.maxEp ||
+                              Math.max(0, ...(seasons.find(s => s.se === season)?.episodes || [])),
+                          },
+                          (_, i) => i + 1,
+                        ).map(ep => {
+                          const active = episode === ep;
+                          return (
+                            <TouchableOpacity
+                              key={ep}
+                              onPress={() => loadEpisode(season, ep)}
+                              disabled={isLoadingEp}
+                              style={[
+                                styles.epChip,
+                                {
+                                  backgroundColor: active
+                                    ? '#2F6BFF'
+                                    : isDark
+                                      ? '#16181F'
+                                      : '#F1F3F7',
+                                  borderColor: active ? '#2F6BFF' : isDark ? '#262A34' : '#E2E6EE',
+                                },
+                              ]}>
+                              <Text
+                                style={[
+                                  styles.epChipText,
+                                  { color: active ? '#FFFFFF' : isDark ? '#A7AEBB' : '#4F5663' },
+                                ]}>
+                                {ep}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    ) : null}
+
+                    {isLoadingEp && (
+                      <ActivityIndicator size="small" color="#2F6BFF" style={{ marginTop: 10 }} />
+                    )}
+                  </View>
+                )}
+
+                <View style={{ marginVertical: 8 }}>
+                  <CommentSection contentId={detailPath} contentType={'movie'} />
+                </View>
               </View>
-            </View>
-          </KeyboardAwareScrollView>
-        </View>
-      ))}
+            </KeyboardAwareScrollView>
+          </View>
+        ))}
 
       {fullscreen && roomId && (
         <NobarChatSection
@@ -1287,178 +1602,318 @@ function FilmPlayer(props: Props) {
   );
 }
 
-const useStyles = (isDark: boolean) => useMemo(() => StyleSheet.create({
-  fullscreen: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 9999,
-    elevation: 9999,
-    width: '100%',
-    height: '100%',
-    backgroundColor: '#000',
-  },
-  notFullscreen: {
-    width: '100%',
-    aspectRatio: 16 / 9,
-    backgroundColor: '#000',
-  },
-  headerSection: {
-    paddingHorizontal: 16,
-    paddingTop: 14,
-    paddingBottom: 6,
-  },
-  mainTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-    color: isDark ? '#FFFFFF' : '#111827',
-    marginBottom: 4,
-  },
-  epSubhead: {
-    fontSize: 13,
-    color: isDark ? '#9CA3AF' : '#4B5563',
-    marginBottom: 8,
-    fontWeight: '500',
-  },
-  metaBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginBottom: 8,
-  },
-  typeBadge: {
-    backgroundColor: 'rgba(59, 130, 246, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  typeBadgeText: {
-    color: '#3B82F6',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  langBadge: {
-    backgroundColor: isDark ? '#262626' : '#E5E7EB',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  langBadgeText: {
-    color: isDark ? '#D1D5DB' : '#374151',
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  serverBadge: {
-    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  serverBadgeText: {
-    color: '#10B981',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  actionBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    backgroundColor: isDark ? '#171717' : '#F3F4F6',
-    marginHorizontal: 16,
-    marginTop: 6,
-    marginBottom: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    borderRadius: 14,
-  },
-  actionItem: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingVertical: 4,
-  },
-  actionIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: isDark ? '#262626' : '#E5E7EB',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  actionLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: isDark ? '#D1D5DB' : '#374151',
-    textAlign: 'center',
-  },
-  serverStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: isDark ? '#1F1F1F' : '#F3F4F6',
-    marginHorizontal: 16,
-    marginBottom: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 10,
-  },
-  dropdownStyle: {
-    backgroundColor: isDark ? '#2B2B2B' : '#FFFFFF',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: isDark ? '#404040' : '#E0E0E0',
-  },
-  dropdownContainerStyle: {
-    width: 160,
-    borderRadius: 8,
-    backgroundColor: isDark ? '#2B2B2B' : '#FFFFFF',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: isDark ? '#404040' : '#E0E0E0',
-    elevation: 5,
-  },
-  tvSection: {
-    paddingHorizontal: 16,
-    marginBottom: 12,
-  },
-  tvSectionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    marginBottom: 6,
-    color: isDark ? '#FFFFFF' : '#111827',
-  },
-  nobarTabBar: {
-    flexDirection: 'row',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 8,
-    backgroundColor: isDark ? '#141416' : '#f3f4f6',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: isDark ? '#27272a' : '#e5e7eb',
-  },
-  nobarTabBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    borderRadius: 10,
-    backgroundColor: isDark ? '#1f1f23' : '#e5e7eb',
-  },
-  nobarTabBtnActive: {
-    backgroundColor: '#6366f1',
-  },
-  nobarTabText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: isDark ? '#9CA3AF' : '#4B5563',
-  },
-  nobarTabTextActive: {
-    color: '#FFFFFF',
-  },
-}), [isDark]);
+const useStyles = (isDark: boolean) =>
+  useMemo(
+    () =>
+      StyleSheet.create({
+        fullscreen: {
+          ...StyleSheet.absoluteFillObject,
+          zIndex: 9999,
+          elevation: 9999,
+          width: '100%',
+          height: '100%',
+          backgroundColor: '#000',
+        },
+        notFullscreen: {
+          width: '100%',
+          aspectRatio: 16 / 9,
+          backgroundColor: '#000',
+        },
+        headerSection: {
+          paddingHorizontal: 16,
+          paddingTop: 14,
+          paddingBottom: 6,
+        },
+        headerCard: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          marginHorizontal: 16,
+          marginTop: 12,
+          marginBottom: 4,
+          padding: 10,
+          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: isDark ? '#22252E' : '#E2E6EE',
+          borderRadius: 14,
+        },
+        headerPoster: {
+          width: 54,
+          height: 78,
+          borderRadius: 8,
+          backgroundColor: isDark ? '#1F222B' : '#E9ECF2',
+          overflow: 'hidden',
+        },
+        headerInfo: {
+          flex: 1,
+          marginLeft: 12,
+          minWidth: 0,
+        },
+        mainTitle: {
+          fontSize: 19,
+          fontWeight: '800',
+          letterSpacing: -0.3,
+          color: isDark ? '#F5F7FA' : '#08090C',
+          marginBottom: 4,
+        },
+        epSubhead: {
+          fontSize: 13,
+          color: isDark ? '#A7AEBB' : '#4F5663',
+          marginBottom: 8,
+          fontWeight: '500',
+        },
+        metaBadgeRow: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: 6,
+          marginBottom: 8,
+        },
+        typeBadge: {
+          backgroundColor: 'rgba(47, 107, 255, 0.15)',
+          paddingHorizontal: 8,
+          paddingVertical: 3,
+          borderRadius: 6,
+        },
+        typeBadgeText: {
+          color: '#2F6BFF',
+          fontSize: 11,
+          fontWeight: '600',
+        },
+        langBadge: {
+          backgroundColor: isDark ? '#22252E' : '#DEE2E8',
+          paddingHorizontal: 8,
+          paddingVertical: 3,
+          borderRadius: 6,
+        },
+        langBadgeText: {
+          color: isDark ? '#A7AEBB' : '#4F5663',
+          fontSize: 11,
+          fontWeight: '600',
+        },
+        serverBadge: {
+          backgroundColor: 'rgba(16, 185, 129, 0.15)',
+          paddingHorizontal: 8,
+          paddingVertical: 3,
+          borderRadius: 6,
+        },
+        serverBadgeText: {
+          color: '#10B981',
+          fontSize: 11,
+          fontWeight: '600',
+        },
+        actionBar: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-around',
+          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+          marginHorizontal: 16,
+          marginTop: 6,
+          marginBottom: 12,
+          paddingVertical: 10,
+          paddingHorizontal: 6,
+          borderRadius: 14,
+        },
+        actionItem: {
+          alignItems: 'center',
+          justifyContent: 'center',
+          flex: 1,
+          paddingVertical: 4,
+        },
+        actionIconWrap: {
+          width: 38,
+          height: 38,
+          borderRadius: 19,
+          backgroundColor: isDark ? '#22252E' : '#DEE2E8',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: 4,
+        },
+        actionLabel: {
+          fontSize: 11,
+          fontWeight: '600',
+          color: isDark ? '#A7AEBB' : '#4F5663',
+          textAlign: 'center',
+        },
+        serverStrip: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+          marginHorizontal: 16,
+          marginBottom: 12,
+          paddingHorizontal: 12,
+          paddingVertical: 9,
+          borderRadius: 12,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: isDark ? '#22252E' : '#E2E6EE',
+        },
+        serverChip: {
+          paddingHorizontal: 11,
+          paddingVertical: 6,
+          borderRadius: 999,
+          borderWidth: 1,
+        },
+        serverChipText: {
+          fontSize: 12,
+          fontWeight: '700',
+        },
+        dropdownStyle: {
+          backgroundColor: isDark ? '#22252E' : '#FFFFFF',
+          paddingHorizontal: 10,
+          paddingVertical: 6,
+          borderRadius: 8,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: isDark ? '#22252E' : '#EEF0F4',
+        },
+        dropdownContainerStyle: {
+          width: 160,
+          borderRadius: 8,
+          backgroundColor: isDark ? '#22252E' : '#FFFFFF',
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: isDark ? '#22252E' : '#EEF0F4',
+          elevation: 5,
+        },
+        tvSection: {
+          paddingHorizontal: 16,
+          marginBottom: 12,
+        },
+        playlistCard: {
+          marginHorizontal: 16,
+          marginBottom: 12,
+          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: isDark ? '#22252E' : '#E2E6EE',
+          borderRadius: 14,
+          padding: 12,
+        },
+        synopsisCard: {
+          marginHorizontal: 16,
+          marginBottom: 12,
+          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: isDark ? '#22252E' : '#E2E6EE',
+          borderRadius: 14,
+          padding: 14,
+        },
+        synopsisTitle: {
+          fontSize: 13,
+          fontWeight: '700',
+          letterSpacing: 0.2,
+          color: isDark ? '#F5F7FA' : '#08090C',
+          marginBottom: 6,
+        },
+        synopsisText: {
+          fontSize: 13.5,
+          lineHeight: 20,
+          color: isDark ? '#A7AEBB' : '#4F5663',
+        },
+        synopsisMore: {
+          fontSize: 12,
+          fontWeight: '700',
+          color: '#7FB0FF',
+        },
+        epGrid: {
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: 8,
+        },
+        playlistHeaderRow: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: 10,
+        },
+        playlistTitle: {
+          fontSize: 13,
+          fontWeight: '700',
+          letterSpacing: 0.2,
+          color: isDark ? '#F5F7FA' : '#08090C',
+        },
+        epCurrentPill: {
+          paddingHorizontal: 7,
+          paddingVertical: 2,
+          borderRadius: 999,
+          backgroundColor: isDark ? 'rgba(47,107,255,0.16)' : 'rgba(47,107,255,0.10)',
+        },
+        epCurrentPillText: {
+          fontSize: 10.5,
+          fontWeight: '700',
+          color: '#7FB0FF',
+          fontVariant: ['tabular-nums'],
+        },
+        chipRow: {
+          gap: 8,
+          paddingRight: 4,
+        },
+        seasonChip: {
+          paddingHorizontal: 13,
+          paddingVertical: 7,
+          borderRadius: 999,
+          borderWidth: 1,
+        },
+        seasonChipText: {
+          fontSize: 12,
+          fontWeight: '700',
+        },
+        epChip: {
+          width: 42,
+          height: 38,
+          borderRadius: 10,
+          borderWidth: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+        epChipText: {
+          fontSize: 13,
+          fontWeight: '700',
+          fontVariant: ['tabular-nums'],
+        },
+        epNavSquare: {
+          width: 34,
+          height: 34,
+          borderRadius: 10,
+          borderWidth: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+        tvSectionTitle: {
+          fontSize: 14,
+          fontWeight: '600',
+          marginBottom: 6,
+          color: isDark ? '#F5F7FA' : '#08090C',
+        },
+        nobarTabBar: {
+          flexDirection: 'row',
+          paddingHorizontal: 12,
+          paddingVertical: 8,
+          gap: 8,
+          backgroundColor: isDark ? '#050608' : '#F7F8FA',
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: isDark ? '#22252E' : '#DEE2E8',
+        },
+        nobarTabBtn: {
+          flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 6,
+          paddingVertical: 8,
+          borderRadius: 10,
+          backgroundColor: isDark ? '#22252E' : '#DEE2E8',
+        },
+        nobarTabBtnActive: {
+          backgroundColor: '#2F6BFF',
+        },
+        nobarTabText: {
+          fontSize: 12.5,
+          fontWeight: '600',
+          color: isDark ? '#A7AEBB' : '#4F5663',
+        },
+        nobarTabTextActive: {
+          color: '#FFFFFF',
+        },
+      }),
+    [isDark],
+  );
 
 export default memo(FilmPlayer);

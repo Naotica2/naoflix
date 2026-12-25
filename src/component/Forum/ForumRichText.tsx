@@ -39,12 +39,12 @@ function ForumRichText({ text, isDark, style, numberOfLines }: Props) {
               style={{
                 backgroundColor: isShown
                   ? isDark
-                    ? '#27272a'
-                    : '#e4e4e7'
+                    ? '#22252E'
+                    : '#DEE2E8'
                   : isDark
-                    ? '#3f3f46'
+                    ? '#22252E'
                     : '#27272a',
-                color: isShown ? (isDark ? '#e4e4e7' : '#18181b') : 'transparent',
+                color: isShown ? (isDark ? '#F5F7FA' : '#08090C') : 'transparent',
                 borderRadius: 4,
               }}>
               {isShown ? ` ${seg.text} ` : ` ${seg.text.replace(/\S/g, '\u2588')} `}
@@ -58,7 +58,7 @@ function ForumRichText({ text, isDark, style, numberOfLines }: Props) {
               key={idx}
               onPress={() => openUrl(seg.text)}
               style={{
-                color: '#3b82f6',
+                color: '#2F6BFF',
                 textDecorationLine: 'underline',
               }}>
               {seg.text}

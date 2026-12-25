@@ -1,4 +1,3 @@
-
 import { getCurrentLanguage } from '../misc/LanguageContext';
 import { DatabaseManager } from './DatabaseManager';
 
@@ -73,12 +72,12 @@ const LEVEL_COLORS: [number, string][] = [
   [300, '#FFD700'], // Gold
   [150, '#FF7043'], // Deep Orange
   [100, '#EC407A'], // Pink
-  [75,  '#AB47BC'], // Purple
-  [50,  '#5C6BC0'], // Indigo
-  [30,  '#29B6F6'], // Light Blue
-  [20,  '#26A69A'], // Teal
-  [10,  '#66BB6A'], // Green
-  [0,   '#78909C'], // Blue Gray (default)
+  [75, '#AB47BC'], // Purple
+  [50, '#5C6BC0'], // Indigo
+  [30, '#29B6F6'], // Light Blue
+  [20, '#26A69A'], // Teal
+  [10, '#66BB6A'], // Green
+  [0, '#78909C'], // Blue Gray (default)
 ];
 
 export function getLevelColor(level: number): string {

@@ -4,6 +4,7 @@ import { FlashList } from '@shopify/flash-list';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Pressable,
   InteractionManager,
   Keyboard,
   ScrollView,
@@ -15,7 +16,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../config/supabaseClient';
 import { useLanguage } from '../../misc/LanguageContext';
 import { NewAnimeList, SearchAnimeList } from '../../types/anime';
@@ -52,6 +53,16 @@ import {
 import ForumImage from '../Forum/ForumImage';
 import GenreBentoCard, { GenreOptionItem } from '../misc/GenreBentoCard';
 import ImageLoading from '../misc/ImageLoading';
+import {
+  AppBar,
+  Button,
+  Chip,
+  EmptyState,
+  PosterCard,
+  SearchField,
+  SegmentedControl,
+  useTheme,
+} from '../../ui';
 
 type ContentType = 'anime' | 'film' | 'manga' | 'akun';
 
@@ -64,13 +75,13 @@ interface SelectedGenreState {
 
 const ANIME_QUICK_SEARCHES = ['One Piece', 'Naruto', 'Frieren', 'Solo Leveling', 'Jujutsu Kaisen'];
 const FILM_QUICK_DISCOVER: { label: string; icon: string; query: string }[] = [
-  { label: 'Box Office', icon: 'star', query: 'Box Office' },
-  { label: 'TV Series', icon: 'live-tv', query: 'TV Series' },
-  { label: 'Action', icon: 'local-fire-department', query: 'Action' },
-  { label: 'Horror', icon: 'dark-mode', query: 'Horror' },
-  { label: 'Drama', icon: 'theater-comedy', query: 'Drama' },
-  { label: 'Sci-Fi', icon: 'rocket-launch', query: 'Sci-Fi' },
-  { label: 'Thriller', icon: 'warning', query: 'Thriller' },
+  { label: 'Box Office', icon: 'star-outline', query: 'Box Office' },
+  { label: 'TV Series', icon: 'television-classic', query: 'TV Series' },
+  { label: 'Action', icon: 'fire', query: 'Action' },
+  { label: 'Horror', icon: 'weather-night', query: 'Horror' },
+  { label: 'Drama', icon: 'drama-masks', query: 'Drama' },
+  { label: 'Sci-Fi', icon: 'rocket-launch-outline', query: 'Sci-Fi' },
+  { label: 'Thriller', icon: 'alert-outline', query: 'Thriller' },
 ];
 const COMIC_QUICK_SEARCHES = ['Solo Leveling', 'Lookism', 'Omniscient Reader', 'Magic Emperor'];
 
@@ -104,186 +115,6 @@ function persistRecentSearches(list: string[]) {
 // Memoized Result Cards
 // ============================================================================
 
-const BrowseAnimeCard = memo(function BrowseAnimeCard({
-  item,
-  isDark,
-  navigation,
-  isGridItem,
-}: {
-  item: SearchAnimeList;
-  isDark: boolean;
-  navigation: any;
-  isGridItem?: boolean;
-}) {
-  const { t } = useLanguage();
-  const statusLower = (item.status || '').toLowerCase();
-  const isCompleted = statusLower.includes('complete') || statusLower.includes('tamat');
-
-  const onPress = useCallback(() => {
-    navigation.dispatch(
-      StackActions.push('FromUrl', {
-        title: item.title,
-        link: item.animeUrl,
-        type: 'anime',
-        thumbnailUrl: item.thumbnailUrl,
-      }),
-    );
-  }, [item.animeUrl, item.thumbnailUrl, item.title, navigation]);
-
-  return (
-    <TouchableOpacity
-      activeOpacity={0.78}
-      style={[
-        styles.resultCard,
-        isGridItem && styles.resultCardGrid,
-        {
-          backgroundColor: isDark ? '#141418' : '#ffffff',
-          borderColor: isDark ? '#24242b' : '#e2e8f0',
-        },
-      ]}
-      onPress={onPress}>
-      <ImageLoading
-        source={{ uri: item.thumbnailUrl }}
-        fallbackSearchTitle={item.title}
-        style={styles.cardImage}
-        resizeMode="cover"
-      />
-      <View style={styles.cardContent}>
-        <Text
-          style={[styles.cardTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}
-          numberOfLines={2}>
-          {item.title}
-        </Text>
-        <View style={styles.badgeRow}>
-          {item.status ? (
-            <View
-              style={[
-                styles.tagBadge,
-                {
-                  backgroundColor: isCompleted
-                    ? isDark
-                      ? '#132a21'
-                      : '#dcfce7'
-                    : isDark
-                    ? '#172554'
-                    : '#dbeafe',
-                },
-              ]}>
-              <Text
-                style={[
-                  styles.tagBadgeText,
-                  {
-                    color: isCompleted
-                      ? isDark
-                        ? '#34d399'
-                        : '#166534'
-                      : isDark
-                      ? '#60a5fa'
-                      : '#1d4ed8',
-                  },
-                ]}>
-                {item.status}
-              </Text>
-            </View>
-          ) : null}
-          {item.rating && item.rating !== 'N/A' ? (
-            <View style={[styles.tagBadge, { backgroundColor: isDark ? '#2a2211' : '#fef3c7' }]}>
-              <Text style={[styles.tagBadgeText, { color: isDark ? '#fbbf24' : '#b45309' }]}>
-                {t('browse.scoreBadge', { score: item.rating })}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-        {item.genres && item.genres.length > 0 ? (
-          <Text
-            style={[styles.cardSub, { color: isDark ? '#94a3b8' : '#64748b' }]}
-            numberOfLines={1}>
-            {item.genres.slice(0, 3).join(' • ')}
-          </Text>
-        ) : null}
-      </View>
-    </TouchableOpacity>
-  );
-});
-
-const BrowseGenreMediaCard = memo(function BrowseGenreMediaCard({
-  item,
-  type,
-  isDark,
-  navigation,
-  isGridItem,
-}: {
-  item: NewAnimeList | LatestComicsRelease;
-  type: 'anime' | 'comics';
-  isDark: boolean;
-  navigation: any;
-  isGridItem?: boolean;
-}) {
-  const isAnime = type === 'anime';
-  const animeItem = item as NewAnimeList;
-  const comicItem = item as LatestComicsRelease;
-  const targetLink = isAnime ? animeItem.streamingLink : comicItem.detailUrl;
-  const badgeText = isAnime ? animeItem.episode : comicItem.latestChapter || comicItem.type;
-  const metaRight = isAnime ? animeItem.releaseDate : comicItem.type;
-
-  const onPress = useCallback(() => {
-    navigation.dispatch(
-      StackActions.push('FromUrl', {
-        title: item.title,
-        link: targetLink,
-        type,
-        thumbnailUrl: item.thumbnailUrl,
-      }),
-    );
-  }, [item.thumbnailUrl, item.title, navigation, targetLink, type]);
-
-  return (
-    <TouchableOpacity
-      activeOpacity={0.78}
-      style={[
-        styles.resultCard,
-        isGridItem && styles.resultCardGrid,
-        {
-          backgroundColor: isDark ? '#141418' : '#ffffff',
-          borderColor: isDark ? '#24242b' : '#e2e8f0',
-        },
-      ]}
-      onPress={onPress}>
-      <ImageLoading
-        source={{ uri: item.thumbnailUrl }}
-        fallbackSearchTitle={item.title}
-        style={styles.cardImage}
-        resizeMode="cover"
-      />
-      <View style={styles.cardContent}>
-        <Text
-          style={[styles.cardTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}
-          numberOfLines={2}>
-          {item.title}
-        </Text>
-        <View style={styles.badgeRow}>
-          {badgeText ? (
-            <View
-              style={[
-                styles.tagBadge,
-                { backgroundColor: isDark ? '#172554' : '#dbeafe' },
-              ]}>
-              <Text style={[styles.tagBadgeText, { color: isDark ? '#60a5fa' : '#1d4ed8' }]}>
-                {badgeText}
-              </Text>
-            </View>
-          ) : null}
-          {metaRight ? (
-            <Text style={[styles.metaText, { color: isDark ? '#94a3b8' : '#64748b' }]} numberOfLines={1}>
-              {metaRight}
-            </Text>
-          ) : null}
-        </View>
-      </View>
-    </TouchableOpacity>
-  );
-});
-
 const BrowseFilmCard = memo(function BrowseFilmCard({
   item,
   isDark,
@@ -309,8 +140,8 @@ const BrowseFilmCard = memo(function BrowseFilmCard({
       style={[
         styles.resultCard,
         {
-          backgroundColor: isDark ? '#141418' : '#ffffff',
-          borderColor: isDark ? '#24242b' : '#e2e8f0',
+          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+          borderColor: isDark ? '#22252E' : '#DEE2E8',
         },
         styleOverride,
       ]}
@@ -318,7 +149,7 @@ const BrowseFilmCard = memo(function BrowseFilmCard({
       <ImageLoading source={{ uri: posterUrl }} style={styles.cardImage} resizeMode="cover" />
       <View style={styles.cardContent}>
         <Text
-          style={[styles.cardTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}
+          style={[styles.cardTitle, { color: isDark ? '#F5F7FA' : '#08090C' }]}
           numberOfLines={2}>
           {item.title}
         </Text>
@@ -332,121 +163,47 @@ const BrowseFilmCard = memo(function BrowseFilmCard({
                     ? '#2e1c0c'
                     : '#ffedd5'
                   : isDark
-                  ? '#142036'
-                  : '#dbeafe',
+                    ? '#142036'
+                    : '#EEF0F4',
               },
             ]}>
             <Text
               style={[
                 styles.tagBadgeText,
                 {
-                  color: isTV
-                    ? isDark
-                      ? '#fb923c'
-                      : '#c2410c'
-                    : isDark
-                    ? '#60a5fa'
-                    : '#1d4ed8',
+                  color: isTV ? (isDark ? '#fb923c' : '#c2410c') : isDark ? '#60a5fa' : '#1d4ed8',
                 },
               ]}>
               {isTV ? t('browse.tvSeriesTag') : t('browse.filmTag')}
             </Text>
           </View>
           {item.quality ? (
-            <View style={[styles.tagBadge, { backgroundColor: isDark ? '#1f1f26' : '#f1f5f9' }]}>
-              <Text style={[styles.tagBadgeText, { color: isDark ? '#cbd5e1' : '#334155' }]}>
+            <View style={[styles.tagBadge, { backgroundColor: isDark ? '#1f1f26' : '#EEF0F4' }]}>
+              <Text style={[styles.tagBadgeText, { color: isDark ? '#A7AEBB' : '#4F5663' }]}>
                 {item.quality}
               </Text>
             </View>
           ) : null}
           {item.imdbRatingValue || item.rating ? (
-            <View style={[styles.tagBadge, { backgroundColor: isDark ? '#2a2211' : '#fef3c7' }]}>
-              <Text style={[styles.tagBadgeText, { color: isDark ? '#fbbf24' : '#b45309' }]}>
+            <View style={[styles.tagBadge, { backgroundColor: isDark ? '#0E1014' : '#EEF0F4' }]}>
+              <Text style={[styles.tagBadgeText, { color: isDark ? '#7FB0FF' : '#1D4ED8' }]}>
                 ★ {item.imdbRatingValue || item.rating}
               </Text>
             </View>
           ) : null}
           {item.year || item.releaseDate ? (
-            <Text style={[styles.metaText, { color: isDark ? '#94a3b8' : '#64748b' }]}>
+            <Text style={[styles.metaText, { color: isDark ? '#A7AEBB' : '#4F5663' }]}>
               {item.year || item.releaseDate}
             </Text>
           ) : null}
         </View>
         {item.description ? (
           <Text
-            style={[styles.cardSub, { color: isDark ? '#94a3b8' : '#64748b', marginTop: 4 }]}
+            style={[styles.cardSub, { color: isDark ? '#A7AEBB' : '#4F5663', marginTop: 4 }]}
             numberOfLines={2}>
             {item.description}
           </Text>
         ) : null}
-      </View>
-    </TouchableOpacity>
-  );
-});
-
-const BrowseMangaCard = memo(function BrowseMangaCard({
-  item,
-  isDark,
-  navigation,
-  isGridItem,
-}: {
-  item: ComicsSearch;
-  isDark: boolean;
-  navigation: any;
-  isGridItem?: boolean;
-}) {
-  const { t } = useLanguage();
-  const onPress = useCallback(() => {
-    navigation.dispatch(
-      StackActions.push('FromUrl', {
-        title: item.title,
-        link: item.detailUrl,
-        type: 'comics',
-        thumbnailUrl: item.thumbnailUrl,
-      }),
-    );
-  }, [item.detailUrl, item.thumbnailUrl, item.title, navigation]);
-
-  return (
-    <TouchableOpacity
-      activeOpacity={0.78}
-      style={[
-        styles.resultCard,
-        isGridItem && styles.resultCardGrid,
-        {
-          backgroundColor: isDark ? '#141418' : '#ffffff',
-          borderColor: isDark ? '#24242b' : '#e2e8f0',
-        },
-      ]}
-      onPress={onPress}>
-      <ImageLoading source={{ uri: item.thumbnailUrl }} style={styles.cardImage} resizeMode="cover" />
-      <View style={styles.cardContent}>
-        <Text
-          style={[styles.cardTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}
-          numberOfLines={2}>
-          {item.title}
-        </Text>
-        <View style={styles.badgeRow}>
-          {item.type ? (
-            <View style={[styles.tagBadge, { backgroundColor: isDark ? '#1e1b33' : '#ede9fe' }]}>
-              <Text style={[styles.tagBadgeText, { color: isDark ? '#a78bfa' : '#6d28d9' }]}>
-                {item.type}
-              </Text>
-            </View>
-          ) : null}
-          {item.latestChapter ? (
-            <View style={[styles.tagBadge, { backgroundColor: isDark ? '#132a21' : '#dcfce7' }]}>
-              <Text style={[styles.tagBadgeText, { color: isDark ? '#34d399' : '#15803d' }]}>
-                {item.latestChapter}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-        <Text
-          style={[styles.cardSub, { color: isDark ? '#94a3b8' : '#64748b', marginTop: 4 }]}
-          numberOfLines={1}>
-          {t('browse.sourceLabel', { source: item.source || t('lists.comicTag') })}
-        </Text>
       </View>
     </TouchableOpacity>
   );
@@ -474,16 +231,12 @@ const BrowseAccountCard = memo(function BrowseAccountCard({
         styles.accountCard,
         isGridItem && styles.resultCardGrid,
         {
-          backgroundColor: isDark ? '#141418' : '#ffffff',
-          borderColor: isDark ? '#24242b' : '#e2e8f0',
+          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+          borderColor: isDark ? '#22252E' : '#DEE2E8',
         },
       ]}
       onPress={onPress}>
-      <View
-        style={[
-          styles.accountAvatar,
-          { backgroundColor: isDark ? '#22222a' : '#e2e8f0' },
-        ]}>
+      <View style={[styles.accountAvatar, { backgroundColor: isDark ? '#22222a' : '#DEE2E8' }]}>
         {item.avatar_url ? (
           <ForumImage
             uri={item.avatar_url}
@@ -491,33 +244,33 @@ const BrowseAccountCard = memo(function BrowseAccountCard({
             style={styles.accountAvatarImg}
           />
         ) : (
-          <Text style={{ fontSize: 18, fontWeight: '700', color: isDark ? '#f4f4f6' : '#18181b' }}>
+          <Text style={{ fontSize: 18, fontWeight: '600', color: isDark ? '#F5F7FA' : '#08090C' }}>
             {(item.display_name || item.username || '?').charAt(0).toUpperCase()}
           </Text>
         )}
       </View>
       <View style={styles.accountInfo}>
         <Text
-          style={[styles.accountName, { color: isDark ? '#f4f4f6' : '#0f172a' }]}
+          style={[styles.accountName, { color: isDark ? '#F5F7FA' : '#08090C' }]}
           numberOfLines={1}>
           {item.display_name || item.username}
         </Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 }}>
-          <Text style={{ color: isDark ? '#94a3b8' : '#64748b', fontSize: 12.5 }}>
+          <Text style={{ color: isDark ? '#A7AEBB' : '#4F5663', fontSize: 12.5 }}>
             @{item.username}
           </Text>
           <View
             style={[
               styles.tagBadge,
-              { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.14)' : '#eff6ff' },
+              { backgroundColor: isDark ? 'rgba(47, 107, 255, 0.14)' : '#E7EDFF' },
             ]}>
-            <Text style={{ color: getLevelColor(item.level), fontSize: 10.5, fontWeight: '700' }}>
+            <Text style={{ color: getLevelColor(item.level), fontSize: 10.5, fontWeight: '600' }}>
               Lv. {item.level || 1}
             </Text>
           </View>
         </View>
       </View>
-      <MaterialIcon name="chevron-right" size={20} color={isDark ? '#52525b' : '#94a3b8'} />
+      <MaterialIcon name="chevron-right" size={20} color={isDark ? '#7F8796' : '#6B7280'} />
     </TouchableOpacity>
   );
 });
@@ -529,9 +282,9 @@ const LightweightSkeletonList = memo(function LightweightSkeletonList({
   isDark: boolean;
   numColumns: number;
 }) {
-  const bgCard = isDark ? '#141418' : '#ffffff';
-  const borderCard = isDark ? '#24242b' : '#e2e8f0';
-  const blockColor = isDark ? '#23232c' : '#e2e8f0';
+  const bgCard = isDark ? '#0E1014' : '#FFFFFF';
+  const borderCard = isDark ? '#22252E' : '#DEE2E8';
+  const blockColor = isDark ? '#23232c' : '#DEE2E8';
 
   return (
     <View style={[styles.skeletonWrap, numColumns > 1 && styles.skeletonGridWrap]}>
@@ -545,9 +298,15 @@ const LightweightSkeletonList = memo(function LightweightSkeletonList({
           ]}>
           <View style={[styles.cardImage, { backgroundColor: blockColor }]} />
           <View style={[styles.cardContent, { gap: 8 }]}>
-            <View style={{ height: 14, width: '85%', borderRadius: 6, backgroundColor: blockColor }} />
-            <View style={{ height: 14, width: '55%', borderRadius: 6, backgroundColor: blockColor }} />
-            <View style={{ height: 18, width: '42%', borderRadius: 5, backgroundColor: blockColor }} />
+            <View
+              style={{ height: 14, width: '85%', borderRadius: 6, backgroundColor: blockColor }}
+            />
+            <View
+              style={{ height: 14, width: '55%', borderRadius: 6, backgroundColor: blockColor }}
+            />
+            <View
+              style={{ height: 18, width: '42%', borderRadius: 5, backgroundColor: blockColor }}
+            />
           </View>
         </View>
       ))}
@@ -561,6 +320,7 @@ const LightweightSkeletonList = memo(function LightweightSkeletonList({
 
 function BrowsePage({ navigation }: { navigation: any }) {
   const isDark = useColorScheme() === 'dark';
+  const { colors } = useTheme();
   const route = useRoute<any>();
   const { t } = useLanguage();
   const insets = useSafeAreaInsets();
@@ -607,7 +367,8 @@ function BrowsePage({ navigation }: { navigation: any }) {
   const genreCols = windowWidth >= 840 ? 4 : windowWidth >= 540 ? 3 : 2;
   const genreGap = 10;
   const genreCardWidth = Math.floor((usableWidth - genreGap * (genreCols - 1)) / genreCols);
-  const resultCols = windowWidth >= 640 ? 2 : 1;
+  // Always render results as a poster grid (streaming-catalog feel).
+  const resultCols = windowWidth >= 900 ? 4 : windowWidth >= 600 ? 3 : 2;
 
   // Initial load of lightweight metadata (no heavy Film scraping unless Film tab visited!)
   useEffect(() => {
@@ -700,10 +461,10 @@ function BrowsePage({ navigation }: { navigation: any }) {
         type === 'anime'
           ? activeAnimeSource
           : type === 'manga'
-          ? activeComicSource
-          : type === 'film'
-          ? 'lk21'
-          : 'supabase';
+            ? activeComicSource
+            : type === 'film'
+              ? 'lk21'
+              : 'supabase';
       const cacheKey = `${type}::${srcKey}::${trimmed.toLowerCase()}`;
       const cached = browseSearchCache.get(cacheKey);
       if (cached) {
@@ -849,7 +610,8 @@ function BrowsePage({ navigation }: { navigation: any }) {
             setGenrePage(pageToLoad);
           }
           setGenreHasMore(hasMore);
-        } catch {} finally {
+        } catch {
+        } finally {
           if (!signal.aborted) setGenreLoadingMore(false);
         }
       }
@@ -1029,37 +791,69 @@ function BrowsePage({ navigation }: { navigation: any }) {
 
   const renderResultItem = useCallback(
     ({ item }: { item: any }) => {
-      const isGrid = resultCols > 1;
-      if (selectedGenre) {
-        return (
-          <BrowseGenreMediaCard
-            item={item}
-            type={selectedGenre.tab === 'manga' ? 'comics' : 'anime'}
-            isDark={isDark}
-            navigation={navigation}
-            isGridItem={isGrid}
+      // Users (akun tab) are people, not media → keep the horizontal row.
+      if (activeTab === 'akun') {
+        return <BrowseAccountCard item={item} isDark={isDark} navigation={navigation} />;
+      }
+
+      // Poster grid — the streaming-catalog repeated unit.
+      const usable = Math.min(windowWidth, contentMaxWidth) - horizontalPad * 2;
+      const gridWidth = Math.floor((usable - 12 * (resultCols - 1)) / resultCols);
+      const type = selectedGenre ? (selectedGenre.tab === 'manga' ? 'comics' : 'anime') : activeTab;
+
+      const title: string = item.title || item.name || '';
+      const imageUrl: string = item.thumbnailUrl || item.poster || item.cover || item.img || '';
+      let subtitle: string | undefined;
+      let onPress: () => void;
+
+      if (type === 'film') {
+        subtitle = [item.year, item.type].filter(Boolean).join(' · ') || undefined;
+        onPress = () => navigation.dispatch(StackActions.push('FilmDetail', { data: item }));
+      } else if (type === 'comics' || type === 'manga') {
+        subtitle = item.latestChapter || undefined;
+        onPress = () =>
+          navigation.dispatch(
+            StackActions.push('ComicsDetail', {
+              data: { ...item },
+              link: item.detailUrl || item.link || '',
+            }),
+          );
+      } else {
+        subtitle =
+          item.rating && item.rating !== 'N/A' ? `★ ${item.rating}` : item.status || undefined;
+        onPress = () =>
+          navigation.dispatch(
+            StackActions.push('FromUrl', {
+              title: item.title,
+              link: item.animeUrl || item.link || '',
+              type: 'anime',
+              thumbnailUrl: item.thumbnailUrl,
+            }),
+          );
+      }
+
+      return (
+        <View style={{ width: gridWidth + 12, marginBottom: 14 }}>
+          <PosterCard
+            width={gridWidth}
+            title={title}
+            imageUrl={imageUrl}
+            meta={subtitle}
+            onPress={onPress}
           />
-        );
-      }
-      if (activeTab === 'anime') {
-        return <BrowseAnimeCard item={item} isDark={isDark} navigation={navigation} isGridItem={isGrid} />;
-      }
-      if (activeTab === 'film') {
-        return (
-          <BrowseFilmCard
-            item={item}
-            isDark={isDark}
-            navigation={navigation}
-            styleOverride={isGrid ? styles.resultCardGrid : undefined}
-          />
-        );
-      }
-      if (activeTab === 'manga') {
-        return <BrowseMangaCard item={item} isDark={isDark} navigation={navigation} isGridItem={isGrid} />;
-      }
-      return <BrowseAccountCard item={item} isDark={isDark} navigation={navigation} isGridItem={isGrid} />;
+        </View>
+      );
     },
-    [activeTab, isDark, navigation, resultCols, selectedGenre],
+    [
+      activeTab,
+      isDark,
+      navigation,
+      resultCols,
+      selectedGenre,
+      windowWidth,
+      horizontalPad,
+      contentMaxWidth,
+    ],
   );
 
   const keyExtractor = useCallback((item: any, index: number) => {
@@ -1080,13 +874,21 @@ function BrowsePage({ navigation }: { navigation: any }) {
     if (activeTab === 'film') return filmResults;
     if (activeTab === 'manga') return mangaResults;
     return accountResults;
-  }, [accountResults, animeResults, filmResults, genreItems, mangaResults, selectedGenre, activeTab]);
+  }, [
+    accountResults,
+    animeResults,
+    filmResults,
+    genreItems,
+    mangaResults,
+    selectedGenre,
+    activeTab,
+  ]);
 
   const tabs = useMemo<{ key: ContentType; label: string; icon: string }[]>(
     () => [
-      { key: 'anime', label: t('search.categoryAnime'), icon: 'live-tv' },
+      { key: 'anime', label: t('search.categoryAnime'), icon: 'television-classic' },
       { key: 'film', label: t('search.categoryFilms'), icon: 'movie' },
-      { key: 'manga', label: t('search.categoryComics'), icon: 'menu-book' },
+      { key: 'manga', label: t('search.categoryComics'), icon: 'book-open-page-variant-outline' },
       { key: 'akun', label: t('browse.tabAccounts'), icon: 'group' },
     ],
     [t],
@@ -1116,38 +918,15 @@ function BrowsePage({ navigation }: { navigation: any }) {
 
   const emptyComponent = useMemo(
     () => (
-      <View style={styles.centerContainer}>
-        <View
-          style={[
-            styles.emptyIconCircle,
-            { backgroundColor: isDark ? '#18181f' : '#eef2ff' },
-          ]}>
-          <MaterialIcon name="search-off" size={30} color={isDark ? '#64748b' : '#3b82f6'} />
-        </View>
-        <Text style={[styles.emptyTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}>
-          {t('search.noResults')}
-        </Text>
-        <Text style={[styles.emptySubtitle, { color: isDark ? '#94a3b8' : '#64748b' }]}>
-          {t('search.noResultsDesc')}
-        </Text>
-        {activeTab !== 'akun' && (
-          <TouchableOpacity
-            onPress={openSourceManager}
-            activeOpacity={0.78}
-            style={[
-              styles.emptySwitchBtn,
-              {
-                backgroundColor: isDark ? '#1e293b' : '#eff6ff',
-                borderColor: isDark ? '#334155' : '#bfdbfe',
-              },
-            ]}>
-            <MaterialIcon name="swap-horiz" size={16} color="#3b82f6" />
-            <Text style={styles.emptySwitchBtnText}>{t('browse.switchSource')}</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+      <EmptyState
+        icon="magnify-close"
+        title={t('search.noResults')}
+        message={t('search.noResultsDesc')}
+        actionLabel={activeTab !== 'akun' ? t('browse.switchSource') : undefined}
+        onAction={activeTab !== 'akun' ? openSourceManager : undefined}
+      />
     ),
-    [activeTab, isDark, openSourceManager, t],
+    [activeTab, openSourceManager, t],
   );
 
   const feedHeaderBanner = useMemo(() => {
@@ -1157,19 +936,19 @@ function BrowsePage({ navigation }: { navigation: any }) {
         style={[
           styles.feedBanner,
           {
-            backgroundColor: isDark ? '#141418' : '#ffffff',
-            borderColor: isDark ? '#24242b' : '#e2e8f0',
+            backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+            borderColor: isDark ? '#22252E' : '#DEE2E8',
           },
         ]}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text
-            style={[styles.feedBannerTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}
+            style={[styles.feedBannerTitle, { color: isDark ? '#F5F7FA' : '#08090C' }]}
             numberOfLines={1}>
             {selectedGenre
               ? t('browse.genreResultHeader', { genre: selectedGenre.genre.name })
               : `"${searchText.trim()}"`}
           </Text>
-          <Text style={[styles.feedBannerSub, { color: isDark ? '#94a3b8' : '#64748b' }]}>
+          <Text style={[styles.feedBannerSub, { color: isDark ? '#A7AEBB' : '#4F5663' }]}>
             {t('search.resultsForCount', {
               count: activeFeedData.length,
               query: selectedGenre ? selectedGenre.genre.name : searchText.trim(),
@@ -1184,21 +963,18 @@ function BrowsePage({ navigation }: { navigation: any }) {
               activeOpacity={0.75}
               style={[
                 styles.bannerActionPill,
-                { backgroundColor: isDark ? '#1e293b' : '#eff6ff' },
+                { backgroundColor: isDark ? '#22252E' : '#EEF0F4' },
               ]}>
-              <MaterialIcon name="open-in-new" size={14} color="#3b82f6" />
+              <MaterialIcon name="open-in-new" size={14} color="#2F6BFF" />
               <Text style={styles.bannerActionTextBlue}>{t('browse.openFullPage')}</Text>
             </TouchableOpacity>
           )}
           <TouchableOpacity
             onPress={selectedGenre ? clearGenreOnly : clearSearch}
             activeOpacity={0.75}
-            style={[
-              styles.bannerActionPill,
-              { backgroundColor: isDark ? '#27272a' : '#f1f5f9' },
-            ]}>
-            <MaterialIcon name="close" size={14} color={isDark ? '#e4e4e7' : '#334155'} />
-            <Text style={[styles.bannerActionTextMuted, { color: isDark ? '#e4e4e7' : '#334155' }]}>
+            style={[styles.bannerActionPill, { backgroundColor: isDark ? '#22252E' : '#EEF0F4' }]}>
+            <MaterialIcon name="close" size={14} color={isDark ? '#F5F7FA' : '#4F5663'} />
+            <Text style={[styles.bannerActionTextMuted, { color: isDark ? '#F5F7FA' : '#4F5663' }]}>
               {selectedGenre ? t('browse.clearGenreFilter') : t('common.reset')}
             </Text>
           </TouchableOpacity>
@@ -1229,12 +1005,12 @@ function BrowsePage({ navigation }: { navigation: any }) {
           style={[
             styles.loadMoreBtn,
             {
-              backgroundColor: isDark ? '#172554' : '#eff6ff',
-              borderColor: isDark ? '#1e3a8a' : '#bfdbfe',
+              backgroundColor: isDark ? '#172554' : '#EEF0F4',
+              borderColor: isDark ? '#22252E' : '#C7D7FF',
             },
           ]}>
           {genreLoadingMore ? (
-            <ActivityIndicator size="small" color="#3b82f6" />
+            <ActivityIndicator size="small" color="#2F6BFF" />
           ) : (
             <Text style={styles.loadMoreBtnText}>{t('browse.loadMoreResults')}</Text>
           )}
@@ -1255,148 +1031,60 @@ function BrowsePage({ navigation }: { navigation: any }) {
   const subtitleLabel = useMemo(() => t('browse.tapToExploreGenre'), [t]);
 
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right']}
-      style={[styles.container, { backgroundColor: isDark ? '#09090d' : '#f8fafc' }]}>
+    <View style={[styles.container, { backgroundColor: colors.canvas }]}>
       <View style={[styles.centeredShell, { maxWidth: contentMaxWidth }]}>
-        {/* Top Title + Active Source Switcher Pill */}
-        <View style={[styles.topTitleRow, { paddingHorizontal: horizontalPad }]}>
-          <Text style={[styles.pageTitle, { color: isDark ? '#f8fafc' : '#0f172a' }]}>
-            {t('browse.headerTitle')}
-          </Text>
-          {activeSourceLabel && (
-            <TouchableOpacity
-              onPress={openSourceManager}
-              activeOpacity={0.75}
-              style={[
-                styles.sourcePill,
-                {
-                  backgroundColor: isDark ? '#141418' : '#ffffff',
-                  borderColor: isDark ? '#27272a' : '#e2e8f0',
-                },
-              ]}>
-              <View style={styles.sourceDot} />
-              <Text
-                style={[styles.sourcePillText, { color: isDark ? '#e4e4e7' : '#334155' }]}
-                numberOfLines={1}>
-                {activeSourceLabel}
-              </Text>
-              <MaterialIcon name="swap-horiz" size={15} color="#3b82f6" />
-            </TouchableOpacity>
-          )}
-        </View>
+        <AppBar
+          title={t('browse.headerTitle')}
+          right={
+            activeSourceLabel ? (
+              <Chip
+                label={activeSourceLabel}
+                icon="swap-horizontal"
+                onPress={openSourceManager}
+                style={{ marginRight: 6 }}
+              />
+            ) : undefined
+          }
+        />
 
-        {/* Search Box Pill */}
-        <View style={[styles.header, { paddingHorizontal: horizontalPad }]}>
-          <View
-            style={[
-              styles.searchBox,
-              {
-                backgroundColor: isDark ? '#141418' : '#ffffff',
-                borderColor: isDark ? '#27272a' : '#e2e8f0',
-              },
-            ]}>
-            <MaterialIcon
-              name="search"
-              size={20}
-              color={isDark ? '#71717a' : '#64748b'}
-              style={{ marginLeft: 13 }}
-            />
-            <TextInput
-              style={[styles.input, { color: isDark ? '#f4f4f6' : '#0f172a' }]}
-              placeholder={placeholderText}
-              placeholderTextColor={isDark ? '#71717a' : '#94a3b8'}
-              value={searchText}
-              onChangeText={setSearchText}
-              onSubmitEditing={onSubmit}
-              returnKeyType="search"
-              autoCorrect={false}
-            />
-            {searchText.length > 0 && (
-              <>
-                <TouchableOpacity onPress={clearSearch} hitSlop={6} style={{ padding: 6 }}>
-                  <MaterialIcon name="close" size={18} color={isDark ? '#a1a1aa' : '#64748b'} />
-                </TouchableOpacity>
-                {activeTab !== 'akun' && (
-                  <TouchableOpacity
-                    onPress={onSubmit}
-                    activeOpacity={0.8}
-                    style={styles.searchGoBtn}>
-                    <Text style={styles.searchGoBtnText}>{t('browse.searchBtn')}</Text>
-                  </TouchableOpacity>
-                )}
-              </>
-            )}
-            {searchText.length === 0 && activeTab === 'anime' && (
-              <TouchableOpacity
+        <View style={{ paddingHorizontal: horizontalPad, paddingTop: 2, paddingBottom: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <SearchField
+                value={searchText}
+                onChangeText={setSearchText}
+                placeholder={placeholderText}
+                onSubmit={onSubmit}
+                onClear={clearSearch}
+              />
+            </View>
+            {activeTab === 'anime' && searchText.length === 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('browse.quickToolsImage')}
                 onPress={() => navigation.navigate('Utils', { screen: 'SearchAnimeByImage' })}
-                hitSlop={6}
-                style={[
-                  styles.visualSearchBtn,
-                  { backgroundColor: isDark ? '#1e293b' : '#eff6ff' },
-                ]}>
-                <MaterialIcon name="photo-camera" size={17} color="#3b82f6" />
-              </TouchableOpacity>
-            )}
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: colors.surface2,
+                }}>
+                <MaterialIcon name="photo-camera" size={20} color={colors.accentText} />
+              </Pressable>
+            ) : null}
+            {searchText.length > 0 && activeTab !== 'akun' ? (
+              <Button title={t('browse.searchBtn')} size="sm" onPress={onSubmit} />
+            ) : null}
           </View>
-        </View>
-
-        {/* Segmented Pill Category Bar */}
-        <View style={[styles.segmentedOuter, { paddingHorizontal: horizontalPad }]}>
-          <View
-            style={[
-              styles.segmentedTrack,
-              {
-                backgroundColor: isDark ? '#141418' : '#e2e8f0',
-                borderColor: isDark ? '#222229' : '#cbd5e1',
-              },
-            ]}>
-            {tabs.map(tab => {
-              const isActive = activeTab === tab.key;
-              return (
-                <TouchableOpacity
-                  key={tab.key}
-                  onPress={() => onTabChange(tab.key)}
-                  activeOpacity={0.78}
-                  style={[
-                    styles.segmentPill,
-                    isActive && {
-                      backgroundColor: isDark ? '#2563eb' : '#ffffff',
-                    },
-                  ]}>
-                  <MaterialIcon
-                    name={tab.icon as any}
-                    size={15}
-                    color={
-                      isActive
-                        ? isDark
-                          ? '#ffffff'
-                          : '#2563eb'
-                        : isDark
-                        ? '#71717a'
-                        : '#64748b'
-                    }
-                  />
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.segmentText,
-                      {
-                        color: isActive
-                          ? isDark
-                            ? '#ffffff'
-                            : '#0f172a'
-                          : isDark
-                          ? '#a1a1aa'
-                          : '#475569',
-                        fontWeight: isActive ? '700' : '600',
-                      },
-                    ]}>
-                    {tab.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+          <View style={{ marginTop: 10 }}>
+            <SegmentedControl
+              items={tabs.map(tab => ({ key: tab.key, label: tab.label }))}
+              value={activeTab}
+              onChange={key => onTabChange(key as ContentType)}
+              scrollable={false}
+            />
           </View>
         </View>
 
@@ -1416,7 +1104,11 @@ function BrowsePage({ navigation }: { navigation: any }) {
               numColumns={resultCols}
               drawDistance={350}
               keyExtractor={keyExtractor}
-              contentContainerStyle={{ paddingHorizontal: horizontalPad, paddingBottom: 32, paddingTop: 4 }}
+              contentContainerStyle={{
+                paddingHorizontal: horizontalPad,
+                paddingBottom: 32,
+                paddingTop: 4,
+              }}
               keyboardShouldPersistTaps="handled"
               ListHeaderComponent={feedHeaderBanner}
               ListEmptyComponent={emptyComponent}
@@ -1436,7 +1128,7 @@ function BrowsePage({ navigation }: { navigation: any }) {
               {recentSearches.length > 0 && activeTab !== 'akun' && (
                 <View style={styles.sectionBlock}>
                   <View style={styles.sectionHeaderRow}>
-                    <Text style={[styles.sectionTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}>
+                    <Text style={[styles.sectionTitle, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
                       {t('search.recentTitle')}
                     </Text>
                     <TouchableOpacity onPress={clearAllRecentSearches} hitSlop={8}>
@@ -1453,8 +1145,8 @@ function BrowsePage({ navigation }: { navigation: any }) {
                         style={[
                           styles.recentChip,
                           {
-                            backgroundColor: isDark ? '#141418' : '#ffffff',
-                            borderColor: isDark ? '#27272a' : '#e2e8f0',
+                            backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                            borderColor: isDark ? '#22252E' : '#DEE2E8',
                           },
                         ]}>
                         <TouchableOpacity
@@ -1463,8 +1155,9 @@ function BrowsePage({ navigation }: { navigation: any }) {
                             setSearchText(s);
                             executeSearch(s, activeTab);
                           }}>
-                          <MaterialIcon name="history" size={14} color="#3b82f6" />
-                          <Text style={[styles.recentText, { color: isDark ? '#e4e4e7' : '#334155' }]}>
+                          <MaterialIcon name="history" size={14} color="#2F6BFF" />
+                          <Text
+                            style={[styles.recentText, { color: isDark ? '#F5F7FA' : '#4F5663' }]}>
                             {s}
                           </Text>
                         </TouchableOpacity>
@@ -1475,7 +1168,7 @@ function BrowsePage({ navigation }: { navigation: any }) {
                           <MaterialIcon
                             name="close"
                             size={13}
-                            color={isDark ? '#71717a' : '#94a3b8'}
+                            color={isDark ? '#7F8796' : '#6B7280'}
                           />
                         </TouchableOpacity>
                       </View>
@@ -1495,32 +1188,46 @@ function BrowsePage({ navigation }: { navigation: any }) {
                       style={[
                         styles.toolTile,
                         {
-                          backgroundColor: isDark ? '#141418' : '#ffffff',
-                          borderColor: isDark ? '#24242b' : '#e2e8f0',
+                          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                          borderColor: isDark ? '#22252E' : '#DEE2E8',
                         },
                       ]}>
-                      <View style={[styles.toolIconCircle, { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.16)' : '#eff6ff' }]}>
-                        <MaterialIcon name="schedule" size={18} color="#3b82f6" />
+                      <View
+                        style={[
+                          styles.toolIconCircle,
+                          { backgroundColor: isDark ? 'rgba(47, 107, 255, 0.16)' : '#E7EDFF' },
+                        ]}>
+                        <MaterialIcon name="schedule" size={18} color="#2F6BFF" />
                       </View>
-                      <Text style={[styles.toolLabel, { color: isDark ? '#e4e4e7' : '#1e293b' }]} numberOfLines={1}>
+                      <Text
+                        style={[styles.toolLabel, { color: isDark ? '#F5F7FA' : '#08090C' }]}
+                        numberOfLines={1}>
                         {t('browse.quickToolsSchedule')}
                       </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                       activeOpacity={0.78}
-                      onPress={() => navigation.dispatch(StackActions.push('SeeMore', { type: 'MovieList' }))}
+                      onPress={() =>
+                        navigation.dispatch(StackActions.push('SeeMore', { type: 'MovieList' }))
+                      }
                       style={[
                         styles.toolTile,
                         {
-                          backgroundColor: isDark ? '#141418' : '#ffffff',
-                          borderColor: isDark ? '#24242b' : '#e2e8f0',
+                          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                          borderColor: isDark ? '#22252E' : '#DEE2E8',
                         },
                       ]}>
-                      <View style={[styles.toolIconCircle, { backgroundColor: isDark ? 'rgba(139, 92, 246, 0.16)' : '#f5f3ff' }]}>
-                        <MaterialIcon name="local-movies" size={18} color="#8b5cf6" />
+                      <View
+                        style={[
+                          styles.toolIconCircle,
+                          { backgroundColor: isDark ? 'rgba(139, 92, 246, 0.16)' : '#f5f3ff' },
+                        ]}>
+                        <MaterialIcon name="local-movies" size={18} color="#2F6BFF" />
                       </View>
-                      <Text style={[styles.toolLabel, { color: isDark ? '#e4e4e7' : '#1e293b' }]} numberOfLines={1}>
+                      <Text
+                        style={[styles.toolLabel, { color: isDark ? '#F5F7FA' : '#08090C' }]}
+                        numberOfLines={1}>
                         {t('browse.quickToolsMovies')}
                       </Text>
                     </TouchableOpacity>
@@ -1531,14 +1238,20 @@ function BrowsePage({ navigation }: { navigation: any }) {
                       style={[
                         styles.toolTile,
                         {
-                          backgroundColor: isDark ? '#141418' : '#ffffff',
-                          borderColor: isDark ? '#24242b' : '#e2e8f0',
+                          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                          borderColor: isDark ? '#22252E' : '#DEE2E8',
                         },
                       ]}>
-                      <View style={[styles.toolIconCircle, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.16)' : '#ecfdf5' }]}>
+                      <View
+                        style={[
+                          styles.toolIconCircle,
+                          { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.16)' : '#ecfdf5' },
+                        ]}>
                         <MaterialIcon name="photo-camera" size={18} color="#10b981" />
                       </View>
-                      <Text style={[styles.toolLabel, { color: isDark ? '#e4e4e7' : '#1e293b' }]} numberOfLines={1}>
+                      <Text
+                        style={[styles.toolLabel, { color: isDark ? '#F5F7FA' : '#08090C' }]}
+                        numberOfLines={1}>
                         {t('browse.quickToolsImage')}
                       </Text>
                     </TouchableOpacity>
@@ -1547,7 +1260,8 @@ function BrowsePage({ navigation }: { navigation: any }) {
                   {/* Popular Quick Search */}
                   <View style={styles.sectionBlock}>
                     <View style={styles.sectionHeaderRow}>
-                      <Text style={[styles.sectionTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}>
+                      <Text
+                        style={[styles.sectionTitle, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
                         {t('search.popularTrending')}
                       </Text>
                     </View>
@@ -1556,29 +1270,15 @@ function BrowsePage({ navigation }: { navigation: any }) {
                       showsHorizontalScrollIndicator={false}
                       contentContainerStyle={styles.horizontalGapRow}>
                       {ANIME_QUICK_SEARCHES.map(title => (
-                        <TouchableOpacity
+                        <Chip
                           key={title}
-                          activeOpacity={0.75}
+                          label={title}
+                          icon="fire"
                           onPress={() => {
                             setSearchText(title);
                             executeSearch(title, 'anime');
                           }}
-                          style={[
-                            styles.trendingQuickChip,
-                            {
-                              backgroundColor: isDark ? '#1a1510' : '#fffbeb',
-                              borderColor: isDark ? '#3a2c16' : '#fde68a',
-                            },
-                          ]}>
-                          <MaterialIcon name="whatshot" size={14} color="#f59e0b" />
-                          <Text
-                            style={[
-                              styles.trendingQuickText,
-                              { color: isDark ? '#fde68a' : '#92400e' },
-                            ]}>
-                            {title}
-                          </Text>
-                        </TouchableOpacity>
+                        />
                       ))}
                     </ScrollView>
                   </View>
@@ -1590,7 +1290,8 @@ function BrowsePage({ navigation }: { navigation: any }) {
                 <>
                   <View style={styles.sectionBlock}>
                     <View style={styles.sectionHeaderRow}>
-                      <Text style={[styles.sectionTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}>
+                      <Text
+                        style={[styles.sectionTitle, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
                         {t('browse.filmQuickExplore')}
                       </Text>
                     </View>
@@ -1599,29 +1300,15 @@ function BrowsePage({ navigation }: { navigation: any }) {
                       showsHorizontalScrollIndicator={false}
                       contentContainerStyle={styles.horizontalGapRow}>
                       {FILM_QUICK_DISCOVER.map(tag => (
-                        <TouchableOpacity
+                        <Chip
                           key={tag.label}
-                          activeOpacity={0.75}
+                          label={tag.label}
+                          icon={tag.icon}
                           onPress={() => {
                             setSearchText(tag.query);
                             executeSearch(tag.query, 'film');
                           }}
-                          style={[
-                            styles.filmCatPill,
-                            {
-                              backgroundColor: isDark ? '#141418' : '#ffffff',
-                              borderColor: isDark ? '#27272a' : '#e2e8f0',
-                            },
-                          ]}>
-                          <MaterialIcon name={tag.icon as any} size={15} color="#3b82f6" />
-                          <Text
-                            style={[
-                              styles.quickTagText,
-                              { color: isDark ? '#e4e4e7' : '#1e293b' },
-                            ]}>
-                            {tag.label}
-                          </Text>
-                        </TouchableOpacity>
+                        />
                       ))}
                     </ScrollView>
                   </View>
@@ -1629,10 +1316,12 @@ function BrowsePage({ navigation }: { navigation: any }) {
                   <View style={styles.sectionBlock}>
                     <View style={styles.sectionHeaderRow}>
                       <View>
-                        <Text style={[styles.sectionTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}>
+                        <Text
+                          style={[styles.sectionTitle, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
                           {t('home.trendingFilms')}
                         </Text>
-                        <Text style={[styles.sectionSub, { color: isDark ? '#71717a' : '#64748b' }]}>
+                        <Text
+                          style={[styles.sectionSub, { color: isDark ? '#7F8796' : '#4F5663' }]}>
                           {t('browse.trendingFilmsDesc')}
                         </Text>
                       </View>
@@ -1641,8 +1330,10 @@ function BrowsePage({ navigation }: { navigation: any }) {
                           navigation.dispatch(StackActions.push('SeeMore', { type: 'FilmList' }))
                         }
                         style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                        <Text style={styles.sectionActionBlue}>{t('browse.filmSeeAllTrending')}</Text>
-                        <MaterialIcon name="chevron-right" size={16} color="#3b82f6" />
+                        <Text style={styles.sectionActionBlue}>
+                          {t('browse.filmSeeAllTrending')}
+                        </Text>
+                        <MaterialIcon name="chevron-right" size={16} color="#2F6BFF" />
                       </TouchableOpacity>
                     </View>
 
@@ -1657,7 +1348,9 @@ function BrowsePage({ navigation }: { navigation: any }) {
                             isDark={isDark}
                             navigation={navigation}
                             styleOverride={
-                              resultCols > 1 ? { width: Math.floor((usableWidth - 10) / 2), marginBottom: 0 } : undefined
+                              resultCols > 1
+                                ? { width: Math.floor((usableWidth - 10) / 2), marginBottom: 0 }
+                                : undefined
                             }
                           />
                         ))}
@@ -1667,14 +1360,22 @@ function BrowsePage({ navigation }: { navigation: any }) {
                         style={[
                           styles.infoBanner,
                           {
-                            backgroundColor: isDark ? '#141418' : '#ffffff',
-                            borderColor: isDark ? '#24242b' : '#e2e8f0',
+                            backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                            borderColor: isDark ? '#22252E' : '#DEE2E8',
                           },
                         ]}>
-                        <Text style={[styles.infoBannerTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}>
+                        <Text
+                          style={[
+                            styles.infoBannerTitle,
+                            { color: isDark ? '#F5F7FA' : '#08090C' },
+                          ]}>
                           {t('browse.filmSearchBannerTitle')}
                         </Text>
-                        <Text style={[styles.infoBannerDesc, { color: isDark ? '#94a3b8' : '#64748b' }]}>
+                        <Text
+                          style={[
+                            styles.infoBannerDesc,
+                            { color: isDark ? '#A7AEBB' : '#4F5663' },
+                          ]}>
                           {t('browse.filmSearchBannerDesc')}
                         </Text>
                       </View>
@@ -1689,54 +1390,78 @@ function BrowsePage({ navigation }: { navigation: any }) {
                   <View style={styles.toolsRow}>
                     <TouchableOpacity
                       activeOpacity={0.78}
-                      onPress={() => navigation.dispatch(StackActions.push('SeeMore', { type: 'ComicsList' }))}
+                      onPress={() =>
+                        navigation.dispatch(StackActions.push('SeeMore', { type: 'ComicsList' }))
+                      }
                       style={[
                         styles.toolTile,
                         {
-                          backgroundColor: isDark ? '#141418' : '#ffffff',
-                          borderColor: isDark ? '#24242b' : '#e2e8f0',
+                          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                          borderColor: isDark ? '#22252E' : '#DEE2E8',
                         },
                       ]}>
-                      <View style={[styles.toolIconCircle, { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.16)' : '#eff6ff' }]}>
-                        <MaterialIcon name="auto-stories" size={18} color="#3b82f6" />
+                      <View
+                        style={[
+                          styles.toolIconCircle,
+                          { backgroundColor: isDark ? 'rgba(47, 107, 255, 0.16)' : '#E7EDFF' },
+                        ]}>
+                        <MaterialIcon name="auto-stories" size={18} color="#2F6BFF" />
                       </View>
-                      <Text style={[styles.toolLabel, { color: isDark ? '#e4e4e7' : '#1e293b' }]} numberOfLines={1}>
+                      <Text
+                        style={[styles.toolLabel, { color: isDark ? '#F5F7FA' : '#08090C' }]}
+                        numberOfLines={1}>
                         {t('browse.quickToolsLatest')}
                       </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                       activeOpacity={0.78}
-                      onPress={() => navigation.dispatch(StackActions.push('SeeMore', { type: 'ComicsPopular' }))}
+                      onPress={() =>
+                        navigation.dispatch(StackActions.push('SeeMore', { type: 'ComicsPopular' }))
+                      }
                       style={[
                         styles.toolTile,
                         {
-                          backgroundColor: isDark ? '#141418' : '#ffffff',
-                          borderColor: isDark ? '#24242b' : '#e2e8f0',
+                          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                          borderColor: isDark ? '#22252E' : '#DEE2E8',
                         },
                       ]}>
-                      <View style={[styles.toolIconCircle, { backgroundColor: isDark ? 'rgba(245, 158, 11, 0.16)' : '#fffbeb' }]}>
-                        <MaterialIcon name="whatshot" size={18} color="#f59e0b" />
+                      <View
+                        style={[
+                          styles.toolIconCircle,
+                          { backgroundColor: isDark ? 'rgba(47, 107, 255, 0.16)' : '#E7EDFF' },
+                        ]}>
+                        <MaterialIcon name="whatshot" size={18} color="#2F6BFF" />
                       </View>
-                      <Text style={[styles.toolLabel, { color: isDark ? '#e4e4e7' : '#1e293b' }]} numberOfLines={1}>
+                      <Text
+                        style={[styles.toolLabel, { color: isDark ? '#F5F7FA' : '#08090C' }]}
+                        numberOfLines={1}>
                         {t('browse.quickToolsPopular')}
                       </Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
                       activeOpacity={0.78}
-                      onPress={() => navigation.dispatch(StackActions.push('SeeMore', { type: 'ComicsManhwa' }))}
+                      onPress={() =>
+                        navigation.dispatch(StackActions.push('SeeMore', { type: 'ComicsManhwa' }))
+                      }
                       style={[
                         styles.toolTile,
                         {
-                          backgroundColor: isDark ? '#141418' : '#ffffff',
-                          borderColor: isDark ? '#24242b' : '#e2e8f0',
+                          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                          borderColor: isDark ? '#22252E' : '#DEE2E8',
                         },
                       ]}>
-                      <View style={[styles.toolIconCircle, { backgroundColor: isDark ? 'rgba(139, 92, 246, 0.16)' : '#f5f3ff' }]}>
-                        <MaterialIcon name="trending-up" size={18} color="#8b5cf6" />
+                      <View
+                        style={[
+                          styles.toolIconCircle,
+                          { backgroundColor: isDark ? 'rgba(139, 92, 246, 0.16)' : '#f5f3ff' },
+                        ]}>
+                        <MaterialIcon name="trending-up" size={18} color="#2F6BFF" />
                       </View>
-                      <Text style={[styles.toolLabel, { color: isDark ? '#e4e4e7' : '#1e293b' }]} numberOfLines={1}>
+                      <Text
+                        style={[styles.toolLabel, { color: isDark ? '#F5F7FA' : '#08090C' }]}
+                        numberOfLines={1}>
                         {t('browse.quickToolsManhwa')}
                       </Text>
                     </TouchableOpacity>
@@ -1744,7 +1469,8 @@ function BrowsePage({ navigation }: { navigation: any }) {
 
                   <View style={styles.sectionBlock}>
                     <View style={styles.sectionHeaderRow}>
-                      <Text style={[styles.sectionTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}>
+                      <Text
+                        style={[styles.sectionTitle, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
                         {t('search.popularTrending')}
                       </Text>
                     </View>
@@ -1753,29 +1479,15 @@ function BrowsePage({ navigation }: { navigation: any }) {
                       showsHorizontalScrollIndicator={false}
                       contentContainerStyle={styles.horizontalGapRow}>
                       {COMIC_QUICK_SEARCHES.map(title => (
-                        <TouchableOpacity
+                        <Chip
                           key={title}
-                          activeOpacity={0.75}
+                          label={title}
+                          icon="fire"
                           onPress={() => {
                             setSearchText(title);
                             executeSearch(title, 'manga');
                           }}
-                          style={[
-                            styles.trendingQuickChip,
-                            {
-                              backgroundColor: isDark ? '#1a1510' : '#fffbeb',
-                              borderColor: isDark ? '#3a2c16' : '#fde68a',
-                            },
-                          ]}>
-                          <MaterialIcon name="whatshot" size={14} color="#f59e0b" />
-                          <Text
-                            style={[
-                              styles.trendingQuickText,
-                              { color: isDark ? '#fde68a' : '#92400e' },
-                            ]}>
-                            {title}
-                          </Text>
-                        </TouchableOpacity>
+                        />
                       ))}
                     </ScrollView>
                   </View>
@@ -1787,12 +1499,13 @@ function BrowsePage({ navigation }: { navigation: any }) {
                 <View style={styles.sectionBlock}>
                   <View style={styles.sectionHeaderRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.sectionTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}>
+                      <Text
+                        style={[styles.sectionTitle, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
                         {activeTab === 'anime'
                           ? t('browse.browseAnimeGenres')
                           : t('browse.browseComicGenres')}
                       </Text>
-                      <Text style={[styles.sectionSub, { color: isDark ? '#71717a' : '#64748b' }]}>
+                      <Text style={[styles.sectionSub, { color: isDark ? '#7F8796' : '#4F5663' }]}>
                         {activeTab === 'anime'
                           ? t('browse.genreCatalogSource', {
                               source: ANIME_SOURCE_LABELS[activeAnimeSource],
@@ -1803,9 +1516,10 @@ function BrowsePage({ navigation }: { navigation: any }) {
                     <View
                       style={[
                         styles.countBadge,
-                        { backgroundColor: isDark ? '#181820' : '#e2e8f0' },
+                        { backgroundColor: isDark ? '#181820' : '#DEE2E8' },
                       ]}>
-                      <Text style={[styles.countBadgeText, { color: isDark ? '#cbd5e1' : '#334155' }]}>
+                      <Text
+                        style={[styles.countBadgeText, { color: isDark ? '#A7AEBB' : '#4F5663' }]}>
                         {t('browse.genresCount', { count: filteredGenres.length })}
                       </Text>
                     </View>
@@ -1816,22 +1530,26 @@ function BrowsePage({ navigation }: { navigation: any }) {
                     style={[
                       styles.genreFilterInputWrap,
                       {
-                        backgroundColor: isDark ? '#141418' : '#ffffff',
-                        borderColor: isDark ? '#24242b' : '#e2e8f0',
+                        backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                        borderColor: isDark ? '#22252E' : '#DEE2E8',
                       },
                     ]}>
-                    <MaterialIcon name="tune" size={16} color={isDark ? '#71717a' : '#64748b'} />
+                    <MaterialIcon name="tune" size={16} color={isDark ? '#7F8796' : '#4F5663'} />
                     <TextInput
-                      style={[styles.genreFilterInput, { color: isDark ? '#f4f4f6' : '#0f172a' }]}
+                      style={[styles.genreFilterInput, { color: isDark ? '#F5F7FA' : '#08090C' }]}
                       placeholder={t('browse.searchGenrePlaceholder')}
-                      placeholderTextColor={isDark ? '#71717a' : '#94a3b8'}
+                      placeholderTextColor={isDark ? '#7F8796' : '#6B7280'}
                       value={genreFilterText}
                       onChangeText={setGenreFilterText}
                       autoCorrect={false}
                     />
                     {genreFilterText.length > 0 && (
                       <TouchableOpacity onPress={() => setGenreFilterText('')} hitSlop={6}>
-                        <MaterialIcon name="close" size={16} color={isDark ? '#a1a1aa' : '#64748b'} />
+                        <MaterialIcon
+                          name="close"
+                          size={16}
+                          color={isDark ? '#A7AEBB' : '#4F5663'}
+                        />
                       </TouchableOpacity>
                     )}
                   </View>
@@ -1850,27 +1568,15 @@ function BrowsePage({ navigation }: { navigation: any }) {
                           style={[
                             styles.bucketChip,
                             {
-                              backgroundColor: active
-                                ? '#2563eb'
-                                : isDark
-                                ? '#141418'
-                                : '#ffffff',
-                              borderColor: active
-                                ? '#2563eb'
-                                : isDark
-                                ? '#27272a'
-                                : '#e2e8f0',
+                              backgroundColor: active ? '#1D4ED8' : isDark ? '#0E1014' : '#FFFFFF',
+                              borderColor: active ? '#1D4ED8' : isDark ? '#22252E' : '#DEE2E8',
                             },
                           ]}>
                           <Text
                             style={[
                               styles.bucketChipText,
                               {
-                                color: active
-                                  ? '#ffffff'
-                                  : isDark
-                                  ? '#cbd5e1'
-                                  : '#475569',
+                                color: active ? '#ffffff' : isDark ? '#A7AEBB' : '#4F5663',
                               },
                             ]}>
                             {t(b.labelKey as any)}
@@ -1895,7 +1601,7 @@ function BrowsePage({ navigation }: { navigation: any }) {
                     </View>
                   ) : (
                     <View style={styles.genreEmptyBox}>
-                      <Text style={{ color: isDark ? '#71717a' : '#64748b', fontSize: 13 }}>
+                      <Text style={{ color: isDark ? '#7F8796' : '#4F5663', fontSize: 13 }}>
                         {t('browse.genreNotFound')}
                       </Text>
                     </View>
@@ -1910,23 +1616,34 @@ function BrowsePage({ navigation }: { navigation: any }) {
                     style={[
                       styles.infoBanner,
                       {
-                        backgroundColor: isDark ? '#141418' : '#ffffff',
-                        borderColor: isDark ? '#24242b' : '#e2e8f0',
+                        backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                        borderColor: isDark ? '#22252E' : '#DEE2E8',
                       },
                     ]}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 10,
+                        marginBottom: 6,
+                      }}>
                       <View
                         style={[
                           styles.toolIconCircle,
-                          { backgroundColor: isDark ? 'rgba(59, 130, 246, 0.16)' : '#eff6ff' },
+                          { backgroundColor: isDark ? 'rgba(47, 107, 255, 0.16)' : '#E7EDFF' },
                         ]}>
-                        <MaterialIcon name="group" size={18} color="#3b82f6" />
+                        <MaterialIcon name="group" size={18} color="#2F6BFF" />
                       </View>
-                      <Text style={[styles.infoBannerTitle, { color: isDark ? '#f4f4f6' : '#0f172a', marginBottom: 0 }]}>
+                      <Text
+                        style={[
+                          styles.infoBannerTitle,
+                          { color: isDark ? '#F5F7FA' : '#08090C', marginBottom: 0 },
+                        ]}>
                         {t('profile.searchUsersTitle')}
                       </Text>
                     </View>
-                    <Text style={[styles.infoBannerDesc, { color: isDark ? '#94a3b8' : '#64748b' }]}>
+                    <Text
+                      style={[styles.infoBannerDesc, { color: isDark ? '#A7AEBB' : '#4F5663' }]}>
                       {searchText.trim().length === 1
                         ? t('profile.searchUsersPrompt')
                         : t('browse.searchUsersBannerDesc')}
@@ -1939,8 +1656,8 @@ function BrowsePage({ navigation }: { navigation: any }) {
                     style={[
                       styles.communityCard,
                       {
-                        backgroundColor: isDark ? '#141418' : '#ffffff',
-                        borderColor: isDark ? '#24242b' : '#e2e8f0',
+                        backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+                        borderColor: isDark ? '#22252E' : '#DEE2E8',
                       },
                     ]}>
                     <View
@@ -1948,17 +1665,29 @@ function BrowsePage({ navigation }: { navigation: any }) {
                         styles.genreIconBadge,
                         { backgroundColor: isDark ? 'rgba(139, 92, 246, 0.18)' : '#f5f3ff' },
                       ]}>
-                      <MaterialIcon name="forum" size={20} color="#8b5cf6" />
+                      <MaterialIcon name="forum" size={20} color="#2F6BFF" />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.communityCardTitle, { color: isDark ? '#f4f4f6' : '#0f172a' }]}>
+                      <Text
+                        style={[
+                          styles.communityCardTitle,
+                          { color: isDark ? '#F5F7FA' : '#08090C' },
+                        ]}>
                         {t('browse.accountForumTitle')}
                       </Text>
-                      <Text style={[styles.communityCardSub, { color: isDark ? '#94a3b8' : '#64748b' }]}>
+                      <Text
+                        style={[
+                          styles.communityCardSub,
+                          { color: isDark ? '#A7AEBB' : '#4F5663' },
+                        ]}>
                         {t('browse.accountForumSub')}
                       </Text>
                     </View>
-                    <MaterialIcon name="chevron-right" size={20} color={isDark ? '#52525b' : '#94a3b8'} />
+                    <MaterialIcon
+                      name="chevron-right"
+                      size={20}
+                      color={isDark ? '#7F8796' : '#6B7280'}
+                    />
                   </TouchableOpacity>
                 </View>
               )}
@@ -1966,7 +1695,7 @@ function BrowsePage({ navigation }: { navigation: any }) {
           )}
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -1987,8 +1716,8 @@ const styles = StyleSheet.create({
   },
   pageTitle: {
     fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.4,
+    fontWeight: '600',
+    letterSpacing: 0,
   },
   sourcePill: {
     flexDirection: 'row',
@@ -2008,7 +1737,7 @@ const styles = StyleSheet.create({
   },
   sourcePillText: {
     fontSize: 11.5,
-    fontWeight: '700',
+    fontWeight: '600',
     flexShrink: 1,
   },
   header: { paddingTop: 2, paddingBottom: 10 },
@@ -2021,7 +1750,7 @@ const styles = StyleSheet.create({
   },
   input: { flex: 1, height: '100%', paddingHorizontal: 10, fontSize: 14 },
   searchGoBtn: {
-    backgroundColor: '#2563eb',
+    backgroundColor: '#1D4ED8',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 9,
@@ -2030,7 +1759,7 @@ const styles = StyleSheet.create({
   searchGoBtnText: {
     color: '#ffffff',
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   visualSearchBtn: {
     width: 32,
@@ -2071,9 +1800,9 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     gap: 8,
   },
-  sectionTitle: { fontSize: 15, fontWeight: '800', letterSpacing: -0.2 },
+  sectionTitle: { fontSize: 15, fontWeight: '600', letterSpacing: 0 },
   sectionSub: { fontSize: 12, marginTop: 2 },
-  sectionActionBlue: { fontSize: 12.5, color: '#3b82f6', fontWeight: '700' },
+  sectionActionBlue: { fontSize: 12.5, color: '#2F6BFF', fontWeight: '600' },
   horizontalGapRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
   recentChip: {
     flexDirection: 'row',
@@ -2108,7 +1837,7 @@ const styles = StyleSheet.create({
   },
   toolLabel: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
     flexShrink: 1,
   },
   trendingQuickChip: {
@@ -2120,7 +1849,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
-  trendingQuickText: { fontSize: 12, fontWeight: '700' },
+  trendingQuickText: { fontSize: 12, fontWeight: '600' },
   filmCatPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2136,7 +1865,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 999,
   },
-  countBadgeText: { fontSize: 11, fontWeight: '700' },
+  countBadgeText: { fontSize: 11, fontWeight: '600' },
   genreFilterInputWrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2166,7 +1895,7 @@ const styles = StyleSheet.create({
   },
   bucketChipText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   genreBentoGrid: {
     flexDirection: 'row',
@@ -2196,7 +1925,7 @@ const styles = StyleSheet.create({
   },
   feedBannerTitle: {
     fontSize: 14.5,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   feedBannerSub: {
     fontSize: 11.5,
@@ -2216,13 +1945,13 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   bannerActionTextBlue: {
-    color: '#3b82f6',
+    color: '#2F6BFF',
     fontSize: 11.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   bannerActionTextMuted: {
     fontSize: 11.5,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   loadMoreWrap: {
     paddingTop: 6,
@@ -2236,9 +1965,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   loadMoreBtnText: {
-    color: '#3b82f6',
+    color: '#2F6BFF',
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   skeletonWrap: {
     paddingTop: 4,
@@ -2254,7 +1983,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   infoBanner: { padding: 16, borderRadius: 13, borderWidth: 1 },
-  infoBannerTitle: { fontSize: 14.5, fontWeight: '700', marginBottom: 6 },
+  infoBannerTitle: { fontSize: 14.5, fontWeight: '600', marginBottom: 6 },
   infoBannerDesc: { fontSize: 13, lineHeight: 19 },
   communityCard: {
     flexDirection: 'row',
@@ -2264,7 +1993,7 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     borderWidth: 1,
   },
-  communityCardTitle: { fontSize: 14.5, fontWeight: '700' },
+  communityCardTitle: { fontSize: 14.5, fontWeight: '600' },
   communityCardSub: { fontSize: 12, marginTop: 2 },
   resultCard: {
     flexDirection: 'row',
@@ -2277,9 +2006,9 @@ const styles = StyleSheet.create({
     flex: 1,
     marginHorizontal: 4,
   },
-  cardImage: { width: 74, height: 104, borderRadius: 8, backgroundColor: '#18181b' },
+  cardImage: { width: 74, height: 104, borderRadius: 8, backgroundColor: '#212121' },
   cardContent: { flex: 1, paddingLeft: 12, justifyContent: 'center' },
-  cardTitle: { fontSize: 14, fontWeight: '700', lineHeight: 19 },
+  cardTitle: { fontSize: 14, fontWeight: '600', lineHeight: 19 },
   badgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -2288,7 +2017,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   tagBadge: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 },
-  tagBadgeText: { fontSize: 10.5, fontWeight: '700' },
+  tagBadgeText: { fontSize: 10.5, fontWeight: '600' },
   metaText: { fontSize: 11.5 },
   cardSub: { fontSize: 12, lineHeight: 16, marginTop: 5 },
   accountCard: {
@@ -2309,7 +2038,7 @@ const styles = StyleSheet.create({
   },
   accountAvatarImg: { width: '100%', height: '100%' },
   accountInfo: { marginLeft: 12, flex: 1 },
-  accountName: { fontSize: 14, fontWeight: '700' },
+  accountName: { fontSize: 14, fontWeight: '600' },
   centerContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -2325,7 +2054,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 12,
   },
-  emptyTitle: { fontSize: 16, fontWeight: '700', marginBottom: 6 },
+  emptyTitle: { fontSize: 16, fontWeight: '600', marginBottom: 6 },
   emptySubtitle: { fontSize: 13, textAlign: 'center', lineHeight: 19, maxWidth: 280 },
   emptySwitchBtn: {
     flexDirection: 'row',
@@ -2338,9 +2067,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   emptySwitchBtnText: {
-    color: '#3b82f6',
+    color: '#2F6BFF',
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
 });
 

@@ -102,15 +102,11 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
   }, [seriesItems]);
 
   const currentSlotIndex = useMemo(() => {
-    return episodeSlots.findIndex(slot =>
-      slot.variants.some(v => v.id === currentItem.id),
-    );
+    return episodeSlots.findIndex(slot => slot.variants.some(v => v.id === currentItem.id));
   }, [episodeSlots, currentItem.id]);
 
-  const currentSlot =
-    currentSlotIndex >= 0 ? episodeSlots[currentSlotIndex] : undefined;
-  const prevSlot =
-    currentSlotIndex > 0 ? episodeSlots[currentSlotIndex - 1] : undefined;
+  const currentSlot = currentSlotIndex >= 0 ? episodeSlots[currentSlotIndex] : undefined;
+  const prevSlot = currentSlotIndex > 0 ? episodeSlots[currentSlotIndex - 1] : undefined;
   const nextSlot =
     currentSlotIndex !== -1 && currentSlotIndex < episodeSlots.length - 1
       ? episodeSlots[currentSlotIndex + 1]
@@ -125,11 +121,7 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
   }, [seriesItems]);
 
   const flushCurrentProgress = useCallback(() => {
-    offlineDownloadManager.updateOfflineProgress(
-      currentItem.id,
-      lastPositionRef.current,
-      true,
-    );
+    offlineDownloadManager.updateOfflineProgress(currentItem.id, lastPositionRef.current, true);
   }, [currentItem.id]);
 
   const switchToItem = useCallback(
@@ -165,9 +157,7 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
       .then(playablePath => {
         if (!isCancelled) {
           setStreamUri(
-            playablePath.startsWith('file://')
-              ? playablePath
-              : `file://${playablePath}`,
+            playablePath.startsWith('file://') ? playablePath : `file://${playablePath}`,
           );
           setIsLoading(false);
         }
@@ -270,10 +260,9 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
               return;
             }
             const nextSlots = buildOfflineEpisodeSlots(remaining);
-            const fallback =
-              nextSlot
-                ? pickPreferredVariant(nextSlot, currentItem)
-                : prevSlot
+            const fallback = nextSlot
+              ? pickPreferredVariant(nextSlot, currentItem)
+              : prevSlot
                 ? pickPreferredVariant(prevSlot, currentItem)
                 : nextSlots[0]?.primaryItem;
             if (fallback) {
@@ -288,24 +277,21 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
     );
   }, [currentItem, displaySeriesTitle, navigation, nextSlot, prevSlot, seriesItems, t]);
 
-  const bgMain = isDark ? '#0f1014' : '#f8fafc';
-  const cardBg = isDark ? '#181a20' : '#ffffff';
-  const cardBorder = isDark ? '#262933' : '#e2e8f0';
-  const textPrimary = isDark ? '#f8fafc' : '#0f172a';
-  const textMuted = isDark ? '#94a3b8' : '#64748b';
+  const bgMain = isDark ? '#0f1014' : '#FFFFFF';
+  const cardBg = isDark ? '#181a20' : '#FFFFFF';
+  const cardBorder = isDark ? '#262933' : '#DEE2E8';
+  const textPrimary = isDark ? '#F5F7FA' : '#08090C';
+  const textMuted = isDark ? '#A7AEBB' : '#4F5663';
 
   return (
     <View style={[styles.container, { backgroundColor: bgMain }]}>
       <SystemBars hidden={isFullscreen} style="light" />
       <StatusBar hidden={isFullscreen} barStyle="light-content" />
 
-      {!isFullscreen && (
-        <View style={{ height: insets.top, backgroundColor: '#000' }} />
-      )}
+      {!isFullscreen && <View style={{ height: insets.top, backgroundColor: '#000' }} />}
 
       {/* Video container never uses center alignment so child fills 100% cleanly without 0x0 collapse */}
-      <View
-        style={isFullscreen ? styles.fullscreenPlayer : styles.playerWrapper}>
+      <View style={isFullscreen ? styles.fullscreenPlayer : styles.playerWrapper}>
         {streamUri ? (
           <VideoPlayer
             ref={playerRef}
@@ -328,18 +314,14 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
           <View style={styles.loadingOverlay}>
             {isLoading ? (
               <>
-                <ActivityIndicator color="#3b82f6" size="large" />
+                <ActivityIndicator color="#2F6BFF" size="large" />
                 <Text style={styles.loadingText}>{t('offline.playerLoading')}</Text>
               </>
             ) : (
               <>
                 <Icon name="alert-circle-outline" size={40} color="#ef4444" />
-                <Text style={styles.errorVideoText}>
-                  {loadError || t('offline.playerError')}
-                </Text>
-                <TouchableOpacity
-                  onPress={handleDeleteCurrent}
-                  style={styles.removeCorruptBtn}>
+                <Text style={styles.errorVideoText}>{loadError || t('offline.playerError')}</Text>
+                <TouchableOpacity onPress={handleDeleteCurrent} style={styles.removeCorruptBtn}>
                   <Text style={styles.removeCorruptBtnText}>{t('offline.removeCorrupt')}</Text>
                 </TouchableOpacity>
               </>
@@ -360,17 +342,12 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
             <TouchableOpacity
               onPress={() => navigation.goBack()}
               hitSlop={10}
-              style={[
-                styles.iconCircleBtn,
-                { backgroundColor: cardBg, borderColor: cardBorder },
-              ]}>
+              style={[styles.iconCircleBtn, { backgroundColor: cardBg, borderColor: cardBorder }]}>
               <Icon name="arrow-left" size={20} color={textPrimary} />
             </TouchableOpacity>
 
             <View style={{ flex: 1, marginHorizontal: 10 }}>
-              <Text
-                style={[styles.animeTitle, { color: textPrimary }]}
-                numberOfLines={2}>
+              <Text style={[styles.animeTitle, { color: textPrimary }]} numberOfLines={2}>
                 {displaySeriesTitle}
               </Text>
               <Text style={[styles.episodeTitle, { color: textMuted }]} numberOfLines={1}>
@@ -380,35 +357,18 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
             </View>
 
             <View style={styles.offlineBadge}>
-              <Icon
-                name="cloud-off-outline"
-                size={13}
-                color="#10b981"
-                style={{ marginRight: 4 }}
-              />
+              <Icon name="cloud-off-outline" size={13} color="#10b981" style={{ marginRight: 4 }} />
               <Text style={styles.offlineBadgeText}>{t('common.offline')}</Text>
             </View>
           </View>
 
-          <View
-            style={[
-              styles.navStrip,
-              { backgroundColor: cardBg, borderColor: cardBorder },
-            ]}>
+          <View style={[styles.navStrip, { backgroundColor: cardBg, borderColor: cardBorder }]}>
             <TouchableOpacity
               onPress={handlePrevEpisode}
               disabled={!prevSlot}
               style={[styles.navBtn, !prevSlot && styles.navBtnDisabled]}>
-              <Icon
-                name="skip-previous"
-                size={18}
-                color={prevSlot ? '#3b82f6' : textMuted}
-              />
-              <Text
-                style={[
-                  styles.navBtnText,
-                  { color: prevSlot ? textPrimary : textMuted },
-                ]}>
+              <Icon name="skip-previous" size={18} color={prevSlot ? '#2F6BFF' : textMuted} />
+              <Text style={[styles.navBtnText, { color: prevSlot ? textPrimary : textMuted }]}>
                 {t('offline.prevShort')}
               </Text>
             </TouchableOpacity>
@@ -425,18 +385,10 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
               onPress={handleNextEpisode}
               disabled={!nextSlot}
               style={[styles.navBtn, !nextSlot && styles.navBtnDisabled]}>
-              <Text
-                style={[
-                  styles.navBtnText,
-                  { color: nextSlot ? textPrimary : textMuted },
-                ]}>
+              <Text style={[styles.navBtnText, { color: nextSlot ? textPrimary : textMuted }]}>
                 {t('offline.nextShort')}
               </Text>
-              <Icon
-                name="skip-next"
-                size={18}
-                color={nextSlot ? '#3b82f6' : textMuted}
-              />
+              <Icon name="skip-next" size={18} color={nextSlot ? '#2F6BFF' : textMuted} />
             </TouchableOpacity>
           </View>
 
@@ -447,22 +399,16 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
               style={[
                 styles.utilityChip,
                 {
-                  backgroundColor: autoNext
-                    ? 'rgba(59, 130, 246, 0.14)'
-                    : cardBg,
-                  borderColor: autoNext ? '#3b82f6' : cardBorder,
+                  backgroundColor: autoNext ? 'rgba(47, 107, 255, 0.14)' : cardBg,
+                  borderColor: autoNext ? '#2F6BFF' : cardBorder,
                 },
               ]}>
               <Icon
                 name={autoNext ? 'playlist-play' : 'playlist-remove'}
                 size={16}
-                color={autoNext ? '#3b82f6' : textMuted}
+                color={autoNext ? '#2F6BFF' : textMuted}
               />
-              <Text
-                style={[
-                  styles.utilityChipText,
-                  { color: autoNext ? '#3b82f6' : textMuted },
-                ]}>
+              <Text style={[styles.utilityChipText, { color: autoNext ? '#2F6BFF' : textMuted }]}>
                 {t('offline.autoNext', { state: autoNext ? t('offline.on') : t('offline.off') })}
               </Text>
             </TouchableOpacity>
@@ -473,9 +419,7 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
               style={[
                 styles.utilityChip,
                 {
-                  backgroundColor: isDark
-                    ? 'rgba(239, 68, 68, 0.12)'
-                    : '#fef2f2',
+                  backgroundColor: isDark ? 'rgba(239, 68, 68, 0.12)' : '#fef2f2',
                   borderColor: isDark ? '#7f1d1d' : '#fecaca',
                 },
               ]}>
@@ -487,11 +431,7 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
           </View>
 
           {currentSlot && currentSlot.variants.length > 1 && (
-            <View
-              style={[
-                styles.versionBox,
-                { backgroundColor: cardBg, borderColor: cardBorder },
-              ]}>
+            <View style={[styles.versionBox, { backgroundColor: cardBg, borderColor: cardBorder }]}>
               <Text style={[styles.versionHeader, { color: textMuted }]}>
                 {t('offline.versionsForEp', { count: currentSlot.variants.length })}
               </Text>
@@ -505,12 +445,8 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
                       style={[
                         styles.versionChip,
                         {
-                          backgroundColor: selected
-                            ? '#3b82f6'
-                            : isDark
-                            ? '#242731'
-                            : '#f1f5f9',
-                          borderColor: selected ? '#2563eb' : cardBorder,
+                          backgroundColor: selected ? '#2F6BFF' : isDark ? '#242731' : '#EEF0F4',
+                          borderColor: selected ? '#1D4ED8' : cardBorder,
                         },
                       ]}>
                       <Text
@@ -527,11 +463,7 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
             </View>
           )}
 
-          <View
-            style={[
-              styles.metaBox,
-              { backgroundColor: cardBg, borderColor: cardBorder },
-            ]}>
+          <View style={[styles.metaBox, { backgroundColor: cardBg, borderColor: cardBorder }]}>
             <View style={styles.metaItem}>
               <Text style={[styles.metaLabel, { color: textMuted }]}>{t('offline.size')}</Text>
               <Text style={[styles.metaValue, { color: textPrimary }]}>
@@ -540,10 +472,10 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
             </View>
             <View style={[styles.metaDivider, { backgroundColor: cardBorder }]} />
             <View style={styles.metaItem}>
-              <Text style={[styles.metaLabel, { color: textMuted }]}>{t('offline.resolution')}</Text>
-              <Text style={[styles.metaValue, { color: '#10b981' }]}>
-                {currentItem.resolution}
+              <Text style={[styles.metaLabel, { color: textMuted }]}>
+                {t('offline.resolution')}
               </Text>
+              <Text style={[styles.metaValue, { color: '#10b981' }]}>{currentItem.resolution}</Text>
             </View>
             <View style={[styles.metaDivider, { backgroundColor: cardBorder }]} />
             <View style={styles.metaItem}>
@@ -567,9 +499,7 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
             </View>
 
             {episodeSlots.map((slot, index) => {
-              const isPlayingSlot = slot.variants.some(
-                v => v.id === currentItem.id,
-              );
+              const isPlayingSlot = slot.variants.some(v => v.id === currentItem.id);
               const displayedItem = isPlayingSlot
                 ? currentItem
                 : pickPreferredVariant(slot, currentItem);
@@ -583,10 +513,10 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
                     {
                       backgroundColor: isPlayingSlot
                         ? isDark
-                          ? 'rgba(59, 130, 246, 0.14)'
-                          : '#eff6ff'
+                          ? 'rgba(47, 107, 255, 0.14)'
+                          : '#E7EDFF'
                         : cardBg,
-                      borderColor: isPlayingSlot ? '#3b82f6' : cardBorder,
+                      borderColor: isPlayingSlot ? '#2F6BFF' : cardBorder,
                     },
                   ]}>
                   <TouchableOpacity
@@ -598,10 +528,10 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
                         styles.slotIndexBadge,
                         {
                           backgroundColor: isPlayingSlot
-                            ? '#3b82f6'
+                            ? '#2F6BFF'
                             : isDark
-                            ? '#252834'
-                            : '#e2e8f0',
+                              ? '#1F222B'
+                              : '#DEE2E8',
                         },
                       ]}>
                       <Icon
@@ -616,7 +546,7 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
                         style={[
                           styles.playlistItemTitle,
                           {
-                            color: isPlayingSlot ? '#3b82f6' : textPrimary,
+                            color: isPlayingSlot ? '#2F6BFF' : textPrimary,
                             fontWeight: isPlayingSlot ? '700' : '600',
                           },
                         ]}
@@ -626,29 +556,21 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
 
                       <View style={styles.playlistMetaRow}>
                         <View style={styles.smallResPill}>
-                          <Text style={styles.smallResPillText}>
-                            {displayedItem.resolution}
-                          </Text>
+                          <Text style={styles.smallResPillText}>{displayedItem.resolution}</Text>
                         </View>
                         <View
                           style={[
                             styles.smallSourcePill,
                             {
-                              backgroundColor: isDark ? '#252834' : '#f1f5f9',
+                              backgroundColor: isDark ? '#1F222B' : '#EEF0F4',
                             },
                           ]}>
-                          <Text
-                            style={[
-                              styles.smallSourcePillText,
-                              { color: textMuted },
-                            ]}>
+                          <Text style={[styles.smallSourcePillText, { color: textMuted }]}>
                             {formatSourceLabel(displayedItem.source)}
                           </Text>
                         </View>
                         <Text style={[styles.slotMetaSize, { color: textMuted }]}>
-                          {offlineDownloadManager.formatBytes(
-                            displayedItem.fileSize,
-                          )}
+                          {offlineDownloadManager.formatBytes(displayedItem.fileSize)}
                         </Text>
                         {resumeSec > 5 && (
                           <Text style={styles.slotResumeText}>
@@ -658,9 +580,7 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
                       </View>
                     </View>
 
-                    <Text style={[styles.slotSeqLabel, { color: textMuted }]}>
-                      #{index + 1}
-                    </Text>
+                    <Text style={[styles.slotSeqLabel, { color: textMuted }]}>#{index + 1}</Text>
                   </TouchableOpacity>
 
                   {slot.variants.length > 1 && (
@@ -675,10 +595,10 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
                               styles.variantMiniPill,
                               {
                                 backgroundColor: activeVariant
-                                  ? '#3b82f6'
+                                  ? '#2F6BFF'
                                   : isDark
-                                  ? '#252834'
-                                  : '#f1f5f9',
+                                    ? '#1F222B'
+                                    : '#EEF0F4',
                               },
                             ]}>
                             <Text
@@ -737,7 +657,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#000',
   },
   loadingText: {
-    color: '#93c5fd',
+    color: '#7FB0FF',
     fontSize: 12,
     marginTop: 10,
     fontWeight: '600',
@@ -758,7 +678,7 @@ const styles = StyleSheet.create({
   removeCorruptBtnText: {
     color: '#ffffff',
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   headerRow: {
     flexDirection: 'row',
@@ -774,8 +694,8 @@ const styles = StyleSheet.create({
   },
   animeTitle: {
     fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    fontWeight: '600',
+    letterSpacing: 0,
   },
   episodeTitle: {
     fontSize: 12,
@@ -792,7 +712,7 @@ const styles = StyleSheet.create({
   },
   offlineBadgeText: {
     color: '#10b981',
-    fontWeight: '700',
+    fontWeight: '600',
     fontSize: 11,
   },
   navStrip: {
@@ -820,15 +740,15 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   navCenterPill: {
-    backgroundColor: 'rgba(59, 130, 246, 0.14)',
+    backgroundColor: 'rgba(47, 107, 255, 0.14)',
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 10,
   },
   navCenterText: {
     fontSize: 11,
-    fontWeight: '700',
-    color: '#3b82f6',
+    fontWeight: '600',
+    color: '#2F6BFF',
   },
   utilityRow: {
     flexDirection: 'row',
@@ -899,7 +819,7 @@ const styles = StyleSheet.create({
   },
   metaValue: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   playlistHeaderRow: {
     flexDirection: 'row',
@@ -909,7 +829,7 @@ const styles = StyleSheet.create({
   },
   playlistTitle: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   mixedSourceHint: {
     fontSize: 11,
@@ -954,7 +874,7 @@ const styles = StyleSheet.create({
   smallResPillText: {
     color: '#ffffff',
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   smallSourcePill: {
     borderRadius: 4,
@@ -970,7 +890,7 @@ const styles = StyleSheet.create({
   },
   slotResumeText: {
     fontSize: 11,
-    color: '#3b82f6',
+    color: '#2F6BFF',
     fontWeight: '600',
   },
   slotSeqLabel: {

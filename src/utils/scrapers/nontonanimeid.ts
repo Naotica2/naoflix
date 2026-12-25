@@ -1,4 +1,4 @@
-   import { load } from 'cheerio';
+import { load } from 'cheerio';
 import {
   AniDetail,
   AniStreaming,
@@ -12,10 +12,12 @@ export const __ALIAS = 'nontonanimeid';
 export const BASE = 'https://s13.nontonanimeid.boats';
 
 const headers = {
-  'user-agent': deviceUserAgent || 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
-  'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'user-agent':
+    deviceUserAgent ||
+    'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+  accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
   'accept-language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
-  'referer': BASE + '/'
+  referer: BASE + '/',
 };
 
 async function fetchPage(url: string, signal?: AbortSignal) {
@@ -32,14 +34,14 @@ async function postAjax(url: string, body: string, postUrl: string, signal?: Abo
     method: 'POST',
     headers: {
       'user-agent': headers['user-agent'],
-      'accept': '*/*',
-      'origin': BASE,
-      'referer': postUrl || BASE + '/',
+      accept: '*/*',
+      origin: BASE,
+      referer: postUrl || BASE + '/',
       'x-requested-with': 'XMLHttpRequest',
       'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
     },
     body,
-    signal
+    signal,
   });
   return await res.text();
 }
@@ -54,16 +56,17 @@ export async function latestAnime(page = 1, signal?: AbortSignal): Promise<NewAn
       const $el = $(el);
       const link = $el.find('a').first().attr('href') || '';
       const epNum = $el.find('.episodes').text().replace(/\D/g, '').trim();
-      const title = $el.find('.title span').attr('data-title-default') || $el.find('.title').text().trim();
+      const title =
+        $el.find('.title span').attr('data-title-default') || $el.find('.title').text().trim();
       let img = $el.find('img').attr('src') || '';
       if (img.startsWith('//')) img = 'https:' + img;
-      episodes.push({ 
-        title, 
-        episode: epNum, 
-        streamingLink: link, 
+      episodes.push({
+        title,
+        episode: epNum,
+        streamingLink: link,
         thumbnailUrl: img,
         releaseDate: '',
-        releaseDay: ''
+        releaseDay: '',
       });
     });
     return episodes;
@@ -89,13 +92,13 @@ export async function home(signal?: AbortSignal): Promise<EpisodeBaruHome> {
       else if (dayRaw.includes('thursday')) day = 'Kamis';
       else if (dayRaw.includes('friday')) day = 'Jumat';
       else if (dayRaw.includes('saturday')) day = 'Sabtu';
-      
+
       const animeList: any[] = [];
       $el.find('.as-anime-card').each((_, card) => {
         const $card = $(card);
-        animeList.push({ 
-          title: $card.find('.as-anime-title').text().trim(), 
-          link: $card.attr('href') || '' 
+        animeList.push({
+          title: $card.find('.as-anime-title').text().trim(),
+          link: $card.attr('href') || '',
         });
       });
       if (animeList.length) schedule[day] = animeList;
@@ -103,7 +106,7 @@ export async function home(signal?: AbortSignal): Promise<EpisodeBaruHome> {
 
     return {
       newAnime: newAnimes,
-      jadwalAnime: schedule
+      jadwalAnime: schedule,
     };
   } catch (e) {
     return { newAnime: [], jadwalAnime: {} };
@@ -119,11 +122,18 @@ export async function search(query: string, signal?: AbortSignal): Promise<Searc
     $('.as-anime-card').each((_, el) => {
       const $el = $(el);
       const link = $el.attr('href') || '';
-      const title = $el.find('.as-anime-title').attr('data-title-default') || $el.find('.as-anime-title').text().trim();
+      const title =
+        $el.find('.as-anime-title').attr('data-title-default') ||
+        $el.find('.as-anime-title').text().trim();
       let img = $el.find('img').attr('src') || '';
       if (img.startsWith('//')) img = 'https:' + img;
-      const rating = $el.find('.as-rating').text().replace(/[^\d.]/g, '').trim();
-      if (title) results.push({ title, animeUrl: link, thumbnailUrl: img, rating, genres: [], status: '' });
+      const rating = $el
+        .find('.as-rating')
+        .text()
+        .replace(/[^\d.]/g, '')
+        .trim();
+      if (title)
+        results.push({ title, animeUrl: link, thumbnailUrl: img, rating, genres: [], status: '' });
     });
     return { result: results };
   } catch (e) {
@@ -131,19 +141,36 @@ export async function search(query: string, signal?: AbortSignal): Promise<Searc
   }
 }
 
-export async function getAnimeByGenre(genreSlug: string, page = 1, signal?: AbortSignal): Promise<NewAnimeList[]> {
+export async function getAnimeByGenre(
+  genreSlug: string,
+  page = 1,
+  signal?: AbortSignal,
+): Promise<NewAnimeList[]> {
   try {
-    const url = page === 1 ? BASE + '/genres/' + genreSlug + '/' : BASE + '/genres/' + genreSlug + '/page/' + page + '/';
+    const url =
+      page === 1
+        ? BASE + '/genres/' + genreSlug + '/'
+        : BASE + '/genres/' + genreSlug + '/page/' + page + '/';
     const html = await fetchPage(url, signal);
     const $ = load(html);
     const anime: NewAnimeList[] = [];
     $('.as-anime-card').each((_, el) => {
       const $el = $(el);
       const link = $el.attr('href') || '';
-      const title = $el.find('.as-anime-title').attr('data-title-default') || $el.find('.as-anime-title').text().trim();
+      const title =
+        $el.find('.as-anime-title').attr('data-title-default') ||
+        $el.find('.as-anime-title').text().trim();
       let img = $el.find('img').attr('src') || '';
       if (img.startsWith('//')) img = 'https:' + img;
-      if (title) anime.push({ title, streamingLink: link, thumbnailUrl: img, episode: '', releaseDate: '', releaseDay: '' });
+      if (title)
+        anime.push({
+          title,
+          streamingLink: link,
+          thumbnailUrl: img,
+          episode: '',
+          releaseDate: '',
+          releaseDay: '',
+        });
     });
     return anime;
   } catch (e) {
@@ -155,17 +182,24 @@ export async function detail(animeUrl: string, signal?: AbortSignal): Promise<An
   const html = await fetchPage(animeUrl, signal);
   const $ = load(html);
   const titleEl = $('.entry-title span').first();
-  const title = titleEl.attr('data-title-default') || $('.entry-title').text().replace(/Nonton|Sub Indo/g, '').trim();
+  const title =
+    titleEl.attr('data-title-default') ||
+    $('.entry-title')
+      .text()
+      .replace(/Nonton|Sub Indo/g, '')
+      .trim();
   const score = $('.anime-card__score .value').text().trim();
   const type = $('.anime-card__score .type').text().trim();
   const synopsis = $('.synopsis-prose p').text().trim() || $('.synopsis-prose').text().trim();
-  
+
   let img = $('.anime-card__poster img').attr('src') || $('.poster img').attr('src') || '';
   if (img.startsWith('//')) img = 'https:' + img;
 
   const genres: string[] = [];
-  $('.anime-card__genres .genre-tag').each((_, el) => { genres.push($(el).text().trim()); });
-  
+  $('.anime-card__genres .genre-tag').each((_, el) => {
+    genres.push($(el).text().trim());
+  });
+
   const info: any = {};
   $('.details-list li').each((_, el) => {
     const text = $(el).text().trim();
@@ -176,14 +210,14 @@ export async function detail(animeUrl: string, signal?: AbortSignal): Promise<An
   const statusMatch = quickInfo.match(/(Finished Airing|Currently Airing|Not yet aired)/i);
   const epMatch = quickInfo.match(/(\d+)\s*Episodes?/i);
   const durMatch = quickInfo.match(/([\d.]+)\s*min/i);
-  
+
   const episodes: any[] = [];
   $('.episode-list-items .episode-item').each((_, el) => {
     const $el = $(el);
-    episodes.push({ 
-      title: $el.find('.ep-title').text().trim(), 
-      releaseDate: $el.find('.ep-date').text().trim(), 
-      link: $el.attr('data-episode-url') || $el.attr('href') || '' 
+    episodes.push({
+      title: $el.find('.ep-title').text().trim(),
+      releaseDate: $el.find('.ep-date').text().trim(),
+      link: $el.attr('data-episode-url') || $el.attr('href') || '',
     });
   });
 
@@ -198,10 +232,10 @@ export async function detail(animeUrl: string, signal?: AbortSignal): Promise<An
     minutesPerEp: durMatch ? durMatch[1] + ' min' : '',
     thumbnailUrl: img,
     alternativeTitle: '',
-    rating: score || info['Rating'] || '',
-    releaseYear: info['Aired'] || '',
+    rating: score || info.Rating || '',
+    releaseYear: info.Aired || '',
     status: statusMatch ? statusMatch[1] : '',
-    studio: info['Studios'] || '',
+    studio: info.Studios || '',
     animeType: type || 'TV',
   };
 }
@@ -210,8 +244,13 @@ export async function streaming(episodeUrl: string, signal?: AbortSignal): Promi
   const html = await fetchPage(episodeUrl, signal);
   const $ = load(html);
   const titleEl = $('.entry-title span').first();
-  const epTitle = (titleEl.attr('data-title-default') || titleEl.text().trim()) + ' Episode ' + ($('.entry-title').text().match(/Episode\s+(\d+)/i)?.[1] || '');
-  
+  const epTitle =
+    (titleEl.attr('data-title-default') || titleEl.text().trim()) +
+    ' Episode ' +
+    ($('.entry-title')
+      .text()
+      .match(/Episode\s+(\d+)/i)?.[1] || '');
+
   let nonce = '';
   let postId = '';
   const b64Matches = html.match(/data:text\/javascript;base64,([A-Za-z0-9+/=]+)/g) || [];
@@ -227,20 +266,23 @@ export async function streaming(episodeUrl: string, signal?: AbortSignal): Promi
   }
   $('script').each((_, el) => {
     const text = $(el).html() || '';
-    if (!nonce) { const m = text.match(/"nonce"\s*:\s*"([^"]+)"/); if (m) nonce = m[1]; }
+    if (!nonce) {
+      const m = text.match(/"nonce"\s*:\s*"([^"]+)"/);
+      if (m) nonce = m[1];
+    }
   });
-  
+
   const firstOption = $('#player-option-1');
   postId = firstOption.attr('data-post') || '';
-  
+
   const servers: any[] = [];
   $('.kotak_player_option').each((_, el) => {
     const $el = $(el);
-    servers.push({ 
-      name: $el.find('span').text().trim(), 
-      type: $el.attr('data-type') || '', 
-      nume: $el.attr('data-nume') || '', 
-      post: $el.attr('data-post') || '' 
+    servers.push({
+      name: $el.find('span').text().trim(),
+      type: $el.attr('data-type') || '',
+      nume: $el.attr('data-nume') || '',
+      post: $el.attr('data-post') || '',
     });
   });
 
@@ -264,11 +306,28 @@ export async function streaming(episodeUrl: string, signal?: AbortSignal): Promi
   if (servers.length > 0) {
     const nontonServer = servers.find(s => s.name.toLowerCase().includes('nonton')) || servers[0];
     defaultRes = nontonServer.name;
-    defaultResData = 'nontonanimeid::' + JSON.stringify({ post: nontonServer.post || postId, nume: nontonServer.nume, type: nontonServer.type, nonce });
+    defaultResData =
+      'nontonanimeid::' +
+      JSON.stringify({
+        post: nontonServer.post || postId,
+        nume: nontonServer.nume,
+        type: nontonServer.type,
+        nonce,
+      });
 
     // Auto-resolve embed URL so video plays immediately instead of opening website
     try {
-      const resolved = await getResolution(episodeUrl, '', JSON.stringify({ post: nontonServer.post || postId, nume: nontonServer.nume, type: nontonServer.type, nonce }), signal);
+      const resolved = await getResolution(
+        episodeUrl,
+        '',
+        JSON.stringify({
+          post: nontonServer.post || postId,
+          nume: nontonServer.nume,
+          type: nontonServer.type,
+          nonce,
+        }),
+        signal,
+      );
       if (resolved.embedUrl) {
         resolvedEmbedUrl = resolved.embedUrl;
       }
@@ -288,20 +347,27 @@ export async function streaming(episodeUrl: string, signal?: AbortSignal): Promi
     resolution: defaultRes || undefined,
     resolutionRaw: servers.map(s => ({
       resolution: s.name,
-      dataContent: 'nontonanimeid::' + JSON.stringify({ post: s.post || postId, nume: s.nume, type: s.type, nonce })
+      dataContent:
+        'nontonanimeid::' +
+        JSON.stringify({ post: s.post || postId, nume: s.nume, type: s.type, nonce }),
     })),
     thumbnailUrl: thumbnail,
     episodeData: {
       previous: prevLink,
       next: nextLink,
-      animeDetail: allEpLink
+      animeDetail: allEpLink,
     },
     reqNonceAction: 'nontonanimeid',
-    reqResolutionWithNonceAction: defaultResData || ''
+    reqResolutionWithNonceAction: defaultResData || '',
   };
 }
 
-export async function getResolution(url: string, type: string, reqOpt?: string, signal?: AbortSignal) {
+export async function getResolution(
+  url: string,
+  type: string,
+  reqOpt?: string,
+  signal?: AbortSignal,
+) {
   try {
     const data = JSON.parse(reqOpt || '{}');
     const ajaxUrl = BASE + '/wp-admin/admin-ajax.php';

@@ -19,8 +19,7 @@ export const __ALIAS = 'animelovers';
 export const BASE_URL = 'https://api.animeverse.id/api/v1';
 export const LEGACY_BASE_URL = 'https://apps.animekita.org/api/v1.2.5';
 
-const V2_PASSPHRASE =
-  'TIR9cVnmr1rxOqtGIztdGy2UX704PbZ2EHoJAhyeojolU3IZxZ4YEaPQcawSXvLq';
+const V2_PASSPHRASE = 'TIR9cVnmr1rxOqtGIztdGy2UX704PbZ2EHoJAhyeojolU3IZxZ4YEaPQcawSXvLq';
 const HKDF_INFO = 'anilovers-enc-session-v3';
 const CACHE_TTL_SHORT = 5 * 60 * 1000;
 const CACHE_TTL_LONG = 60 * 60 * 1000;
@@ -70,10 +69,8 @@ function setCache<T>(key: string, data: T, ttl: number = CACHE_TTL_SHORT): void 
 const CURVE_P = (1n << 255n) - 19n;
 const CURVE_A24 = 121665n;
 
-let prngState0 = (BigInt(Date.now()) ^ 0x9e3779b97f4a7c15n) || 1n;
-let prngState1 =
-  (BigInt(Math.floor(Math.random() * 0xffffffff)) << 32n) ^
-  0xbf58476d1ce4e5b9n;
+let prngState0 = BigInt(Date.now()) ^ 0x9e3779b97f4a7c15n || 1n;
+let prngState1 = (BigInt(Math.floor(Math.random() * 0xffffffff)) << 32n) ^ 0xbf58476d1ce4e5b9n;
 
 function randomBytes(length: number): Uint8Array {
   const out = new Uint8Array(length);
@@ -455,7 +452,10 @@ function normalizeSlug(slugOrUrl: string): string {
   } else if (/^https?:\/\//i.test(clean)) {
     clean = clean.replace(/^https?:\/\/[^/]+\//i, '');
   }
-  return clean.replace(/^\/+|\/+$/g, '').split('?')[0].split('#')[0];
+  return clean
+    .replace(/^\/+|\/+$/g, '')
+    .split('?')[0]
+    .split('#')[0];
 }
 
 function formatEpisodeTitle(rawCh: string): string {
@@ -687,18 +687,15 @@ export async function home(signal?: AbortSignal): Promise<EpisodeBaruHome> {
   return payload;
 }
 
-export async function latestAnime(
-  page: number = 1,
-  signal?: AbortSignal,
-): Promise<NewAnimeList[]> {
+export async function latestAnime(page: number = 1, signal?: AbortSignal): Promise<NewAnimeList[]> {
   const p = Math.max(1, Number(page) || 1);
   const cacheKey = `al_v1_ongoing_${p}`;
   const cached = getCached<NewAnimeList[]>(cacheKey);
   if (cached) return cached;
 
-  const list = await requestEncrypted<any[]>(`/series/ongoing?page=${p}&limit=18`, { signal }).catch(
-    () => [],
-  );
+  const list = await requestEncrypted<any[]>(`/series/ongoing?page=${p}&limit=18`, {
+    signal,
+  }).catch(() => []);
   const mapped = (Array.isArray(list) ? list : []).map(mapSeriesToNewAnime);
   if (mapped.length > 0) {
     setCache(cacheKey, mapped, CACHE_TTL_SHORT);
@@ -733,10 +730,7 @@ export async function search(query: string, signal?: AbortSignal): Promise<Searc
   return payload;
 }
 
-export async function searchMovies(
-  page: number = 1,
-  signal?: AbortSignal,
-): Promise<SearchAnime> {
+export async function searchMovies(page: number = 1, signal?: AbortSignal): Promise<SearchAnime> {
   const p = Math.max(1, Number(page) || 1);
   const cacheKey = `al_v1_movies_${p}`;
   const cached = getCached<SearchAnime>(cacheKey);
@@ -745,8 +739,7 @@ export async function searchMovies(
   const list = await requestEncrypted<any[]>(`/series/movie?page=${p}&limit=20`, { signal });
   const mapped = (Array.isArray(list) ? list : []).map(item => ({
     ...mapSeriesToSearchItem(item),
-    genres:
-      Array.isArray(item?.genre) && item.genre.length > 0 ? item.genre : ['Movie'],
+    genres: Array.isArray(item?.genre) && item.genre.length > 0 ? item.genre : ['Movie'],
   }));
 
   const payload: SearchAnime = { result: mapped };
@@ -778,10 +771,12 @@ export async function detail(slugOrUrl: string, signal?: AbortSignal): Promise<A
   const episodeList: AniDetailEpsList[] = rawEpisodes.map((ep: any) => {
     const epNum = String(ep.episode ?? ep.indexEps ?? '1');
     const epPostUrl = String(ep.url || ep.id || epNum);
+    const epThumb = ep.thumbnail || ep.thumb || ep.cover || ep.image || ep.poster || '';
     return {
       title: formatEpisodeTitle(epNum),
       link: `animelovers://ep/${canonicalSlug}/${encodeURIComponent(epPostUrl)}/${encodeURIComponent(epNum)}`,
       releaseDate: formatEpisodeDate(ep.time_update || ep.time),
+      ...(typeof epThumb === 'string' && epThumb ? { thumbnail: epThumb } : {}),
     };
   });
 
@@ -806,7 +801,11 @@ export async function detail(slugOrUrl: string, signal?: AbortSignal): Promise<A
     detailOnly: false,
     episodeList,
     epsTotal: totalCount > 0 ? `${totalCount} Eps` : '?',
-    minutesPerEp: String(data.type || '').toLowerCase().includes('movie') ? 'Movie' : '24 min',
+    minutesPerEp: String(data.type || '')
+      .toLowerCase()
+      .includes('movie')
+      ? 'Movie'
+      : '24 min',
     thumbnailUrl: data.cover || '',
     alternativeTitle: data.titleAlt?.romaji || data.titleAlt?.english || '',
     rating: data.score ? String(data.score) : 'N/A',
@@ -828,7 +827,8 @@ export async function detail(slugOrUrl: string, signal?: AbortSignal): Promise<A
   if (slugOrId !== canonicalSlug) seriesMetaCache.set(slugOrId, metaEntry);
 
   setCache(cacheKey, result, CACHE_TTL_SHORT);
-  if (canonicalSlug !== slugOrId) setCache(`al_v1_detail_${canonicalSlug}`, result, CACHE_TTL_SHORT);
+  if (canonicalSlug !== slugOrId)
+    setCache(`al_v1_detail_${canonicalSlug}`, result, CACHE_TTL_SHORT);
   return result;
 }
 
@@ -840,10 +840,10 @@ async function getSeriesEpisodesWithStreams(
   if (cached && Date.now() < cached.expiry) {
     return cached.items;
   }
-  const eps = await requestEncrypted<any[]>(
-    `/episodes?series_id=${encodeURIComponent(seriesId)}`,
-    { timeoutMs: 20000, signal },
-  );
+  const eps = await requestEncrypted<any[]>(`/episodes?series_id=${encodeURIComponent(seriesId)}`, {
+    timeoutMs: 20000,
+    signal,
+  });
   const list = Array.isArray(eps) ? eps : [];
   if (list.length > 0) {
     seriesEpisodesCache.set(seriesId, { items: list, expiry: Date.now() + CACHE_TTL_SHORT });
@@ -889,9 +889,7 @@ export async function streaming(
     const allEps = await getSeriesEpisodesWithStreams(meta.seriesId, signal).catch(() => []);
     epObj =
       allEps.find(e => String(e.url || '') === postId || String(e.id || '') === postId) ||
-      allEps.find(
-        e => String(e.episode ?? '') === epNum || String(e.indexEps ?? '') === epNum,
-      ) ||
+      allEps.find(e => String(e.episode ?? '') === epNum || String(e.indexEps ?? '') === epNum) ||
       null;
   }
 

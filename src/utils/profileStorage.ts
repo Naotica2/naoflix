@@ -22,7 +22,7 @@ export async function validateFileSize(uri: string, maxMb: number): Promise<bool
   }
 }
 
-function getFileInfo(uri: string): { ext: string, type: string } {
+function getFileInfo(uri: string): { ext: string; type: string } {
   let ext = uri.split('.').pop()?.toLowerCase() || 'jpg';
   ext = ext.split('?')[0];
 
@@ -30,7 +30,7 @@ function getFileInfo(uri: string): { ext: string, type: string } {
   if (ext === 'png') type = 'image/png';
   if (ext === 'gif') type = 'image/gif';
   if (ext === 'webp') type = 'image/webp';
-  
+
   if (!['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext)) {
     ext = 'jpg';
     type = 'image/jpeg';
@@ -43,7 +43,7 @@ async function uploadToSupabase(
   bucket: 'avatars' | 'banners',
   userId: string,
   uri: string,
-  maxMb: number
+  maxMb: number,
 ): Promise<UploadResult> {
   try {
     const isValidSize = await validateFileSize(uri, maxMb);
@@ -73,7 +73,7 @@ async function uploadToSupabase(
     const response = await fetch(uploadUrl, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${token}`,
+        Authorization: `Bearer ${token}`,
       },
       body: formData,
     });
@@ -84,9 +84,10 @@ async function uploadToSupabase(
       return { error: tSync('profileStorage.uploadFailed') };
     }
 
-    const { data: { publicUrl } } = supabase.storage.from(bucket).getPublicUrl(fileName);
+    const {
+      data: { publicUrl },
+    } = supabase.storage.from(bucket).getPublicUrl(fileName);
     return { url: publicUrl };
-
   } catch (error) {
     console.error(`Error uploading ${bucket}:`, error);
     return { error: tSync('profileStorage.systemError') };

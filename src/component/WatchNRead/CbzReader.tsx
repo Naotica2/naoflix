@@ -4,7 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 import ReactNativeBlobUtil from 'react-native-blob-util';
 import { SystemBars } from 'react-native-edge-to-edge';
-import { Appbar, Button, IconButton, ProgressBar, Text, useTheme } from 'react-native-paper';
+import {
+  Button,
+  IconButton as PaperIconButton,
+  ProgressBar,
+  Text,
+  useTheme,
+} from 'react-native-paper';
+import { AppBar, IconButton } from '../../ui';
 import SystemNavigationBar from 'react-native-system-navigation-bar';
 import WebView, { WebViewMessageEvent } from 'react-native-webview';
 import { unzip } from 'react-native-zip-archive';
@@ -89,29 +96,22 @@ export default function ComicsReading(props: Props) {
       headerTitle: t('reader.readOffline'),
       headerShown: !isFullscreen,
       header: headerProps => (
-        <Appbar.Header>
-          {headerProps.back && (
-            <Appbar.BackAction
-              onPress={() => {
-                headerProps.navigation.goBack();
-              }}
+        <AppBar
+          showBack
+          onBack={() => headerProps.navigation.goBack()}
+          title={
+            typeof headerProps.options.headerTitle === 'string'
+              ? headerProps.options.headerTitle
+              : ''
+          }
+          right={
+            <IconButton
+              icon={isFullscreen ? 'fullscreen-exit' : 'fullscreen'}
+              accessibilityLabel="Fullscreen"
+              onPress={() => setIsFullscreen(f => !f)}
             />
-          )}
-          <Appbar.Content
-            titleStyle={{ fontWeight: 'bold' }}
-            title={
-              typeof headerProps.options.headerTitle === 'string'
-                ? headerProps.options.headerTitle
-                : ''
-            }
-          />
-          <Appbar.Action
-            icon={isFullscreen ? 'fullscreen-exit' : 'fullscreen'}
-            onPress={() => {
-              setIsFullscreen(f => !f);
-            }}
-          />
-        </Appbar.Header>
+          }
+        />
       ),
     });
   }, [isFullscreen, props.navigation, t]);
@@ -161,10 +161,9 @@ export default function ComicsReading(props: Props) {
     });
   };
 
-
-  const bgColor = theme.dark ? '#121212' : '#ffffff';
-  const shimmerBase = theme.dark ? '#333333' : '#e0e0e0';
-  const shimmerHighlight = theme.dark ? '#444444' : '#f0f0f0';
+  const bgColor = theme.dark ? '#0F0F0F' : '#ffffff';
+  const shimmerBase = theme.dark ? '#333333' : '#F2F2F2';
+  const shimmerHighlight = theme.dark ? '#22252E' : '#EEF0F4';
   const errorTextColor = theme.dark ? '#ffb4ab' : '#ba1a1a';
 
   const errorSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="${errorTextColor}"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`;
@@ -240,7 +239,7 @@ export default function ComicsReading(props: Props) {
 
       .img-wrapper.is-error {
         min-height: 250px;
-        background-color: ${theme.dark ? '#2a2a2a' : '#ffebee'};
+        background-color: ${theme.dark ? '#303030' : '#ffebee'};
         cursor: pointer;
         display: flex;
         flex-direction: column;
@@ -270,7 +269,15 @@ export default function ComicsReading(props: Props) {
       .img-wrapper.is-error img { display: none; }
     </style>
   `,
-    [bgColor, shimmerBase, shimmerHighlight, theme.dark, imageLoadFailedText, errorTextColor, errorIconUrl],
+    [
+      bgColor,
+      shimmerBase,
+      shimmerHighlight,
+      theme.dark,
+      imageLoadFailedText,
+      errorTextColor,
+      errorIconUrl,
+    ],
   );
 
   const body = comicImages
@@ -365,7 +372,7 @@ export default function ComicsReading(props: Props) {
           right: 5,
           zIndex: 999,
         }}>
-        <IconButton
+        <PaperIconButton
           onPress={() => setIsFullscreen(false)}
           iconColor={theme.colors.primary}
           icon="fullscreen-exit"
@@ -414,7 +421,7 @@ export default function ComicsReading(props: Props) {
 
             <View style={{ width: 16 }} />
 
-            <IconButton
+            <PaperIconButton
               icon="minus"
               size={20}
               onPress={() => changeSpeed(-0.2)}
@@ -423,7 +430,7 @@ export default function ComicsReading(props: Props) {
             <Text variant="labelLarge" style={{ marginHorizontal: 4 }}>
               {scrollSpeed.toFixed(1)}x
             </Text>
-            <IconButton
+            <PaperIconButton
               icon="plus"
               size={20}
               onPress={() => changeSpeed(0.2)}

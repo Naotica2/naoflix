@@ -1,4 +1,10 @@
-import { AniDetail, AniStreaming, EpisodeBaruHome, NewAnimeList, SearchAnime } from '../types/anime';
+import {
+  AniDetail,
+  AniStreaming,
+  EpisodeBaruHome,
+  NewAnimeList,
+  SearchAnime,
+} from '../types/anime';
 import { tSync } from '../misc/LanguageContext';
 import deviceUserAgent from './deviceUserAgent';
 
@@ -62,11 +68,16 @@ async function extractDirectVideoUrl(
       }
     }
 
-    const videoSrcMatch = html.match(/(?:src|source|file|url)\s*[:=]\s*['"]?(https?:\/\/[^'">\s]+\.(?:mp4|m3u8)[^'">\s]*)/i);
+    const videoSrcMatch = html.match(
+      /(?:src|source|file|url)\s*[:=]\s*['"]?(https?:\/\/[^'">\s]+\.(?:mp4|m3u8)[^'">\s]*)/i,
+    );
     if (videoSrcMatch && videoSrcMatch[1]) {
       const url = videoSrcMatch[1];
       const isHlsCheck = url.includes('.m3u8');
-      return { url: isHlsCheck ? (url.includes('?') ? `${url}&is_hls=1` : `${url}?is_hls=1`) : url, type: isHlsCheck ? 'hls' : 'mp4' };
+      return {
+        url: isHlsCheck ? (url.includes('?') ? `${url}&is_hls=1` : `${url}?is_hls=1`) : url,
+        type: isHlsCheck ? 'hls' : 'mp4',
+      };
     }
 
     if (pageUrl.includes('yourupload.com') || pageUrl.includes('yup.php')) {
@@ -100,24 +111,28 @@ function getReqId() {
   return reqid;
 }
 
-async function getBloggerVideo(url: string, quality: string = '720', signal?: AbortSignal): Promise<string> {
+async function getBloggerVideo(
+  url: string,
+  quality: string = '720',
+  signal?: AbortSignal,
+): Promise<string> {
   const res = await fetch(url, { headers: { 'User-Agent': deviceUserAgent }, signal });
   const text = await res.text();
   try {
     const streamsMatch = text.match(/"streams":(\[.*?\])/);
     if (streamsMatch && streamsMatch[1]) {
-       const streamsArr = JSON.parse(streamsMatch[1]);
-       let targetFormat = 22; // 720p
-       if (quality === '360') targetFormat = 18;
-       else if (quality === '480') targetFormat = 59;
-       else if (quality === '1080') targetFormat = 37;
+      const streamsArr = JSON.parse(streamsMatch[1]);
+      let targetFormat = 22; // 720p
+      if (quality === '360') targetFormat = 18;
+      else if (quality === '480') targetFormat = 59;
+      else if (quality === '1080') targetFormat = 37;
 
-       let best = streamsArr.find((s: any) => s.format_id === targetFormat);
-       if (!best && quality === '720') best = streamsArr.find((s: any) => s.format_id === 59);
-       if (!best) best = streamsArr.find((s: any) => s.format_id === 18);
-       if (!best && streamsArr.length > 0) best = streamsArr[0];
+      let best = streamsArr.find((s: any) => s.format_id === targetFormat);
+      if (!best && quality === '720') best = streamsArr.find((s: any) => s.format_id === 59);
+      if (!best) best = streamsArr.find((s: any) => s.format_id === 18);
+      if (!best && streamsArr.length > 0) best = streamsArr[0];
 
-       if (best && best.play_url) return best.play_url;
+      if (best && best.play_url) return best.play_url;
     }
     return text.split('"streams":[{"play_url":"')[1].split('"')[0];
   } catch {
@@ -144,21 +159,22 @@ async function getBloggerVideo(url: string, quality: string = '720', signal?: Ab
     const apiText = await response.text();
     const links = apiText.split('https://rr');
     if (links.length > 1) {
-       links.shift();
-       const cleanedLinks = links
-         .map(l => {
-           const encoded = l.split('\\\\",[')[0].replace(/\\\\/g, '\\');
-           try {
-             return JSON.parse(`"https://rr${encoded}"`) as string;
-           } catch {
-             return `https://rr${encoded}`;
-           }
-         })
-         .filter(Boolean);
-       if (quality === '360' && cleanedLinks.length >= 1) return cleanedLinks[0];
-       if (quality === '480' && cleanedLinks.length >= 2) return cleanedLinks[1];
-       if ((quality === '720' || quality === '1080') && cleanedLinks.length >= 1) return cleanedLinks[cleanedLinks.length - 1];
-       return cleanedLinks[cleanedLinks.length - 1];
+      links.shift();
+      const cleanedLinks = links
+        .map(l => {
+          const encoded = l.split('\\\\",[')[0].replace(/\\\\/g, '\\');
+          try {
+            return JSON.parse(`"https://rr${encoded}"`) as string;
+          } catch {
+            return `https://rr${encoded}`;
+          }
+        })
+        .filter(Boolean);
+      if (quality === '360' && cleanedLinks.length >= 1) return cleanedLinks[0];
+      if (quality === '480' && cleanedLinks.length >= 2) return cleanedLinks[1];
+      if ((quality === '720' || quality === '1080') && cleanedLinks.length >= 1)
+        return cleanedLinks[cleanedLinks.length - 1];
+      return cleanedLinks[cleanedLinks.length - 1];
     }
     throw new Error('Gagal memuat video blogger');
   }
@@ -193,7 +209,7 @@ const sankaAnimeApi = {
         const timeoutId = setTimeout(() => controller.abort(), 8000);
         const onAbort = () => controller.abort();
         if (signal) signal.addEventListener('abort', onAbort);
-        
+
         let res;
         try {
           res = await fetch(url, { signal: controller.signal });
@@ -201,13 +217,13 @@ const sankaAnimeApi = {
           clearTimeout(timeoutId);
           if (signal) signal.removeEventListener('abort', onAbort);
         }
-        
+
         if (!res.ok) {
           throw new Error(`AnimeIndo Network Error: ${res.status}`);
         }
 
         const json = await res.json();
-        
+
         if (json.status === 200 || json.status === 'success') {
           apiCache.set(cacheKey, { data: json, timestamp: now });
           return json;
@@ -235,7 +251,7 @@ const sankaAnimeApi = {
       ]);
 
       const newAnime: NewAnimeList[] = [];
-      
+
       const addToList = (list: any[], typeName: string) => {
         if (Array.isArray(list)) {
           list.forEach((item: any) => {
@@ -318,8 +334,8 @@ const sankaAnimeApi = {
           const timeout = setTimeout(() => controller.abort(), 6000);
           const jikanUrl = `https://api.jikan.moe/v4/anime?q=${encodeURIComponent(query)}&limit=1`;
           const jikanRes = await fetch(jikanUrl, {
-            headers: { 'Accept': 'application/json' },
-            signal: controller.signal
+            headers: { Accept: 'application/json' },
+            signal: controller.signal,
           });
           clearTimeout(timeout);
           const jikanJson = await jikanRes.json();
@@ -342,7 +358,10 @@ const sankaAnimeApi = {
 
       let romajiRes: any = null;
       if (romajiTitle && romajiTitle.toLowerCase() !== query.toLowerCase()) {
-        romajiRes = await this.fetchSanka(`/search/${encodeURIComponent(romajiTitle)}`, signal).catch(() => ({ data: [] }));
+        romajiRes = await this.fetchSanka(
+          `/search/${encodeURIComponent(romajiTitle)}`,
+          signal,
+        ).catch(() => ({ data: [] }));
       }
 
       if (romajiRes?.data) {
@@ -361,23 +380,31 @@ const sankaAnimeApi = {
         const lowerQuery = query.toLowerCase();
         const lowerRomaji = romajiTitle ? romajiTitle.toLowerCase() : '';
         const allLatest = pages.flatMap(p => p?.data || []);
-        
+
         for (const item of allLatest) {
           if (!item.title) continue;
           const lowerTitle = item.title.toLowerCase();
-          if (lowerTitle.includes(lowerQuery) || (lowerRomaji && lowerTitle.includes(lowerRomaji))) {
+          if (
+            lowerTitle.includes(lowerQuery) ||
+            (lowerRomaji && lowerTitle.includes(lowerRomaji))
+          ) {
             const animeSlugRaw = item.slug.replace(/-episode-\d+.*$/, '');
-            pushItem({
-              ...item,
-              slug: animeSlugRaw,
-              title: item.title.replace(/\sEpisode\s\d+.*$/i, ''),
-              status: 'Ongoing',
-            }, true);
+            pushItem(
+              {
+                ...item,
+                slug: animeSlugRaw,
+                title: item.title.replace(/\sEpisode\s\d+.*$/i, ''),
+                status: 'Ongoing',
+              },
+              true,
+            );
           }
         }
       };
 
-      try { scanLatestPages([lat1, lat2, lat3]); } catch {}
+      try {
+        scanLatestPages([lat1, lat2, lat3]);
+      } catch {}
 
       if (result.length === 0) {
         try {
@@ -389,8 +416,7 @@ const sankaAnimeApi = {
             this.fetchSanka('/latest/8', signal).catch(() => null),
           ]);
           scanLatestPages(morePages);
-        } catch {
-        }
+        } catch {}
       }
 
       return { result };
@@ -409,7 +435,7 @@ const sankaAnimeApi = {
 
       const res = await this.fetchSanka(`/anime/${encodedSlug}`, signal);
       const data = res.data;
-      
+
       if (!data) {
         throw new Error('Data anime kosong atau tidak tersedia.');
       }
@@ -418,23 +444,23 @@ const sankaAnimeApi = {
       if (Array.isArray(data.episodes)) {
         data.episodes.forEach((ep: any) => {
           let epTitle = String(ep.eps_title || '').trim();
-          
+
           epTitle = epTitle.replace(/^Episode\s+/i, 'Episode ');
-          
+
           if (/^\d/.test(epTitle)) {
-             epTitle = `Episode ${epTitle}`;
+            epTitle = `Episode ${epTitle}`;
           }
 
           episodeList.push({
             title: epTitle,
             link: `sanka://episode/${encodeURIComponent(ep.eps_slug)}`,
-            releaseDate: ''
+            releaseDate: '',
           });
         });
       }
 
       if (episodeList.length > 1 && episodeList[0].title.includes('01') === false) {
-         episodeList.reverse();
+        episodeList.reverse();
       }
 
       return {
@@ -471,7 +497,7 @@ const sankaAnimeApi = {
 
       const res = await this.fetchSanka(`/episode/${encodedSlug}`, signal);
       const data = res.data;
-      
+
       if (!data || !data.stream_links) throw new Error('Data episode tidak ditemukan.');
 
       let primaryStreamUrl = '';
@@ -480,43 +506,48 @@ const sankaAnimeApi = {
       let serverResolutions: { resolution: string; dataContent: string }[] = [];
 
       if (Array.isArray(data.stream_links)) {
-        const availableLinks = data.stream_links.filter((link: any) => 
-          link.server && !link.server.toUpperCase().includes('GDRIVE')
+        const availableLinks = data.stream_links.filter(
+          (link: any) => link.server && !link.server.toUpperCase().includes('GDRIVE'),
         );
 
         const newServerResolutions: { resolution: string; dataContent: string }[] = [];
         availableLinks.forEach((link: any) => {
           const s = link.server ? link.server.toUpperCase() : '';
           if (s === 'B-TUBE') {
-            newServerResolutions.push({ resolution: '360p (SD)', dataContent: `sanka-server:${link.server}|360::${link.url}` });
-            newServerResolutions.push({ resolution: '480p (SD)', dataContent: `sanka-server:${link.server}|480::${link.url}` });
-            newServerResolutions.push({ resolution: '720p (HD)', dataContent: `sanka-server:${link.server}|720::${link.url}` });
+            newServerResolutions.push({
+              resolution: '360p (SD)',
+              dataContent: `sanka-server:${link.server}|360::${link.url}`,
+            });
+            newServerResolutions.push({
+              resolution: '480p (SD)',
+              dataContent: `sanka-server:${link.server}|480::${link.url}`,
+            });
+            newServerResolutions.push({
+              resolution: '720p (HD)',
+              dataContent: `sanka-server:${link.server}|720::${link.url}`,
+            });
           } else {
             let resName = link.server;
             if (s === 'CEPAT') resName = '1080p (Auto)';
             else if (s === 'MP4') resName = 'MP4Upload';
             else if (s === 'YUP') resName = 'YouRUpload';
-            
+
             newServerResolutions.push({
               resolution: resName,
-              dataContent: `sanka-server:${link.server}::${link.url}`
+              dataContent: `sanka-server:${link.server}::${link.url}`,
             });
           }
         });
         serverResolutions = newServerResolutions;
 
-        const btube = availableLinks.find((s: any) =>
-          s.server && s.server.toUpperCase() === 'B-TUBE'
+        const btube = availableLinks.find(
+          (s: any) => s.server && s.server.toUpperCase() === 'B-TUBE',
         );
-        const cepat = availableLinks.find((s: any) =>
-          s.server && s.server.toUpperCase() === 'CEPAT'
+        const cepat = availableLinks.find(
+          (s: any) => s.server && s.server.toUpperCase() === 'CEPAT',
         );
-        const mp4up = availableLinks.find((s: any) =>
-          s.server && s.server.toUpperCase() === 'MP4'
-        );
-        const yup = availableLinks.find((s: any) =>
-          s.server && s.server.toUpperCase() === 'YUP'
-        );
+        const mp4up = availableLinks.find((s: any) => s.server && s.server.toUpperCase() === 'MP4');
+        const yup = availableLinks.find((s: any) => s.server && s.server.toUpperCase() === 'YUP');
         const mainStream = btube || cepat || mp4up || yup || availableLinks[0];
 
         if (mainStream) {
@@ -525,10 +556,10 @@ const sankaAnimeApi = {
       }
 
       if (primaryStreamUrl) {
-        const originalUrl = primaryStreamUrl;
         const extracted = await extractDirectVideoUrl(primaryStreamUrl, '360', signal);
         if (extracted) {
-          const isDirectHostNativePlayable = !extracted.url.includes('mp4upload') && !extracted.url.includes('vidcache');
+          const isDirectHostNativePlayable =
+            !extracted.url.includes('mp4upload') && !extracted.url.includes('vidcache');
           if (isDirectHostNativePlayable || extracted.type === 'hls') {
             primaryStreamUrl = extracted.url;
           }
@@ -540,7 +571,10 @@ const sankaAnimeApi = {
       }
 
       if (!downloadLink && Array.isArray(data.download_links) && data.download_links.length > 0) {
-        const bestDl = data.download_links.find((d: any) => d.server && d.server.toLowerCase().includes('gdrive')) || data.download_links[0];
+        const bestDl =
+          data.download_links.find(
+            (d: any) => d.server && d.server.toLowerCase().includes('gdrive'),
+          ) || data.download_links[0];
         downloadLink = bestDl.url;
       }
 
@@ -572,19 +606,20 @@ const sankaAnimeApi = {
         streamingType: (isNativePlayable ? 'raw' : 'embed') as 'raw' | 'embed',
         downloadLink: downloadLink,
         isHls: streamIsHls,
-        resolution: serverResolutions.length > 0
-          ? (serverResolutions.find(s => s.resolution === '360p (SD)')?.resolution
-            || serverResolutions.find(s => s.resolution === '480p (SD)')?.resolution
-            || serverResolutions.find(s => s.resolution === '720p (HD)')?.resolution
-            || serverResolutions.find(s => s.resolution === '1080p (Auto)')?.resolution
-            || serverResolutions[0].resolution)
-          : undefined,
+        resolution:
+          serverResolutions.length > 0
+            ? serverResolutions.find(s => s.resolution === '360p (SD)')?.resolution ||
+              serverResolutions.find(s => s.resolution === '480p (SD)')?.resolution ||
+              serverResolutions.find(s => s.resolution === '720p (HD)')?.resolution ||
+              serverResolutions.find(s => s.resolution === '1080p (Auto)')?.resolution ||
+              serverResolutions[0].resolution
+            : undefined,
         resolutionRaw: serverResolutions,
         thumbnailUrl: data.poster || '',
-        episodeData: { 
-            animeDetail: animeDetailUrl,
-            previous: data.prev_slug ? `sanka://episode/${encodeURIComponent(data.prev_slug)}` : '',
-            next: data.next_slug ? `sanka://episode/${encodeURIComponent(data.next_slug)}` : ''
+        episodeData: {
+          animeDetail: animeDetailUrl,
+          previous: data.prev_slug ? `sanka://episode/${encodeURIComponent(data.prev_slug)}` : '',
+          next: data.next_slug ? `sanka://episode/${encodeURIComponent(data.next_slug)}` : '',
         },
         reqNonceAction: 'sanka-api',
         reqResolutionWithNonceAction: 'sanka-api',
@@ -605,7 +640,7 @@ const sankaAnimeApi = {
 
     let quality = '720';
     if (serverPrefix.includes('|')) {
-       quality = serverPrefix.split('|')[1];
+      quality = serverPrefix.split('|')[1];
     }
 
     const extracted = await extractDirectVideoUrl(serverPageUrl, quality, signal);
@@ -628,7 +663,7 @@ const sankaAnimeApi = {
 
   flushCache() {
     apiCache.clear();
-  }
+  },
 };
 
 export default sankaAnimeApi;

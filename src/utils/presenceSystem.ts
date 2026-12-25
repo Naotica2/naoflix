@@ -80,7 +80,7 @@ export const clearActivity = async () => {
 
 export function usePresenceActivity(activity: string) {
   const { user } = useAuth();
-  
+
   useEffect(() => {
     if (user) {
       updateActivity(activity);

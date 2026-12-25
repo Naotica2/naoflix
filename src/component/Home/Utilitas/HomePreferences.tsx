@@ -1,16 +1,16 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { memo, useCallback } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
-import { List, Switch, useTheme } from 'react-native-paper';
+import { ScrollView, Switch, View } from 'react-native';
 import { useLanguage } from '../../../misc/LanguageContext';
 import { UtilsStackNavigator } from '../../../types/navigation';
 import { DatabaseManager, useModifiedKeyValueIfFocused } from '../../../utils/DatabaseManager';
+import { AppText, ListRow, Surface, useTheme } from '../../../ui';
 
 type Props = NativeStackScreenProps<UtilsStackNavigator, 'HomePreferences'>;
 
 function HomePreferences(_props: Props) {
-  const theme = useTheme();
   const { t } = useLanguage();
+  const { colors, spacing } = useTheme();
 
   const showAnime = useModifiedKeyValueIfFocused('homeShowAnime', res => res !== 'false', true);
   const showComics = useModifiedKeyValueIfFocused('homeShowComics', res => res !== 'false', true);
@@ -20,55 +20,54 @@ function HomePreferences(_props: Props) {
     DatabaseManager.set(key, String(!currentValue));
   }, []);
 
+  const switchEl = (value: boolean, key: string) => (
+    <Switch
+      value={value}
+      onValueChange={() => toggleHandler(key, value)}
+      trackColor={{ false: colors.surface3, true: colors.accent }}
+      thumbColor="#FFFFFF"
+    />
+  );
+
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <List.Section>
-        <List.Subheader>{t('homePrefs.header')}</List.Subheader>
-        <List.Item
-          title={t('homePrefs.showAnime')}
-          description={t('homePrefs.showAnimeDesc')}
-          left={props => <List.Icon {...props} icon="television-play" />}
-          right={() => (
-            <Switch
-              value={showAnime}
-              onValueChange={() => toggleHandler('homeShowAnime', showAnime)}
-              color={theme.colors.primary}
-            />
-          )}
-        />
-        <List.Item
-          title={t('homePrefs.showComics')}
-          description={t('homePrefs.showComicsDesc')}
-          left={props => <List.Icon {...props} icon="book-open-page-variant" />}
-          right={() => (
-            <Switch
-              value={showComics}
-              onValueChange={() => toggleHandler('homeShowComics', showComics)}
-              color={theme.colors.primary}
-            />
-          )}
-        />
-        <List.Item
-          title={t('homePrefs.showFilms')}
-          description={t('homePrefs.showFilmsDesc')}
-          left={props => <List.Icon {...props} icon="movie-open" />}
-          right={() => (
-            <Switch
-              value={showFilms}
-              onValueChange={() => toggleHandler('homeShowFilms', showFilms)}
-              color={theme.colors.primary}
-            />
-          )}
-        />
-      </List.Section>
+    <ScrollView style={{ flex: 1, backgroundColor: colors.canvas }}>
+      <View
+        style={{
+          paddingHorizontal: spacing.lg,
+          paddingTop: spacing.lg,
+          paddingBottom: spacing.xxl,
+        }}>
+        <AppText variant="overline" color="muted" style={{ marginBottom: spacing.sm }}>
+          {t('homePrefs.header')}
+        </AppText>
+        <Surface radius="lg" style={{ overflow: 'hidden' }}>
+          <ListRow
+            icon="television-play"
+            title={t('homePrefs.showAnime')}
+            description={t('homePrefs.showAnimeDesc')}
+            trailing={switchEl(showAnime, 'homeShowAnime')}
+            style={{ borderBottomWidth: 0 }}
+          />
+          <View style={{ height: 8 }} />
+          <ListRow
+            icon="book-open-page-variant-outline"
+            title={t('homePrefs.showComics')}
+            description={t('homePrefs.showComicsDesc')}
+            trailing={switchEl(showComics, 'homeShowComics')}
+            style={{ borderBottomWidth: 0 }}
+          />
+          <View style={{ height: 8 }} />
+          <ListRow
+            icon="movie-open-outline"
+            title={t('homePrefs.showFilms')}
+            description={t('homePrefs.showFilmsDesc')}
+            trailing={switchEl(showFilms, 'homeShowFilms')}
+            style={{ borderBottomWidth: 0 }}
+          />
+        </Surface>
+      </View>
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    paddingVertical: 10,
-  },
-});
 
 export default memo(HomePreferences);

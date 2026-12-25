@@ -72,7 +72,11 @@ const DEFAULT_HEADERS = {
   Referer: 'https://nimegami.id/',
 };
 
-async function fetchHtml(url: string, signal?: AbortSignal, timeoutMs: number = 10000): Promise<string> {
+async function fetchHtml(
+  url: string,
+  signal?: AbortSignal,
+  timeoutMs: number = 10000,
+): Promise<string> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   const onAbort = () => controller.abort();
@@ -302,7 +306,12 @@ function extractRscStreamObjects(rscText: string, expectedSlug: string): RscStre
 function getStreamHostPriority(item: RscStreamItem): number {
   const u = item.playUrl.toLowerCase();
   const h = item.host.toLowerCase();
-  if (u.includes('berkasdrive.com') || u.includes('stream-stor') || h.includes('workers.dev') || u.endsWith('.mp4')) {
+  if (
+    u.includes('berkasdrive.com') ||
+    u.includes('stream-stor') ||
+    h.includes('workers.dev') ||
+    u.endsWith('.mp4')
+  ) {
     return 1;
   }
   if (u.includes('filedon.co') || h.includes('filedon')) {
@@ -378,7 +387,13 @@ function parseCards(html: string): Array<{
     const titleA = $card.find('a.card-title').first();
     const posterA = $card.find('a.poster-link').first();
 
-    const rawTitle = titleA.text().trim() || posterA.attr('aria-label')?.replace(/^Lihat\s+/i, '').trim() || '';
+    const rawTitle =
+      titleA.text().trim() ||
+      posterA
+        .attr('aria-label')
+        ?.replace(/^Lihat\s+/i, '')
+        .trim() ||
+      '';
     const href = posterA.attr('href') || titleA.attr('href') || '';
     const slug = href.replace(/^\/|\/$/g, '');
     if (!slug) return;
@@ -387,14 +402,26 @@ function parseCards(html: string): Array<{
     const imgSrc = img.attr('src') || img.attr('srcset')?.split(/[\s,]+/)[0] || '';
     const thumbnail = normalizePoster(imgSrc);
 
-    const scoreText = $card.find('.score-badge').text().replace(/[\s\n]+/g, '').trim();
+    const scoreText = $card
+      .find('.score-badge')
+      .text()
+      .replace(/[\s\n]+/g, '')
+      .trim();
     const epText = $card.find('.card-last-episode strong').text().trim();
     const $time = $card.find('time').first();
     const timeText = $time.text().trim();
     const dateTimeIso = $time.attr('datetime') || $time.attr('dateTime') || '';
-    const statusText = $card.find('.ongoing-badge').text().replace(/[\s\n]+/g, ' ').trim();
+    const statusText = $card
+      .find('.ongoing-badge')
+      .text()
+      .replace(/[\s\n]+/g, ' ')
+      .trim();
     const formatText = $card.find('.format-badge').text().trim();
-    const metaText = $card.find('.card-meta').text().replace(/[\s\n]+/g, ' ').trim();
+    const metaText = $card
+      .find('.card-meta')
+      .text()
+      .replace(/[\s\n]+/g, ' ')
+      .trim();
 
     results.push({
       title: rawTitle,
@@ -435,12 +462,16 @@ export async function home(signal?: AbortSignal): Promise<EpisodeBaruHome> {
       const $slide = $(el);
       const $h = $slide.find('h1, h2').first();
       const rawBannerTitle = ($h.attr('title') || $h.text() || '').replace(/\.$/, '').trim();
-      const href = $slide.find('a[href*="-sub-indo"]').first().attr('href') || $slide.find('a').first().attr('href') || '';
+      const href =
+        $slide.find('a[href*="-sub-indo"]').first().attr('href') ||
+        $slide.find('a').first().attr('href') ||
+        '';
       const cleanHref = href.split('#')[0].split('?')[0];
       const bannerSlug = cleanHref.replace(/^\/|\/$/g, '');
       if (!bannerSlug || seenHeroSlugs.has(bannerSlug)) return;
 
-      const rawImg = $slide.find('img.hero-image').attr('src') || $slide.find('img').first().attr('src') || '';
+      const rawImg =
+        $slide.find('img.hero-image').attr('src') || $slide.find('img').first().attr('src') || '';
       const matchingCard = cards.find(c => c.slug === bannerSlug);
       const bannerTitle = rawBannerTitle || matchingCard?.title || bannerSlug;
       const thumbnailUrl = normalizePoster(rawImg) || matchingCard?.thumbnail || '';
@@ -621,7 +652,11 @@ export async function detail(urlOrSlug: string, signal?: AbortSignal): Promise<A
   } else if (slug.includes('nimegami.id/')) {
     slug = slug.replace(/https?:\/\/[^/]+\//, '');
   }
-  slug = slug.split('#')[0].split('?')[0].split('/')[0].replace(/^\/|\/$/g, '');
+  slug = slug
+    .split('#')[0]
+    .split('?')[0]
+    .split('/')[0]
+    .replace(/^\/|\/$/g, '');
 
   const cacheKey = `nimegami_detail_${slug}`;
   const cached = getCached<AniDetail>(cacheKey);
@@ -667,7 +702,9 @@ export async function detail(urlOrSlug: string, signal?: AbortSignal): Promise<A
   let alternativeTitle = '';
   const altSource = ldSeries?.alternateName || ldJson?.alternateName;
   if (Array.isArray(altSource)) {
-    alternativeTitle = altSource.filter((x: any) => x && String(x).toLowerCase() !== 'null').join(', ');
+    alternativeTitle = altSource
+      .filter((x: any) => x && String(x).toLowerCase() !== 'null')
+      .join(', ');
   } else if (typeof altSource === 'string' && altSource.toLowerCase() !== 'null') {
     alternativeTitle = altSource.trim();
   }
@@ -729,8 +766,8 @@ export async function detail(urlOrSlug: string, signal?: AbortSignal): Promise<A
     upperStatus.includes('SELESAI') || upperStatus.includes('COMPLETE')
       ? 'Completed'
       : upperStatus.includes('ONGOING')
-      ? 'Ongoing'
-      : 'Ongoing';
+        ? 'Ongoing'
+        : 'Ongoing';
 
   let releaseYear = '';
   const startDate = ldJson?.startDate || ldSeries?.startDate;
@@ -876,7 +913,8 @@ async function resolveNimegamiPlayableUrl(
       : `${BASE_URL}${target.startsWith('/') ? '' : '/'}${target}`;
     try {
       const html = await fetchHtml(fullStreamUrl, signal);
-      const dataSrcMatch = html.match(/data-src="([^"]+)"/i) || html.match(/<iframe[^>]+src="([^"]+)"/i);
+      const dataSrcMatch =
+        html.match(/data-src="([^"]+)"/i) || html.match(/<iframe[^>]+src="([^"]+)"/i);
       if (dataSrcMatch?.[1]) {
         target = dataSrcMatch[1].replace(/&amp;/g, '&').trim();
       } else {
@@ -911,7 +949,10 @@ async function resolveNimegamiPlayableUrl(
       return {
         url: normalized,
         isDirect: true,
-        isHls: extracted.type === 'hls' || normalized.includes('.m3u8') || normalized.includes('is_hls=1'),
+        isHls:
+          extracted.type === 'hls' ||
+          normalized.includes('.m3u8') ||
+          normalized.includes('is_hls=1'),
       };
     }
   }
@@ -956,8 +997,12 @@ export async function streaming(
     slug = (parts[0] || '').trim();
     epKey = (parts[1] || '1').trim();
   } else {
-    const fullUrl = input.startsWith('http') ? input : `${BASE_URL}${input.startsWith('/') ? '' : '/'}${input}`;
-    const streamingMatch = fullUrl.match(/https?:\/\/[^/]+\/([a-zA-Z0-9_-]+)\/streaming\/(\d+|movie_\d+)\//i);
+    const fullUrl = input.startsWith('http')
+      ? input
+      : `${BASE_URL}${input.startsWith('/') ? '' : '/'}${input}`;
+    const streamingMatch = fullUrl.match(
+      /https?:\/\/[^/]+\/([a-zA-Z0-9_-]+)\/streaming\/(\d+|movie_\d+)\//i,
+    );
     if (streamingMatch) {
       slug = streamingMatch[1];
       epKey = streamingMatch[2].toLowerCase();
@@ -1021,7 +1066,9 @@ export async function streaming(
   if (bestByQuality.size <= 1 && explicitStreamingUrl) {
     try {
       const html = await fetchHtml(explicitStreamingUrl, signal);
-      const qualityButtons = [...html.matchAll(/data-quality-url="([^"]+)"[\s\S]*?<span>([^<]+)<\/span>/gi)];
+      const qualityButtons = [
+        ...html.matchAll(/data-quality-url="([^"]+)"[\s\S]*?<span>([^<]+)<\/span>/gi),
+      ];
       for (const btn of qualityButtons) {
         const qText = normalizeQualityLabel(btn[2]);
         const qUrl = btn[1].trim();
@@ -1092,7 +1139,12 @@ export async function streaming(
   const downloadOptions: { resolution: string; server: string; url: string }[] = [];
   for (const s of epStreams) {
     if (getStreamHostPriority(s) >= 50) continue; // skip unplayable mega/terabox/send.now
-    if (s.playUrl.startsWith('/') || s.playUrl.includes('nimegami.id/') || s.playUrl.includes('workers-anime.berkasdrive.com') || s.playUrl.includes('filedon.co')) {
+    if (
+      s.playUrl.startsWith('/') ||
+      s.playUrl.includes('nimegami.id/') ||
+      s.playUrl.includes('workers-anime.berkasdrive.com') ||
+      s.playUrl.includes('filedon.co')
+    ) {
       const fullOptUrl = s.playUrl.startsWith('/') ? `${BASE_URL}${s.playUrl}` : s.playUrl;
       downloadOptions.push({
         resolution: s.quality,
@@ -1137,9 +1189,7 @@ export async function streaming(
     }
   }
 
-  const epDisplayTitle = epKey.startsWith('movie_')
-    ? 'Movie'
-    : `Episode ${epKey}`;
+  const epDisplayTitle = epKey.startsWith('movie_') ? 'Movie' : `Episode ${epKey}`;
   const fullDisplayTitle = meta?.title ? `${meta.title} ${epDisplayTitle}` : epDisplayTitle;
 
   return {
@@ -1167,7 +1217,10 @@ export async function streaming(
   };
 }
 
-export async function getResolution(requestData: string, signal?: AbortSignal): Promise<string | undefined> {
+export async function getResolution(
+  requestData: string,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
   let raw = requestData.trim();
   if (raw.startsWith('nimegami_rsc::')) {
     raw = raw.replace('nimegami_rsc::', '');
@@ -1180,7 +1233,9 @@ export async function getResolution(requestData: string, signal?: AbortSignal): 
   return resolved.url || undefined;
 }
 
-export async function getAllGenres(signal?: AbortSignal): Promise<{ name: string; slug: string }[]> {
+export async function getAllGenres(
+  signal?: AbortSignal,
+): Promise<{ name: string; slug: string }[]> {
   const cacheKey = 'nimegami_all_genres';
   const cached = getCached<{ name: string; slug: string }[]>(cacheKey);
   if (cached) return cached;
@@ -1206,7 +1261,11 @@ export async function getAllGenres(signal?: AbortSignal): Promise<{ name: string
       const slug = m[1].trim();
       let rawName = m[2].replace(/<[^>]+>/g, '').trim();
       // Remove leading digits or trailing post counts (e.g. "01Action1.462 post anime#" -> "Action")
-      rawName = rawName.replace(/^\d+/, '').replace(/\d[\d.,]*\s*post.*$/i, '').replace(/#$/, '').trim();
+      rawName = rawName
+        .replace(/^\d+/, '')
+        .replace(/\d[\d.,]*\s*post.*$/i, '')
+        .replace(/#$/, '')
+        .trim();
       if (slug && rawName && !genres.some(g => g.slug === slug)) {
         genres.push({ name: rawName, slug });
       }
@@ -1225,9 +1284,12 @@ export async function getAllGenres(signal?: AbortSignal): Promise<{ name: string
 export async function getAnimeByGenre(
   genre: string,
   page: number = 1,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<NewAnimeList[]> {
-  const cleanGenre = genre.replace(/^\/category\/|\/$/g, '').toLowerCase().trim();
+  const cleanGenre = genre
+    .replace(/^\/category\/|\/$/g, '')
+    .toLowerCase()
+    .trim();
   const cacheKey = `nimegami_genre_${cleanGenre}_${page}`;
   const cached = getCached<NewAnimeList[]>(cacheKey);
   if (cached) return cached;
@@ -1256,7 +1318,7 @@ export async function getAnimeByGenre(
 
 export async function listAnime(
   signal?: AbortSignal,
-  streamingCallback?: (data: listAnimeTypeList[]) => void
+  streamingCallback?: (data: listAnimeTypeList[]) => void,
 ): Promise<listAnimeTypeList[]> {
   const cacheKey = 'nimegami_list_anime';
   const cached = getCached<listAnimeTypeList[]>(cacheKey);
@@ -1288,9 +1350,7 @@ export async function listAnime(
 /**
  * Anime release schedule built from ongoing Nimegami updates converted to WIB (UTC+7).
  */
-export async function jadwalAnime(
-  signal?: AbortSignal,
-): Promise<
+export async function jadwalAnime(signal?: AbortSignal): Promise<
   Record<
     string,
     {

@@ -9,10 +9,7 @@ const cleanedLegacyTitles = new Set<string>();
 const CLOUD_RESYNC_TTL_MS = 180_000;
 
 const HISTORY_GRID_CACHE_TTL_MS = 60_000;
-const watchHistoryGridCache = new Map<
-  string,
-  { items: any[]; fetchedAt: number }
->();
+const watchHistoryGridCache = new Map<string, { items: any[]; fetchedAt: number }>();
 
 export function getWatchHistoryGridCache(userId: string) {
   const cached = watchHistoryGridCache.get(userId);
@@ -40,7 +37,10 @@ export function cleanAnimeTitle(rawTitle: string): string {
 
   // 0. Remove server and resolution suffixes (e.g. " - 720p / BerkasDrive", " - 480p", " / Alternative")
   t = t.replace(/\s*[-/|]\s*\d+p\b[^\n]*/gi, '');
-  t = t.replace(/\s*\/\s*(?:BerkasDrive|Alternative|Akirabox|GoogleDrive|Mega|Filedon)[^\n]*/gi, '');
+  t = t.replace(
+    /\s*\/\s*(?:BerkasDrive|Alternative|Akirabox|GoogleDrive|Mega|Filedon)[^\n]*/gi,
+    '',
+  );
 
   // 1. Remove bracketed / parenthesized episode markers:
   // e.g. (Episode 1), [Episode 01], (Ep. 12), [END], [BD], [Batch]
@@ -71,7 +71,7 @@ export function cleanAnimeTitle(rawTitle: string): string {
 export function getCanonicalAnimeContentId(
   link?: string,
   seriesLink?: string,
-  title?: string
+  title?: string,
 ): string {
   // 1. If explicit seriesLink is provided and valid (not an episode link)
   if (seriesLink && typeof seriesLink === 'string' && seriesLink.trim()) {
@@ -106,7 +106,9 @@ export function getCanonicalAnimeContentId(
 
   // 3. If Nimegami streaming or detail link
   if (link && (link.includes('nimegami.id') || link.startsWith('nimegami://'))) {
-    const slugMatch = link.match(/nimegami\.id\/([a-zA-Z0-9_-]+)/) || link.match(/nimegami:\/\/(?:detail|stream|ep)\/([a-zA-Z0-9_-]+)/);
+    const slugMatch =
+      link.match(/nimegami\.id\/([a-zA-Z0-9_-]+)/) ||
+      link.match(/nimegami:\/\/(?:detail|stream|ep)\/([a-zA-Z0-9_-]+)/);
     if (slugMatch && slugMatch[1]) {
       const slug = slugMatch[1].replace(/\/.*$/, '');
       return `nimegami://detail/${slug}`;
@@ -121,7 +123,9 @@ export function getCanonicalAnimeContentId(
       // Strip "-episode-\d+..."
       const seriesSlug = episodeSlug.replace(/-episode-\d+.*$/i, '');
       const parsed = URL.parse(link);
-      const host = parsed.protocol ? `${parsed.protocol}//${parsed.host}` : 'https://otakudesu.cloud';
+      const host = parsed.protocol
+        ? `${parsed.protocol}//${parsed.host}`
+        : 'https://otakudesu.cloud';
       return `${host}/anime/${seriesSlug}-sub-indo`;
     }
   }
@@ -144,7 +148,7 @@ export function getCanonicalAnimeContentId(
 
 export async function syncHistoryToCloud(
   userId: string,
-  historyData: HistoryJSON & Partial<HistoryAdditionalData>
+  historyData: HistoryJSON & Partial<HistoryAdditionalData>,
 ) {
   if (!userId) return;
 
@@ -161,7 +165,7 @@ export async function syncHistoryToCloud(
 
   let source = 'unknown';
   const hostname = URL.parse(historyData.link ?? '').hostname || '';
-  
+
   if (hostname.includes('anichin')) {
     return;
   }
@@ -171,33 +175,52 @@ export async function syncHistoryToCloud(
     historyData.link?.startsWith('al-') ||
     hostname.includes('animekita') ||
     hostname.includes('animeverse')
-  ) source = 'animelovers';
-  else if (historyData.link?.startsWith('nimegami://') || hostname.includes('nimegami')) source = 'nimegami';
+  )
+    source = 'animelovers';
+  else if (historyData.link?.startsWith('nimegami://') || hostname.includes('nimegami'))
+    source = 'nimegami';
   else if (hostname.includes('otakudesu')) source = 'otakudesu';
   else if (hostname.includes('samehadaku')) source = 'samehadaku';
   else if (hostname.includes('komiku')) source = 'komiku';
   else if (hostname.includes('komikindo')) source = 'komikindo';
   else if (hostname.includes('luvyaa')) source = 'luvyaa';
   else if (hostname.includes('meionovel')) source = 'meionovel';
-  else if (hostname.includes('idlix') || hostname.includes('lk21') || hostname.includes('nontondrama')) source = 'lk21';
+  else if (
+    hostname.includes('idlix') ||
+    hostname.includes('lk21') ||
+    hostname.includes('nontondrama')
+  )
+    source = 'lk21';
 
   let contentId = '';
   if (contentType === 'anime') {
-    contentId = getCanonicalAnimeContentId(historyData.link, historyData.seriesLink, historyData.title);
+    contentId = getCanonicalAnimeContentId(
+      historyData.link,
+      historyData.seriesLink,
+      historyData.title,
+    );
   } else if (contentType === 'film') {
-    contentId = historyData.seriesLink || historyData.link || historyData.title.toLowerCase().replace(/[^a-z0-9]/g, '-');
+    contentId =
+      historyData.seriesLink ||
+      historyData.link ||
+      historyData.title.toLowerCase().replace(/[^a-z0-9]/g, '-');
     if (contentId.startsWith('film://') && contentId.includes('?')) {
       contentId = contentId.split('?')[0];
     }
   } else {
-    contentId = historyData.seriesLink || historyData.link || historyData.title.toLowerCase().replace(/[^a-z0-9]/g, '-');
+    contentId =
+      historyData.seriesLink ||
+      historyData.link ||
+      historyData.title.toLowerCase().replace(/[^a-z0-9]/g, '-');
   }
-  
+
   const syncKey = `${userId}_${contentType}_${contentId}`;
-  const cleanedAnimeTitle = contentType === 'anime' ? cleanAnimeTitle(historyData.title) : historyData.title;
-  const payloadTitle = (contentType === 'film' && historyData.episode)
-    ? `${historyData.title} ${historyData.episode}`
-    : cleanedAnimeTitle;
+  const cleanedAnimeTitle =
+    contentType === 'anime' ? cleanAnimeTitle(historyData.title) : historyData.title;
+  const payloadTitle =
+    contentType === 'film' && historyData.episode
+      ? `${historyData.title} ${historyData.episode}`
+      : cleanedAnimeTitle;
   const payloadThumb = historyData.thumbnailUrl || null;
   const payloadEpisode = historyData.episode || null;
   const sig = `${payloadTitle}\0${payloadThumb ?? ''}\0${payloadEpisode ?? ''}\0${source}`;
@@ -243,11 +266,9 @@ export async function syncHistoryToCloud(
           last_watched_at: new Date(historyData.date).toISOString(),
         };
 
-        const { error } = await supabase
-          .from('watch_history')
-          .upsert(payload as any, { 
-            onConflict: 'user_id, content_id, content_type' 
-          });
+        const { error } = await supabase.from('watch_history').upsert(payload as any, {
+          onConflict: 'user_id, content_id, content_type',
+        });
 
         if (error) {
           console.warn('[SyncHistory] Failed to sync history to cloud:', error.message);
@@ -276,6 +297,6 @@ export async function syncHistoryToCloud(
       } finally {
         syncTimeouts.delete(syncKey);
       }
-    }, 3000)
+    }, 3000),
   );
 }

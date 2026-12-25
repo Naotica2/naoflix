@@ -1,4 +1,3 @@
-import MaterialIcons from '@react-native-vector-icons/material-icons';
 import {
   BottomTabBarProps,
   BottomTabNavigationOptions,
@@ -6,338 +5,182 @@ import {
 } from '@react-navigation/bottom-tabs';
 import { CommonActions, useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  InteractionManager,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import React, { memo, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import { InteractionManager } from 'react-native';
 import { AndroidSoftInputModes, KeyboardController } from 'react-native-keyboard-controller';
 import { EpisodeBaruHomeContext } from '../../misc/context';
-import { TranslationKey, useLanguage } from '../../misc/LanguageContext';
+import { useLanguage } from '../../misc/LanguageContext';
 import { HomeNavigator, RootStackNavigator } from '../../types/navigation';
-import offlineDownloadManager from '../../utils/offlineDownloadManager';
+import { BottomNav, NavItem } from '../../ui';
 import HomePage from './HomePage';
+import AnimePage from './AnimeScreen';
+import FilmPage from './FilmPage';
+import KomikPage from './KomikPage';
+import AccountPage from './AccountPage';
 import BrowsePage from './BrowsePage';
+import MyListsPage from './MyListsPage';
 import ForumPage from '../../screens/ForumPage';
 import MessagesPage from './MessagesPage';
-import MyListsPage from './MyListsPage';
-import AccountPage from './AccountPage';
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'Home'>;
 const Tab = createBottomTabNavigator<HomeNavigator>();
 
-const MyListsTabIcon = memo(function MyListsTabIcon({
-  color,
-  size,
-  isDark,
-}: {
-  color: string;
-  size: number;
-  isDark: boolean;
-}) {
-  const [activeDownloadCount, setActiveDownloadCount] = useState(0);
+const TAB_SCREEN_OPTIONS: BottomTabNavigationOptions = { animation: 'fade', headerShown: false };
 
-  useEffect(() => {
-    return offlineDownloadManager.subscribeProgress(activeMap => {
-      const next = activeMap.size;
-      setActiveDownloadCount(prev => (prev === next ? prev : next));
-    });
-  }, []);
-
-  const iconEl = <MaterialIcons name="bookmark" size={size} color={color} />;
-  if (activeDownloadCount === 0) return iconEl;
-
-  return (
-    <View style={{ position: 'relative' }}>
-      {iconEl}
-      <View
-        style={{
-          position: 'absolute',
-          top: -4,
-          right: -8,
-          minWidth: 16,
-          height: 16,
-          borderRadius: 8,
-          paddingHorizontal: 4,
-          backgroundColor: '#3b82f6',
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderWidth: 1.5,
-          borderColor: isDark ? '#0f0f0f' : '#ffffff',
-        }}>
-        <Text style={{ color: '#ffffff', fontSize: 9, fontWeight: '700' }}>
-          {activeDownloadCount}
-        </Text>
-      </View>
-    </View>
-  );
-});
-
-const TAB_SCREEN_OPTIONS: BottomTabNavigationOptions = {
-  animation: 'fade',
-  headerShown: false,
-};
-
-const tabScreenBase: {
-  name: keyof HomeNavigator;
-  component: React.ComponentType<any>;
-  iconName: string;
-  labelKey: TranslationKey;
-}[] = [
-  {
-    name: 'HomePage',
-    component: HomePage,
-    iconName: 'home',
-    labelKey: 'tabs.home',
-  },
-  {
-    name: 'BrowsePage',
-    component: BrowsePage,
-    iconName: 'explore',
-    labelKey: 'tabs.browse',
-  },
-  {
-    name: 'ForumPage',
-    component: ForumPage,
-    iconName: 'forum',
-    labelKey: 'tabs.forum',
-  },
-  {
-    name: 'MessagesPage',
-    component: MessagesPage,
-    iconName: 'chat',
-    labelKey: 'tabs.messages',
-  },
-  {
-    name: 'MyListsPage',
-    component: MyListsPage,
-    iconName: 'bookmark',
-    labelKey: 'tabs.myLists',
-  },
-  {
-    name: 'AccountPage',
-    component: AccountPage,
-    iconName: 'person',
-    labelKey: 'tabs.account',
-  },
+const VISIBLE_TAB_ROUTES: (keyof HomeNavigator)[] = [
+  'HomePage',
+  'BrowsePage',
+  'ForumPage',
+  'MyListsPage',
+  'AccountPage',
 ];
 
-const NaoFlixTabBar = memo(function NaoFlixTabBar({
-  navigation,
-  state,
-  descriptors,
-  insets,
-  isDark,
-}: BottomTabBarProps & { isDark: boolean }) {
-  const { width } = useWindowDimensions();
-  const isCompact = width < 360;
-
-  return (
-    <View
-      style={[
-        tabStyles.wrapper,
-        {
-          backgroundColor: isDark ? '#0f0f0f' : '#ffffff',
-          borderTopColor: isDark ? '#1e1e24' : '#e4e4e7',
-          paddingBottom: Math.max(insets.bottom, 4),
-          paddingLeft: insets.left,
-          paddingRight: insets.right,
-        },
-      ]}>
-      <View style={tabStyles.row}>
-        {state.routes.map((route, index) => {
-          const { options } = descriptors[route.key];
-          const focused = state.index === index;
-          const label =
-            typeof options.tabBarLabel === 'string'
-              ? options.tabBarLabel
-              : typeof options.title === 'string'
-                ? options.title
-                : route.name;
-          const color = focused ? '#3b82f6' : isDark ? '#71717a' : '#8a8a93';
-
-          const onPress = () => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!focused && !event.defaultPrevented) {
-              navigation.dispatch({
-                ...CommonActions.navigate(route.name, route.params),
-                target: state.key,
-              });
-            }
-          };
-
-          const onLongPress = () => {
-            navigation.emit({
-              type: 'tabLongPress',
-              target: route.key,
-            });
-          };
-
-          return (
-            <TouchableOpacity
-              key={route.key}
-              accessibilityRole="button"
-              accessibilityState={focused ? { selected: true } : {}}
-              accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
-              activeOpacity={0.75}
-              onPress={onPress}
-              onLongPress={onLongPress}
-              style={tabStyles.tabItem}>
-              <View
-                style={[
-                  tabStyles.indicatorPill,
-                  focused && {
-                    backgroundColor: isDark ? '#1a2a4a' : '#eff6ff',
-                  },
-                ]}>
-                {route.name === 'MyListsPage' ? (
-                  <MyListsTabIcon color={color} size={20} isDark={isDark} />
-                ) : (
-                  options.tabBarIcon?.({
-                    focused,
-                    color,
-                    size: 20,
-                  }) || null
-                )}
-              </View>
-              <Text
-                numberOfLines={1}
-                ellipsizeMode="tail"
-                maxFontSizeMultiplier={1.08}
-                style={[
-                  tabStyles.tabLabel,
-                  {
-                    fontSize: isCompact ? 9.5 : 10.5,
-                    fontWeight: focused ? '700' : '500',
-                    color,
-                  },
-                ]}>
-                {label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-    </View>
-  );
+const NaoTabBar = memo(function NaoTabBar(props: BottomTabBarProps) {
+  const { state, descriptors, navigation } = props;
+  const items: NavItem[] = [];
+  for (const route of state.routes) {
+    if (!VISIBLE_TAB_ROUTES.includes(route.name as keyof HomeNavigator)) continue;
+    const { options } = descriptors[route.key];
+    const label =
+      typeof options.tabBarLabel === 'string'
+        ? options.tabBarLabel
+        : typeof options.title === 'string'
+          ? options.title
+          : route.name;
+    items.push({
+      key: route.name,
+      label,
+      icon: (options as any).tabBarIconName || 'home',
+      iconOutline: (options as any).tabBarIconOutline || (options as any).tabBarIconName || 'home',
+    });
+  }
+  const activeKey = state.routes[state.index]?.name;
+  const onSelect = (key: string) => {
+    const route = state.routes.find(r => r.name === key);
+    if (!route) return;
+    const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+    if (key !== activeKey && !event.defaultPrevented) {
+      navigation.dispatch({
+        ...CommonActions.navigate(route.name, route.params),
+        target: state.key,
+      });
+    }
+  };
+  return <BottomNav items={items} activeKey={activeKey} onSelect={onSelect} />;
 });
 
 function BottomTabs(props: Props) {
   const { setParamsState: setAnimeData } = useContext(EpisodeBaruHomeContext);
-  const isDark = useColorScheme() === 'dark';
   const { t } = useLanguage();
 
-  const tabScreens = useMemo<
-    {
-      name: keyof HomeNavigator;
-      component: React.ComponentType<any>;
-      options: BottomTabNavigationOptions;
-    }[]
-  >(
-    () =>
-      tabScreenBase.map(item => ({
-        name: item.name,
-        component: item.component,
-        options: {
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name={item.iconName as any} size={size} color={color} />
-          ),
-          tabBarLabel: t(item.labelKey),
-        },
-      })),
-    [t],
-  );
-
   useEffect(() => {
-    if (props.route.params?.data) {
-      setAnimeData?.(props.route.params.data);
-    }
+    if (props.route.params?.data) setAnimeData?.(props.route.params.data);
   }, [props.route.params?.data, setAnimeData]);
 
   const isHomeFocusedRef = useRef(false);
   const pendingInputModeTaskRef = useRef<{ cancel: () => void } | null>(null);
-
   useFocusEffect(
     useCallback(() => {
       isHomeFocusedRef.current = true;
       pendingInputModeTaskRef.current?.cancel();
       pendingInputModeTaskRef.current = InteractionManager.runAfterInteractions(() => {
         pendingInputModeTaskRef.current = null;
-        if (isHomeFocusedRef.current) {
+        if (isHomeFocusedRef.current)
           KeyboardController.setInputMode(AndroidSoftInputModes.SOFT_INPUT_ADJUST_PAN);
-        }
       });
       return () => {
         isHomeFocusedRef.current = false;
         pendingInputModeTaskRef.current?.cancel();
         pendingInputModeTaskRef.current = InteractionManager.runAfterInteractions(() => {
           pendingInputModeTaskRef.current = null;
-          if (!isHomeFocusedRef.current) {
-            KeyboardController.setDefaultMode();
-          }
+          if (!isHomeFocusedRef.current) KeyboardController.setDefaultMode();
         });
       };
     }, []),
   );
 
-  const renderTabBar = useCallback(
-    (tabBarProps: BottomTabBarProps) => <NaoFlixTabBar {...tabBarProps} isDark={isDark} />,
-    [isDark],
+  const dt = useMemo(
+    () => ({
+      home: t('tabs.home'),
+      browse: t('tabs.browse'),
+      forum: t('tabs.forum'),
+      myLists: t('tabs.myLists'),
+      account: t('tabs.account'),
+    }),
+    [t],
   );
+
+  const hidden = { tabBarButton: () => null, tabBarItemStyle: { display: 'none' } } as any;
 
   return (
     <Tab.Navigator
-      detachInactiveScreens={true}
+      detachInactiveScreens
       screenOptions={TAB_SCREEN_OPTIONS}
-      tabBar={renderTabBar}>
-      {tabScreens.map(({ name, component, options }) => (
-        <Tab.Screen key={name} name={name} component={component} options={options} />
-      ))}
+      tabBar={p => <NaoTabBar {...p} />}>
+      <Tab.Screen
+        name="HomePage"
+        component={HomePage}
+        options={
+          {
+            title: dt.home,
+            tabBarIconName: 'home',
+            tabBarIconOutline: 'home-outline',
+          } as any
+        }
+      />
+      <Tab.Screen
+        name="BrowsePage"
+        component={BrowsePage}
+        options={
+          {
+            title: dt.browse,
+            tabBarIconName: 'compass',
+            tabBarIconOutline: 'compass-outline',
+          } as any
+        }
+      />
+      <Tab.Screen
+        name="ForumPage"
+        component={ForumPage}
+        options={
+          {
+            title: dt.forum,
+            tabBarIconName: 'forum',
+            tabBarIconOutline: 'forum-outline',
+          } as any
+        }
+      />
+      <Tab.Screen
+        name="MyListsPage"
+        component={MyListsPage}
+        options={
+          {
+            title: dt.myLists,
+            tabBarIconName: 'bookmark-multiple',
+            tabBarIconOutline: 'bookmark-multiple-outline',
+          } as any
+        }
+      />
+      <Tab.Screen
+        name="AccountPage"
+        component={AccountPage}
+        options={
+          {
+            title: dt.account,
+            tabBarIconName: 'account',
+            tabBarIconOutline: 'account-outline',
+          } as any
+        }
+      />
+
+      {/* Dipertahankan sebagai route tersembunyi agar navigasi lama tetap berfungsi
+          sampai isinya diserap ke Beranda/Jelajah pada fase berikutnya. */}
+      <Tab.Screen name="AnimePage" component={AnimePage} options={hidden} />
+      <Tab.Screen name="FilmPage" component={FilmPage} options={hidden} />
+      <Tab.Screen name="KomikPage" component={KomikPage} options={hidden} />
+      <Tab.Screen name="MessagesPage" component={MessagesPage} options={hidden} />
     </Tab.Navigator>
   );
 }
-
-const tabStyles = StyleSheet.create({
-  wrapper: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 5,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-    maxWidth: 680,
-    alignSelf: 'center',
-  },
-  tabItem: {
-    flex: 1,
-    minWidth: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 2,
-    paddingHorizontal: 2,
-  },
-  indicatorPill: {
-    width: '76%',
-    maxWidth: 48,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabLabel: {
-    marginTop: 2,
-    textAlign: 'center',
-  },
-});
 
 export default memo(BottomTabs);

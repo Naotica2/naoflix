@@ -6,6 +6,7 @@ import {
   listAnimeTypeList,
   NewAnimeList,
   SearchAnime,
+  SearchAnimeList,
 } from '../types/anime';
 import { tSync } from '../misc/LanguageContext';
 import { setWebViewOpen } from './CFBypass';
@@ -13,21 +14,15 @@ import deviceUserAgent from './deviceUserAgent';
 import * as animeindo from './scrapers/animeindo';
 import * as animelovers from './scrapers/animelovers';
 import * as nimegami from './scrapers/nimegami';
-import {
-  BASE,
-  fetchStreamingResolution,
-  fromUrl,
-  jadwalAnime,
-  listAnime,
-  newAnime,
-  searchAnime,
-} from './scrapers/animeSeries';
-import { getSourcePreferences, isSourceActive, getActiveAnimeSource } from './sourcePreferences';
+import { fetchStreamingResolution, fromUrl } from './scrapers/animeSeries';
+import { getActiveAnimeSource } from './sourcePreferences';
+import { cachedRequest } from './requestCache';
+import { runBilingualAnimeSearch } from './animeSearchAliases';
 
 function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
   return Promise.race([
     promise,
-    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms))
+    new Promise<T>(resolve => setTimeout(() => resolve(fallback), ms)),
   ]);
 }
 
@@ -39,7 +34,8 @@ function normalizeDay(day: string): string {
   if (d === 'tuesday' || d === 'selasa' || d === 'tue' || d === 'sel') return 'Selasa';
   if (d === 'wednesday' || d === 'rabu' || d === 'wed' || d === 'rab') return 'Rabu';
   if (d === 'thursday' || d === 'kamis' || d === 'thu' || d === 'kam') return 'Kamis';
-  if (d === 'friday' || d === 'jumat' || d === 'fri' || d === 'jum' || d === "jum'at") return 'Jumat';
+  if (d === 'friday' || d === 'jumat' || d === 'fri' || d === 'jum' || d === "jum'at")
+    return 'Jumat';
   if (d === 'saturday' || d === 'sabtu' || d === 'sat' || d === 'sab') return 'Sabtu';
   if (d === 'sunday' || d === 'minggu' || d === 'sun' || d === 'min') return 'Minggu';
   return day;
@@ -72,78 +68,183 @@ function mergeJadwal(raw: Record<string, any[]>, target: Record<string, any[]>) 
 class AnimeAPI {
   private static base_url = 'https://aniflix.pirles.ix.tc/v5/';
 
-  static async home(signal?: AbortSignal): Promise<EpisodeBaruHome> {
+  static async home(_signal?: AbortSignal): Promise<EpisodeBaruHome> {
     const source = await getActiveAnimeSource();
-    if (source === 'nimegami') {
-      return await withTimeout(nimegami.home(signal).catch(() => ({ newAnime: [], jadwalAnime: {} })), 8000, { newAnime: [], jadwalAnime: {} });
-    }
-    if (source === 'animelovers') {
-      return await withTimeout(animelovers.home(signal).catch(() => ({ newAnime: [], jadwalAnime: {} })), 8000, { newAnime: [], jadwalAnime: {} });
-    }
-    return await withTimeout(animeindo.home(signal).catch(() => ({ newAnime: [], jadwalAnime: {} })), 8000, { newAnime: [], jadwalAnime: {} });
+    return cachedRequest(`anime:home:${source}`, 60_000, async () => {
+      if (source === 'nimegami') {
+        return await withTimeout(
+          nimegami.home().catch(() => ({ newAnime: [], jadwalAnime: {} })),
+          8000,
+          { newAnime: [], jadwalAnime: {} },
+        );
+      }
+      if (source === 'animelovers') {
+        return await withTimeout(
+          animelovers.home().catch(() => ({ newAnime: [], jadwalAnime: {} })),
+          8000,
+          { newAnime: [], jadwalAnime: {} },
+        );
+      }
+      return await withTimeout(
+        animeindo.home().catch(() => ({ newAnime: [], jadwalAnime: {} })),
+        8000,
+        { newAnime: [], jadwalAnime: {} },
+      );
+    });
   }
 
   static async newAnime(
     page: number | undefined = 1,
-    signal?: AbortSignal,
+    _signal?: AbortSignal,
   ): Promise<NewAnimeList[]> {
     const source = await getActiveAnimeSource();
-    if (source === 'nimegami') {
-      return await withTimeout(nimegami.latestAnime(page || 1, signal).catch(() => []), 8000, []);
-    }
-    if (source === 'animelovers') {
-      return await withTimeout(animelovers.latestAnime(page || 1, signal).catch(() => []), 8000, []);
-    }
-    return await withTimeout(animeindo.latestAnime(page || 1, signal).catch(() => []), 8000, []);
+    const p = page || 1;
+    return cachedRequest(`anime:latest:${source}:${p}`, 45_000, async () => {
+      if (source === 'nimegami') {
+        return await withTimeout(
+          nimegami.latestAnime(p).catch(() => []),
+          8000,
+          [],
+        );
+      }
+      if (source === 'animelovers') {
+        return await withTimeout(
+          animelovers.latestAnime(p).catch(() => []),
+          8000,
+          [],
+        );
+      }
+      return await withTimeout(
+        animeindo.latestAnime(p).catch(() => []),
+        8000,
+        [],
+      );
+    });
   }
 
   static async getAnimeByGenre(
     genre: string,
     page: number = 1,
-    signal?: AbortSignal,
+    _signal?: AbortSignal,
   ): Promise<NewAnimeList[]> {
     const source = await getActiveAnimeSource();
-    if (source === 'nimegami') {
-      return await withTimeout(nimegami.getAnimeByGenre(genre, page, signal).catch(() => []), 8000, []);
-    }
-    if (source === 'animelovers') {
-      return await withTimeout(animelovers.getAnimeByGenre(genre, page, signal).catch(() => []), 8000, []);
-    }
-    return await withTimeout(animeindo.getAnimeByGenre(genre, page, signal).catch(() => []), 8000, []);
+    return cachedRequest(`anime:genre:${source}:${genre}:${page}`, 45_000, async () => {
+      if (source === 'nimegami') {
+        return await withTimeout(
+          nimegami.getAnimeByGenre(genre, page).catch(() => []),
+          8000,
+          [],
+        );
+      }
+      if (source === 'animelovers') {
+        return await withTimeout(
+          animelovers.getAnimeByGenre(genre, page).catch(() => []),
+          8000,
+          [],
+        );
+      }
+      return await withTimeout(
+        animeindo.getAnimeByGenre(genre, page).catch(() => []),
+        8000,
+        [],
+      );
+    });
   }
 
-  static async getAllGenres(signal?: AbortSignal): Promise<{ name: string; slug: string }[]> {
+  static async getAllGenres(_signal?: AbortSignal): Promise<{ name: string; slug: string }[]> {
     const source = await getActiveAnimeSource();
-    if (source === 'nimegami') {
-      const genres = await nimegami.getAllGenres(signal).catch(() => []);
-      if (genres.length > 0) return genres;
-    }
-    if (source === 'animelovers') {
-      return await animelovers.getAllGenres();
-    }
-    return await animeindo.getOtakudesuGenres(signal);
+    return cachedRequest(`anime:genres:${source}`, 10 * 60_000, async () => {
+      if (source === 'nimegami') {
+        const genres = await nimegami.getAllGenres().catch(() => []);
+        if (genres.length > 0) return genres;
+      }
+      if (source === 'animelovers') {
+        return await animelovers.getAllGenres();
+      }
+      return await animeindo.getOtakudesuGenres();
+    });
   }
 
-  static async search(query: string, signal?: AbortSignal): Promise<SearchAnime> {
+  static async search(query: string, _signal?: AbortSignal): Promise<SearchAnime> {
     const source = await getActiveAnimeSource();
-    if (source === 'nimegami') {
-      return await withTimeout(nimegami.search(query, signal).catch(() => ({ result: [] })), 8000, { result: [] });
-    }
-    if (source === 'animelovers') {
-      return await withTimeout(animelovers.search(query, signal).catch(() => ({ result: [] })), 8000, { result: [] });
-    }
-    return await withTimeout(animeindo.search(query, signal).catch(() => ({ result: [] })), 8000, { result: [] });
+    const q = query.trim();
+    if (!q) return { result: [] };
+    return cachedRequest(`anime:search:${source}:${q.toLowerCase()}`, 45_000, async () => {
+      const runSourceSearch = async (): Promise<SearchAnimeList[]> => {
+        if (source === 'nimegami') {
+          return await runBilingualAnimeSearch(
+            q,
+            async kw => (await nimegami.search(kw)).result || [],
+          );
+        }
+        if (source === 'animelovers') {
+          return await runBilingualAnimeSearch(
+            q,
+            async kw => (await animelovers.search(kw)).result || [],
+          );
+        }
+        return (await animeindo.search(q)).result || [];
+      };
+
+      let results: SearchAnimeList[] = await withTimeout(
+        runSourceSearch().catch(() => []),
+        9000,
+        [],
+      );
+
+      // Anime movie memakai katalog terpisah di source; ikutkan ke hasil tab Anime
+      // jika pencarian judul belum menemukan cukup hasil.
+      if (results.length < 2) {
+        try {
+          const movieRes =
+            source === 'nimegami'
+              ? await nimegami.searchMovies(1)
+              : source === 'animelovers'
+                ? await animelovers.searchMovies(1)
+                : await animeindo.searchMovies(1);
+          const qLower = q.toLowerCase();
+          const tokens = qLower.split(/\s+/).filter(Boolean);
+          const seen = new Set(results.map(r => `${r.animeUrl || r.title}`.toLowerCase()));
+          for (const movie of movieRes.result || []) {
+            const titleLower = movie.title.toLowerCase();
+            const match =
+              titleLower.includes(qLower) || tokens.every(tok => titleLower.includes(tok));
+            if (!match) continue;
+            const key = `${movie.animeUrl || movie.title}`.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            results.push({ ...movie, status: movie.status || 'Movie' });
+          }
+        } catch {}
+      }
+
+      return { result: results };
+    });
   }
 
-  static async searchMovies(page: number = 1, signal?: AbortSignal): Promise<SearchAnime> {
+  static async searchMovies(page: number = 1, _signal?: AbortSignal): Promise<SearchAnime> {
     const source = await getActiveAnimeSource();
-    if (source === 'nimegami') {
-      return await withTimeout(nimegami.searchMovies(page, signal).catch(() => ({ result: [] })), 8000, { result: [] });
-    }
-    if (source === 'animelovers') {
-      return await withTimeout(animelovers.searchMovies(page, signal).catch(() => ({ result: [] })), 8000, { result: [] });
-    }
-    return await withTimeout(animeindo.searchMovies(page, signal).catch(() => ({ result: [] })), 8000, { result: [] });
+    return cachedRequest(`anime:movies:${source}:${page}`, 60_000, async () => {
+      if (source === 'nimegami') {
+        return await withTimeout(
+          nimegami.searchMovies(page).catch(() => ({ result: [] })),
+          8000,
+          { result: [] },
+        );
+      }
+      if (source === 'animelovers') {
+        return await withTimeout(
+          animelovers.searchMovies(page).catch(() => ({ result: [] })),
+          8000,
+          { result: [] },
+        );
+      }
+      return await withTimeout(
+        animeindo.searchMovies(page).catch(() => ({ result: [] })),
+        8000,
+        { result: [] },
+      );
+    });
   }
 
   static async fromUrl(
@@ -237,12 +338,24 @@ class AnimeAPI {
   ): Promise<listAnimeTypeList[]> {
     const source = await getActiveAnimeSource();
     if (source === 'nimegami') {
-      return await withTimeout(nimegami.listAnime(signal, streamingCallback).catch(() => []), 8000, []);
+      return await withTimeout(
+        nimegami.listAnime(signal, streamingCallback).catch(() => []),
+        8000,
+        [],
+      );
     }
     if (source === 'animelovers') {
-      return await withTimeout(animelovers.listAnime(signal, streamingCallback).catch(() => []), 8000, []);
+      return await withTimeout(
+        animelovers.listAnime(signal, streamingCallback).catch(() => []),
+        8000,
+        [],
+      );
     }
-    return await withTimeout(animeindo.animeList(signal, streamingCallback).catch(() => []), 8000, []);
+    return await withTimeout(
+      animeindo.animeList(signal, streamingCallback).catch(() => []),
+      8000,
+      [],
+    );
   }
 
   static async reqResolution(
@@ -287,19 +400,33 @@ class AnimeAPI {
     );
   }
 
-  static async jadwalAnime(signal?: AbortSignal): Promise<Record<string, any[]>> {
+  static async jadwalAnime(_signal?: AbortSignal): Promise<Record<string, any[]>> {
     const source = await getActiveAnimeSource();
-    let raw: Record<string, any[]> = {};
-    if (source === 'nimegami') {
-      raw = await withTimeout(nimegami.jadwalAnime(signal).catch(() => ({})), 10000, {});
-    } else if (source === 'animelovers') {
-      raw = await withTimeout(animelovers.jadwalAnime(signal).catch(() => ({})), 10000, {});
-    } else {
-      raw = await withTimeout(animeindo.jadwalAnime(signal).catch(() => ({})), 10000, {});
-    }
-    const mergedDict: Record<string, any[]> = {};
-    mergeJadwal(raw, mergedDict);
-    return mergedDict;
+    return cachedRequest(`anime:jadwal:${source}`, 5 * 60_000, async () => {
+      let raw: Record<string, any[]> = {};
+      if (source === 'nimegami') {
+        raw = await withTimeout(
+          nimegami.jadwalAnime().catch(() => ({})),
+          10000,
+          {},
+        );
+      } else if (source === 'animelovers') {
+        raw = await withTimeout(
+          animelovers.jadwalAnime().catch(() => ({})),
+          10000,
+          {},
+        );
+      } else {
+        raw = await withTimeout(
+          animeindo.jadwalAnime().catch(() => ({})),
+          10000,
+          {},
+        );
+      }
+      const mergedDict: Record<string, any[]> = {};
+      mergeJadwal(raw, mergedDict);
+      return mergedDict;
+    });
   }
 }
 

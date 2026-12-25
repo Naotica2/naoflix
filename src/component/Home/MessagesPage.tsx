@@ -10,8 +10,8 @@ import {
   useColorScheme,
   RefreshControl,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialIcons from '@react-native-vector-icons/material-icons';
+import moment from 'moment';
 import { useNavigation, useIsFocused } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackNavigator } from '../../types/navigation';
@@ -19,6 +19,7 @@ import { supabase } from '../../config/supabaseClient';
 import { useAuth } from '../../misc/AuthContext';
 import { tSync, useLanguage } from '../../misc/LanguageContext';
 import { subscribeToPresence } from '../../utils/presenceSystem';
+import { AppBar, EmptyState, SegmentedControl } from '../../ui';
 import {
   DMChannelItem,
   DM_INBOX_STALE_MS,
@@ -63,31 +64,52 @@ const DMChannelRow = memo(function DMChannelRow({
   onPressItem: (item: DMChannelItem) => void;
   onAcceptRequest: (channelId: string) => void;
 }) {
+  const unread = item.status === 'accepted' && (item.unread_count || 0) > 0;
+  const timeLabel = (() => {
+    if (!item.updated_at) return '';
+    const d = moment(item.updated_at);
+    if (!d.isValid()) return '';
+    return d.isSame(moment(), 'day') ? d.format('HH:mm') : d.format('DD/MM');
+  })();
+  const isPendingRequest = activeTab === 'Requests' && !item.is_sender;
+
   return (
     <TouchableOpacity
-      style={[styles.userCard, { borderBottomColor: isDark ? '#222' : '#eee' }]}
-      activeOpacity={0.7}
+      style={[
+        styles.userCard,
+        {
+          backgroundColor: isDark ? '#0E1014' : '#FFFFFF',
+          borderColor: unread ? 'rgba(47,107,255,0.35)' : isDark ? '#22252E' : '#E6E9EF',
+        },
+      ]}
+      activeOpacity={0.72}
       onPress={() => onPressItem(item)}>
-      <View
-        style={[
-          styles.avatar,
-          {
-            backgroundColor: isDark ? '#1a1a1a' : '#ddd',
-          },
-        ]}>
-        {item.id === 'naoflix-support' ? (
-          <MaterialIcons name="support-agent" size={28} color={isDark ? '#fff' : '#111'} />
-        ) : item.partner_avatar ? (
-          <ForumImage
-            uri={item.partner_avatar}
-            recyclingKey={item.partner_avatar}
-            style={styles.avatarImg}
-          />
-        ) : (
-          <Text style={[styles.avatarText, { color: isDark ? '#fff' : '#333' }]}>
-            {(item.partner_display_name || item.partner_username || '?').charAt(0).toUpperCase()}
-          </Text>
-        )}
+      <View style={{ position: 'relative' }}>
+        <View
+          style={[
+            styles.avatar,
+            {
+              backgroundColor: isDark ? '#1F222B' : '#E9ECF2',
+              borderColor: unread ? '#2F6BFF' : isDark ? '#262A34' : '#E1E5EC',
+            },
+          ]}>
+          {item.id === 'naoflix-support' ? (
+            <MaterialIcons name="support-agent" size={26} color={isDark ? '#F5F7FA' : '#08090C'} />
+          ) : item.partner_avatar ? (
+            <ForumImage
+              uri={item.partner_avatar}
+              recyclingKey={item.partner_avatar}
+              style={styles.avatarImg}
+            />
+          ) : (
+            <Text style={[styles.avatarText, { color: isDark ? '#F5F7FA' : '#08090C' }]}>
+              {(item.partner_display_name || item.partner_username || '?').charAt(0).toUpperCase()}
+            </Text>
+          )}
+        </View>
+        {presence ? (
+          <View style={[styles.presenceDot, { borderColor: isDark ? '#0E1014' : '#FFFFFF' }]} />
+        ) : null}
       </View>
 
       <View style={styles.userInfo}>
@@ -96,7 +118,7 @@ const DMChannelRow = memo(function DMChannelRow({
             style={[
               styles.displayName,
               {
-                color: isDark ? '#fff' : '#111',
+                color: isDark ? '#F5F7FA' : '#08090C',
                 flexShrink: 1,
               },
             ]}
@@ -104,34 +126,58 @@ const DMChannelRow = memo(function DMChannelRow({
             {item.partner_display_name || item.partner_username}
           </Text>
           {item.id === 'naoflix-support' && (
-            <MaterialIcons name="verified" size={14} color="#3b82f6" style={{ marginLeft: 4 }} />
+            <MaterialIcons name="verified" size={14} color="#2F6BFF" style={{ marginLeft: 4 }} />
           )}
-          {presence ? (
-            <Text style={styles.presenceText} numberOfLines={1}>
-              • {presence}
-            </Text>
-          ) : null}
         </View>
-        <Text style={[styles.username, { color: isDark ? '#888' : '#666' }]} numberOfLines={1}>
+        <Text
+          style={[
+            styles.username,
+            {
+              color: unread ? (isDark ? '#F5F7FA' : '#08090C') : isDark ? '#A7AEBB' : '#5B6472',
+              fontWeight: unread ? '600' : '400',
+            },
+          ]}
+          numberOfLines={1}>
           {item.last_message ? item.last_message : `@${item.partner_username}`}
         </Text>
+        {presence ? (
+          <Text style={styles.presenceText} numberOfLines={1}>
+            {presence}
+          </Text>
+        ) : null}
       </View>
 
-      {activeTab === 'Messages' && item.status === 'accepted' && (item.unread_count || 0) > 0 && (
-        <View style={styles.unreadBadge}>
-          <Text style={styles.unreadBadgeText}>{item.unread_count}</Text>
-        </View>
-      )}
+      <View style={styles.metaColumn}>
+        {timeLabel ? (
+          <Text
+            style={[
+              styles.timeText,
+              { color: unread ? '#7FB0FF' : isDark ? '#7F8796' : '#7A8290' },
+            ]}>
+            {timeLabel}
+          </Text>
+        ) : null}
+        {activeTab === 'Messages' && item.status === 'accepted' && unread && (
+          <View style={styles.unreadBadge}>
+            <Text style={styles.unreadBadgeText}>
+              {(item.unread_count || 0) > 99 ? '99+' : item.unread_count}
+            </Text>
+          </View>
+        )}
+        {activeTab === 'Messages' && item.status === 'pending' && item.is_sender && (
+          <Text style={styles.pendingLabel}>{waitingLabel}</Text>
+        )}
+        {!isPendingRequest && !unread && activeTab === 'Messages' && item.status === 'accepted' ? (
+          <MaterialIcons name="chevron-right" size={20} color={isDark ? '#4C5362' : '#B0B7C3'} />
+        ) : null}
+      </View>
 
-      {activeTab === 'Requests' && !item.is_sender && (
+      {isPendingRequest && (
         <TouchableOpacity
-          style={[styles.acceptBtn, { backgroundColor: '#3b82f6' }]}
+          style={[styles.acceptBtn, { backgroundColor: '#2F6BFF' }]}
           onPress={() => onAcceptRequest(item.id)}>
           <Text style={styles.acceptBtnText}>{acceptLabel}</Text>
         </TouchableOpacity>
-      )}
-      {activeTab === 'Messages' && item.status === 'pending' && item.is_sender && (
-        <Text style={styles.pendingLabel}>{waitingLabel}</Text>
       )}
     </TouchableOpacity>
   );
@@ -139,7 +185,6 @@ const DMChannelRow = memo(function DMChannelRow({
 
 function MessagesPage() {
   const isDark = useColorScheme() === 'dark';
-  const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackNavigator>>();
   const isFocused = useIsFocused();
   const { user } = useAuth();
@@ -149,9 +194,7 @@ function MessagesPage() {
   const [channels, setChannels] = useState<DMChannelItem[]>(() =>
     user?.id ? getDmInboxCache(user.id)?.items || [] : [],
   );
-  const [loading, setLoading] = useState(() =>
-    user?.id ? !getDmInboxCache(user.id) : false,
-  );
+  const [loading, setLoading] = useState(() => (user?.id ? !getDmInboxCache(user.id) : false));
   const [refreshing, setRefreshing] = useState(false);
   const [presences, setPresences] = useState<Record<string, string>>({});
 
@@ -208,11 +251,13 @@ function MessagesPage() {
         if (formattedChannels === null) {
           const { data, error } = await supabase
             .from('dm_channels')
-            .select(`
+            .select(
+              `
               id, status, updated_at, sender_id, receiver_id,
               sender:profiles!dm_channels_sender_id_fkey(id, username, display_name, avatar_url),
               receiver:profiles!dm_channels_receiver_id_fkey(id, username, display_name, avatar_url)
-            `)
+            `,
+            )
             .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
             .order('updated_at', { ascending: false })
             .limit(50);
@@ -244,15 +289,11 @@ function MessagesPage() {
 
             if (!unreadRes.error && unreadRes.data) {
               for (const row of unreadRes.data) {
-                unreadByChannel.set(
-                  row.channel_id,
-                  (unreadByChannel.get(row.channel_id) || 0) + 1,
-                );
+                unreadByChannel.set(row.channel_id, (unreadByChannel.get(row.channel_id) || 0) + 1);
               }
             }
 
-            const recentRows =
-              !recentMsgsRes.error && recentMsgsRes.data ? recentMsgsRes.data : [];
+            const recentRows = !recentMsgsRes.error && recentMsgsRes.data ? recentMsgsRes.data : [];
             for (const row of recentRows) {
               if (!lastMsgByChannel.has(row.channel_id)) {
                 lastMsgByChannel.set(row.channel_id, row.text);
@@ -352,7 +393,12 @@ function MessagesPage() {
         )
         .on(
           'postgres_changes',
-          { event: '*', schema: 'public', table: 'dm_channels', filter: `receiver_id=eq.${user.id}` },
+          {
+            event: '*',
+            schema: 'public',
+            table: 'dm_channels',
+            filter: `receiver_id=eq.${user.id}`,
+          },
           scheduleRefresh,
         )
         .subscribe();
@@ -454,9 +500,13 @@ function MessagesPage() {
 
   if (!user) {
     return (
-      <View style={[styles.centerContainer, { backgroundColor: isDark ? '#000' : '#f8f9fa' }]}>
+      <View style={[styles.centerContainer, { backgroundColor: isDark ? '#050608' : '#F7F8FA' }]}>
         <MaterialIcons name="lock-outline" size={64} color={isDark ? '#444' : '#ccc'} />
-        <Text style={[styles.loginText, { color: isDark ? '#fff' : '#111', textAlign: 'center' }]}>
+        <Text
+          style={[
+            styles.loginText,
+            { color: isDark ? '#F5F7FA' : '#08090C', textAlign: 'center' },
+          ]}>
           {t('messages.loginRequired')}
         </Text>
       </View>
@@ -464,55 +514,35 @@ function MessagesPage() {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: isDark ? '#000' : '#f8f9fa' }]}>
-      <View
-        style={[
-          styles.header,
-          {
-            paddingTop: insets.top + 14,
-            borderBottomColor: isDark ? '#222' : '#eee',
-            backgroundColor: isDark ? '#111' : '#fff',
-          },
-        ]}>
-        <Text style={[styles.headerTitle, { color: isDark ? '#fff' : '#111' }]}>
-          {t('messages.title')}
-        </Text>
-      </View>
+    <View style={[styles.container, { backgroundColor: isDark ? '#050608' : '#F7F8FA' }]}>
+      <AppBar
+        title={t('messages.title')}
+        showBack
+        onBack={() => {
+          // Messages is a hidden tab (reached from the Home inbox icon), so go
+          // back to the Home tab instead of relying on stack history.
+          (navigation as any).navigate('HomePage');
+        }}
+      />
 
-      <View
-        style={[
-          styles.tabs,
-          { borderBottomColor: isDark ? '#222' : '#eee', backgroundColor: isDark ? '#111' : '#fff' },
-        ]}>
-        <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'Messages' && { borderBottomColor: isDark ? '#fff' : '#111' }]}
-          onPress={() => setActiveTab('Messages')}>
-          <Text
-            style={[
-              styles.tabText,
-              { color: isDark ? '#888' : '#666' },
-              activeTab === 'Messages' && { color: isDark ? '#fff' : '#111', fontWeight: '700' },
-            ]}>
-            {t('messages.title')}
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tabBtn, activeTab === 'Requests' && { borderBottomColor: isDark ? '#fff' : '#111' }]}
-          onPress={() => setActiveTab('Requests')}>
-          <Text
-            style={[
-              styles.tabText,
-              { color: isDark ? '#888' : '#666' },
-              activeTab === 'Requests' && { color: isDark ? '#fff' : '#111', fontWeight: '700' },
-            ]}>
-            {t('messages.tabRequests')} {requestCount > 0 ? `(${requestCount})` : ''}
-          </Text>
-        </TouchableOpacity>
+      <View style={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4 }}>
+        <SegmentedControl
+          items={[
+            { key: 'Messages', label: t('messages.title') },
+            {
+              key: 'Requests',
+              label: `${t('messages.tabRequests')}${requestCount > 0 ? ` (${requestCount})` : ''}`,
+            },
+          ]}
+          value={activeTab}
+          onChange={key => setActiveTab(key as 'Messages' | 'Requests')}
+          scrollable={false}
+        />
       </View>
 
       {loading ? (
         <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color="#3b82f6" />
+          <ActivityIndicator size="large" color="#2F6BFF" />
         </View>
       ) : (
         <FlatList
@@ -523,18 +553,17 @@ function MessagesPage() {
           initialNumToRender={10}
           maxToRenderPerBatch={8}
           windowSize={5}
-          contentContainerStyle={{ paddingBottom: 100 }}
+          contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 100 }}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#3b82f6" />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#2F6BFF" />
           }
           ListEmptyComponent={
-            <View style={styles.centerContainer}>
-              <Text style={[styles.emptyText, { color: isDark ? '#555' : '#999' }]}>
-                {activeTab === 'Messages'
-                  ? t('messages.noConversations')
-                  : t('messages.noRequests')}
-              </Text>
-            </View>
+            <EmptyState
+              icon="message-text-outline"
+              title={
+                activeTab === 'Messages' ? t('messages.noConversations') : t('messages.noRequests')
+              }
+            />
           }
         />
       )}
@@ -555,7 +584,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     borderBottomWidth: 1,
   },
-  headerTitle: { fontSize: 20, fontWeight: '800' },
+  headerTitle: { fontSize: 20, fontWeight: '600' },
   tabs: {
     flexDirection: 'row',
     borderBottomWidth: 1,
@@ -574,20 +603,43 @@ const styles = StyleSheet.create({
   userCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 8,
   },
   avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    borderWidth: 1.5,
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',
   },
+  presenceDot: {
+    position: 'absolute',
+    right: -1,
+    bottom: -1,
+    width: 13,
+    height: 13,
+    borderRadius: 7,
+    backgroundColor: '#10B981',
+    borderWidth: 2,
+  },
+  metaColumn: {
+    alignItems: 'flex-end',
+    marginLeft: 8,
+    minWidth: 32,
+  },
+  timeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginBottom: 5,
+  },
   avatarImg: { width: '100%', height: '100%' },
-  avatarText: { fontSize: 20, fontWeight: '700' },
+  avatarText: { fontSize: 20, fontWeight: '600' },
   userInfo: {
     marginLeft: 12,
     flex: 1,
@@ -597,22 +649,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   displayName: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
     marginBottom: 2,
   },
   presenceText: {
-    fontSize: 10,
-    color: '#3b82f6',
-    fontWeight: 'bold',
-    marginLeft: 6,
-    flexShrink: 1,
+    fontSize: 11,
+    color: '#10B981',
+    fontWeight: '600',
+    marginTop: 3,
   },
   username: {
     fontSize: 14,
   },
   unreadBadge: {
-    backgroundColor: '#ef4444',
+    backgroundColor: '#2F6BFF',
     borderRadius: 10,
     minWidth: 20,
     height: 20,
@@ -621,13 +672,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   unreadBadgeText: {
-    color: 'white',
-    fontSize: 12,
-    fontWeight: 'bold',
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
   },
   pendingLabel: {
     fontSize: 12,
-    color: '#f59e0b',
+    color: '#2F6BFF',
     fontWeight: 'bold',
   },
   emptyText: {
@@ -646,7 +697,7 @@ const styles = StyleSheet.create({
   },
   acceptBtnText: {
     color: '#fff',
-    fontWeight: '700',
+    fontWeight: '600',
     fontSize: 13,
   },
 });

@@ -7,4 +7,6 @@ export const CFBypassIsOpenContext = createContext({
   setIsOpen: (_isOpen: boolean, _url?: string, _isLogin?: boolean) => {},
 });
 
-export const setWebViewOpen = { openWebViewCF: (_isOpen: boolean, _url: string, _isLogin: boolean = false) => {} };
+export const setWebViewOpen = {
+  openWebViewCF: (_isOpen: boolean, _url: string, _isLogin: boolean = false) => {},
+};
