@@ -1,6 +1,6 @@
 import MaterialIcons from '@react-native-vector-icons/material-icons';
 import React, { memo, useMemo, useState } from 'react';
-import { Dimensions, StyleSheet, Text, TouchableOpacity, useColorScheme, View } from 'react-native';
+import { Dimensions, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useLanguage } from '../../misc/LanguageContext';
 import {
   countCommentSubtree,
@@ -13,6 +13,7 @@ import {
 import { getLevelColor } from '../../utils/LevelSystem';
 import ForumImage from './ForumImage';
 import ForumRichText from './ForumRichText';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 interface Props {
   node: ForumCommentNode;
@@ -46,7 +47,7 @@ function NestedCommentItem({
   onOpenImage,
 }: Props) {
   const { t, language } = useLanguage();
-  const systemIsDark = useColorScheme() === 'dark';
+  const systemIsDark = useAppColorScheme() === 'dark';
   const isDark = isDarkProp ?? systemIsDark;
   const isCompact = isCompactProp ?? Dimensions.get('window').width < 360;
 

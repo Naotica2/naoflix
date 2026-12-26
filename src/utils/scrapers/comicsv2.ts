@@ -295,7 +295,7 @@ async function getComicsDetailFromUrlRaw(url: string, signal?: AbortSignal): Pro
   if (url.includes('mynimeku.com')) {
     return await mynimeku.getMynimekuDetailFromUrl(url, signal);
   }
-  if (url.includes('komiku.org')) {
+  if (url.includes('komiku.org') || url.includes('komiku.to')) {
     return await comics2.getKomikuDetailFromUrl(url, signal);
   }
   const source = await getActiveComicSource();
@@ -398,7 +398,7 @@ export async function getComicsReading(url: string, signal?: AbortSignal): Promi
   if (url.includes('mynimeku.com')) {
     return await mynimeku.getMynimekuReading(url, signal);
   }
-  if (url.includes('komiku.org')) {
+  if (url.includes('komiku.org') || url.includes('komiku.to')) {
     return await comics2.getKomikuReading(url, signal);
   }
   const source = await getActiveComicSource();

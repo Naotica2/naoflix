@@ -1,11 +1,12 @@
 import React, { memo, useCallback, useMemo, useRef } from 'react';
-import { StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useBatteryLevel } from 'react-native-nitro-device-info';
 import { useTheme } from 'react-native-paper';
 import { useSharedValue } from 'react-native-reanimated';
 import { version } from '../../../package.json';
 import { useFocusEffect } from '@react-navigation/native';
 import ReText from '../misc/ReText';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 function useLocalTime() {
   const time = useSharedValue(new Date().toLocaleTimeString());
@@ -27,7 +28,7 @@ function useLocalTime() {
 }
 
 function HeaderInfoComponent() {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const theme = useTheme();
   const localTime = useLocalTime();
   const battery = useBatteryLevel();

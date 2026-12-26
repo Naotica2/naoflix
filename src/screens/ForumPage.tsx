@@ -14,7 +14,6 @@ import {
   Text,
   ToastAndroid,
   TouchableOpacity,
-  useColorScheme,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -47,6 +46,7 @@ import {
   voteForumPoll,
   voteForumPost,
 } from '../utils/forumApi';
+import { useAppColorScheme } from '../misc/themeStore';
 
 type Props = BottomTabScreenProps<HomeNavigator, 'ForumPage'>;
 
@@ -107,7 +107,7 @@ function ForumSkeletonCard({ isDark, width }: { isDark: boolean; width: number }
 function ForumPage({ navigation, route }: Props) {
   const { t } = useLanguage();
   const { user, profile } = useAuth();
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isCompact = width < 360;

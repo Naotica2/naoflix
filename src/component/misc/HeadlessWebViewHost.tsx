@@ -18,7 +18,30 @@ const CHALLENGE_TITLES = [
   'attention required',
   'checking your browser',
 ];
-const CAPTURE_SCRIPT = `(function(){try{window.ReactNativeWebView.postMessage(JSON.stringify({__naoHtml:true,html:document.documentElement.outerHTML}));}catch(e){window.ReactNativeWebView.postMessage(JSON.stringify({__naoHtml:true,error:String(e)}));}})();true;`;
+const SNAPSHOT_LVRC_SCRIPT = `(function(){
+  try {
+    if (window.__naoSnapshotHooked) return true;
+    window.__naoSnapshotHooked = true;
+    var stash = function(el) {
+      try { if (el && el.id === 'lv-rc') window.__naoLvRcHTML = el.outerHTML; } catch(e) {}
+    };
+    var origRemoveChild = Node.prototype.removeChild;
+    if (origRemoveChild) {
+      Node.prototype.removeChild = function(child) {
+        stash(child);
+        return origRemoveChild.call(this, child);
+      };
+    }
+    var origRemove = Element.prototype.remove;
+    if (origRemove) {
+      Element.prototype.remove = function() {
+        stash(this);
+        return origRemove.call(this);
+      };
+    }
+  } catch(e) {}
+})();true;`;
+const CAPTURE_SCRIPT = `(function(){try{window.ReactNativeWebView.postMessage(JSON.stringify({__naoHtml:true,html:document.documentElement.outerHTML,lvrc:window.__naoLvRcHTML||''}));}catch(e){window.ReactNativeWebView.postMessage(JSON.stringify({__naoHtml:true,error:String(e)}));}})();true;`;
 
 function isChallengeTitle(title?: string | null): boolean {
   if (!title) return false;
@@ -174,11 +197,12 @@ export default function HeadlessWebViewHost() {
       }
       if (!payload || payload.__naoHtml !== true) return;
       const html: string = typeof payload.html === 'string' ? payload.html : '';
+      const lvrc: string = typeof payload.lvrc === 'string' ? payload.lvrc : '';
       if (isChallengeTitle(titleRef.current) || html.includes('Just a moment...')) {
         scheduleReload(1500);
         return;
       }
-      finishJob(job, null, html);
+      finishJob(job, null, lvrc ? `${html}\n${lvrc}` : html);
     },
     [finishJob, scheduleReload],
   );
@@ -209,6 +233,7 @@ export default function HeadlessWebViewHost() {
         onNavigationStateChange={handleNavigationStateChange}
         onLoadEnd={handleLoadEnd}
         onMessage={handleMessage}
+        injectedJavaScriptBeforeContentLoaded={SNAPSHOT_LVRC_SCRIPT}
         androidLayerType="software"
         style={styles.webview}
       />

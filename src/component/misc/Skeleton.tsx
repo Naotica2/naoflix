@@ -1,7 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useEffect } from 'react';
-import { StyleSheet, useColorScheme, View, ViewStyle } from 'react-native';
+import { StyleSheet, View, ViewStyle } from 'react-native';
 import Reanimated, {
   cancelAnimation,
   interpolate,
@@ -11,6 +11,7 @@ import Reanimated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 const ReanimatedLinearGradient = Reanimated.createAnimatedComponent(LinearGradient);
 
@@ -66,7 +67,7 @@ export default function Skeleton({
     };
   });
 
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
 
   return (
     <View style={[styles.container, { height, width }, style]}>
@@ -86,7 +87,7 @@ export default function Skeleton({
 }
 
 function useStyles() {
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   return React.useMemo(() => {
     return StyleSheet.create({
       container: {

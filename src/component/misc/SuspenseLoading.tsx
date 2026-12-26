@@ -1,10 +1,11 @@
 import { Suspense } from 'react';
-import { ActivityIndicator, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useLanguage } from '../../misc/LanguageContext';
 import NaoFlixLogo from './NaoFlixLogo';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 function Loading() {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const { t } = useLanguage();
   return (
     <View style={[styles.root, { backgroundColor: isDark ? '#050608' : '#F7F8FA' }]}>

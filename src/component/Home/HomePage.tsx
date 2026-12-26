@@ -785,8 +785,6 @@ function HomePage({ navigation }: { navigation: any }) {
     [navigation, t],
   );
 
-  const labelStyle = { fontSize: type.label.fontSize, lineHeight: type.label.lineHeight } as const;
-
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       <AppBar
@@ -832,29 +830,56 @@ function HomePage({ navigation }: { navigation: any }) {
 
         <ContinueWatchingRow navigation={navigation} category={selectedCategory} />
 
-        {selectedCategory !== 'comics' ? (
-          <View style={styles.quickRow}>
-            <Pressable
-              accessibilityRole="button"
-              onPress={openSchedule}
-              style={({ pressed }) => [styles.quickBtn, { opacity: pressed ? 0.7 : 1 }]}>
-              <MDIcon name="calendar-month-outline" size={17} color={colors.accentText} />
-              <AppText style={[labelStyle, { flex: 1, marginLeft: 8 }]} numberOfLines={1}>
+        <View style={styles.quickCardsRow}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={openSchedule}
+            style={({ pressed }) => [
+              styles.quickCard,
+              {
+                backgroundColor: colors.surface1,
+                borderColor: colors.hairline,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}>
+            <View style={[styles.quickIcon, { backgroundColor: colors.accentSoft }]}>
+              <MDIcon name="calendar-month-outline" size={20} color={colors.accentText} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <AppText numberOfLines={1} style={{ fontWeight: '700', fontSize: 13.5 }}>
                 {t('home.animeSchedule')}
               </AppText>
-              <MDIcon name="chevron-right" size={18} color={colors.accentText} />
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setJoinDialogVisible(true)}
-              style={({ pressed }) => [styles.quickBtn, { opacity: pressed ? 0.7 : 1 }]}>
-              <MDIcon name="account-group-outline" size={17} color={colors.accentText} />
-              <AppText style={[labelStyle, { marginLeft: 7 }]} numberOfLines={1}>
+              <AppText numberOfLines={1} color="secondary" style={{ fontSize: 11, marginTop: 2 }}>
+                {t('home.quickScheduleDesc')}
+              </AppText>
+            </View>
+            <MDIcon name="chevron-right" size={18} color={colors.textMuted} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setJoinDialogVisible(true)}
+            style={({ pressed }) => [
+              styles.quickCard,
+              {
+                backgroundColor: colors.surface1,
+                borderColor: colors.hairline,
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}>
+            <View style={[styles.quickIcon, { backgroundColor: colors.accentSoft }]}>
+              <MDIcon name="account-group-outline" size={20} color={colors.accentText} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <AppText numberOfLines={1} style={{ fontWeight: '700', fontSize: 13.5 }}>
                 {t('player.nobar')}
               </AppText>
-            </Pressable>
-          </View>
-        ) : null}
+              <AppText numberOfLines={1} color="secondary" style={{ fontSize: 11, marginTop: 2 }}>
+                {t('home.quickNobarDesc')}
+              </AppText>
+            </View>
+            <MDIcon name="chevron-right" size={18} color={colors.textMuted} />
+          </Pressable>
+        </View>
 
         {isAppearingOffline ? (
           <Surface
@@ -1134,12 +1159,36 @@ const styles = StyleSheet.create({
   brandText: { fontSize: 17, lineHeight: 22, fontWeight: '700', letterSpacing: -0.2 },
   quickRow: {
     flexDirection: 'row',
-    gap: 22,
+    flexWrap: 'wrap',
+    gap: 14,
     paddingHorizontal: 16,
     marginTop: 16,
     alignItems: 'center',
   },
-  quickBtn: { flexDirection: 'row', alignItems: 'center', minHeight: 30 },
+  quickBtn: { flexDirection: 'row', alignItems: 'center', minHeight: 30, maxWidth: '100%' },
+  quickCardsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingHorizontal: 16,
+    marginTop: 14,
+  },
+  quickCard: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  quickIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   dlTop: { flexDirection: 'row', alignItems: 'center' },
 });
 

@@ -462,6 +462,8 @@ const id = {
   'home.continueWatching': 'Lanjutkan Tontonan',
   'home.latestAnime': 'Anime Terbaru',
   'home.animeSchedule': 'Jadwal Rilis Anime',
+  'home.quickScheduleDesc': 'Jadwal rilis mingguan',
+  'home.quickNobarDesc': 'Tonton bareng teman',
   'home.fullSchedule': 'Jadwal Lengkap',
   'home.latestComics': 'Komik Terbaru',
   'home.featuredComics': 'Komik Pilihan',
@@ -1191,6 +1193,9 @@ const id = {
     'Sumber Luvyaa terkadang memerlukan verifikasi browser agar bab terbuka sempurna.',
   'utils.extLuvyaaLater': 'Nanti Saja',
   'utils.extLuvyaaLoginNow': 'Buka WebView Sekarang',
+  'utils.extLuvyaaLoginTitle': 'Login Luvyaa',
+  'utils.extLuvyaaLoginDesc':
+    'Login dulu di WebView agar chapter & gambar Luvyaa yang terkunci bisa dibuka.',
   'utils.extLuvyaaHideAdultTitle': 'Sembunyikan Komik Dewasa (18+)',
   'utils.extLuvyaaHideAdultDesc':
     'Saring dan sembunyikan semua komik bergenre dewasa (18+) pada sumber Luvyaa',
@@ -1830,6 +1835,8 @@ const en: Record<TranslationKey, string> = {
   'home.continueWatching': 'Continue Watching',
   'home.latestAnime': 'Latest Anime',
   'home.animeSchedule': 'Anime Release Schedule',
+  'home.quickScheduleDesc': 'Weekly release schedule',
+  'home.quickNobarDesc': 'Watch together with friends',
   'home.fullSchedule': 'Full Schedule',
   'home.latestComics': 'Latest Comics',
   'home.featuredComics': 'Featured Comics',
@@ -2543,6 +2550,9 @@ const en: Record<TranslationKey, string> = {
     'Luvyaa source may require a quick browser verification to load chapters properly.',
   'utils.extLuvyaaLater': 'Later',
   'utils.extLuvyaaLoginNow': 'Open WebView Now',
+  'utils.extLuvyaaLoginTitle': 'Login Luvyaa',
+  'utils.extLuvyaaLoginDesc':
+    'Log in via WebView first so locked Luvyaa chapters & images can load.',
   'utils.extLuvyaaHideAdultTitle': 'Hide Adult Comics (18+)',
   'utils.extLuvyaaHideAdultDesc': 'Filter and hide all 18+ adult comics on Luvyaa source',
   'utils.extLuvyaaAdultHiddenToast': 'Adult comics (18+) are now hidden on Luvyaa',

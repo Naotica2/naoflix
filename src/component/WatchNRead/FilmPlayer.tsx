@@ -1,15 +1,7 @@
 import Icon from '@react-native-vector-icons/fontawesome';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  ToastAndroid,
-  useColorScheme,
-  View,
-} from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, Text, ToastAndroid, View } from 'react-native';
 import { ActivityIndicator } from 'react-native-paper';
 import { useKeepAwake } from 'expo-keep-awake';
 import { SystemBars } from 'react-native-edge-to-edge';
@@ -42,6 +34,7 @@ import {
   buildNobarWebViewCommandScript,
   NOBAR_WEBVIEW_BRIDGE_SCRIPT,
 } from '../../utils/nobarWebViewSync';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'FilmPlayer'>;
 
@@ -166,7 +159,7 @@ const AD_BLOCK_SCRIPT = `
 
 function FilmPlayer(props: Props) {
   const { title, subjectId, detailPath, type, poster, language } = props.route.params;
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   const isDark = colorScheme === 'dark';
   const { profile, user } = useAuth();
   const { t } = useLanguage();

@@ -17,7 +17,6 @@ import {
   TextInput,
   TouchableOpacity,
   View,
-  useColorScheme,
 } from 'react-native';
 import { useTheme } from 'react-native-paper';
 import Animated, {
@@ -36,6 +35,7 @@ import { SayaDrawerNavigator } from '../../../types/navigation';
 import { DatabaseManager, useModifiedKeyValueIfFocused } from '../../../utils/DatabaseManager';
 import DialogManager from '../../../utils/dialogManager';
 import ImageLoading from '../../misc/ImageLoading';
+import { useAppColorScheme } from '../../../misc/themeStore';
 
 export const HistoryDatabaseCache = new Map<HistoryItemKey, HistoryJSON>();
 
@@ -474,7 +474,7 @@ function formatTimeFromSeconds(seconds: number) {
 function useStyles() {
   const theme = useTheme();
   const globalStyles = useGlobalStyles();
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   const isDark = colorScheme === 'dark';
   return useMemo(
     () =>

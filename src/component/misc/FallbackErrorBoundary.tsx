@@ -1,11 +1,12 @@
 import { WEBHOOK_REPORT_ERROR } from '@env';
 import { reloadAppAsync } from 'expo';
 import React, { useMemo } from 'react';
-import { Alert, StyleSheet, Text, TouchableOpacity, useColorScheme, View } from 'react-native';
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { DeviceInfoModule } from 'react-native-nitro-device-info';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import useGlobalStyles from '../../assets/style';
 import { tSync, useLanguage } from '../../misc/LanguageContext';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 export type Props = { error: Error };
 
@@ -39,7 +40,7 @@ const FallbackComponent = (props: Props) => {
 export default FallbackComponent;
 
 function useStyles() {
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   const isDarkMode = colorScheme === 'dark';
   return useMemo(() => {
     return StyleSheet.create({

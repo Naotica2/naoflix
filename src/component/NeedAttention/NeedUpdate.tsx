@@ -1,12 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  StyleSheet,
-  Text,
-  ToastAndroid,
-  TouchableOpacity,
-  useColorScheme,
-  View,
-} from 'react-native';
+import { StyleSheet, Text, ToastAndroid, TouchableOpacity, View } from 'react-native';
 import Markdown from 'react-native-marked';
 import Icon from '@react-native-vector-icons/fontawesome5';
 
@@ -25,6 +18,7 @@ import useGlobalStyles from '../../assets/style';
 import { tSync, useLanguage } from '../../misc/LanguageContext';
 import { RootStackNavigator } from '../../types/navigation';
 import DialogManager from '../../utils/dialogManager';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'NeedUpdate'>;
 
@@ -248,7 +242,7 @@ function NeedUpdate(props: Props) {
 }
 
 function useStyles() {
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   return useMemo(
     () =>
       StyleSheet.create({

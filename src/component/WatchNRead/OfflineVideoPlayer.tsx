@@ -10,7 +10,6 @@ import {
   ToastAndroid,
   TouchableOpacity,
   View,
-  useColorScheme,
 } from 'react-native';
 import Icon from '@react-native-vector-icons/material-design-icons';
 import { SystemBars } from 'react-native-edge-to-edge';
@@ -30,6 +29,7 @@ import {
   formatSourceLabel,
   getCanonicalSeriesKey,
 } from '../../utils/offlineHelpers';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'OfflineVideoPlayer'>;
 
@@ -62,7 +62,7 @@ function OfflineVideoPlayer({ route, navigation }: Props) {
   const { item } = route.params;
   const playerRef = useRef<PlayerRef>(null);
   const insets = useSafeAreaInsets();
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   const isDark = colorScheme === 'dark';
   const { t } = useLanguage();
 

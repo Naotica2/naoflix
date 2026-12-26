@@ -1,13 +1,14 @@
 import { StackActions } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useMemo } from 'react';
-import { Linking, StyleSheet, Text, TouchableOpacity, useColorScheme, View } from 'react-native';
+import { Linking, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Fontisto from '@react-native-vector-icons/fontisto';
 import Icon from '@react-native-vector-icons/material-design-icons';
 import useGlobalStyles from '../../assets/style';
 import { useLanguage } from '../../misc/LanguageContext';
 import { RootStackNavigator } from '../../types/navigation';
 import offlineDownloadManager from '../../utils/offlineDownloadManager';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'FailedToConnect'>;
 
@@ -105,7 +106,7 @@ function FailedToConnect(props: Props) {
 }
 
 const useStyles = () => {
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
 
   return useMemo(
     () =>

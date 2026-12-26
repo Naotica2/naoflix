@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTheme } from './useTheme';
 import AppText from './AppText';
 
@@ -25,6 +25,8 @@ function SegmentedControl({
   style,
 }: SegmentedControlProps) {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const compact = width < 380;
   const content = (
     <>
       {items.map(item => {
@@ -35,19 +37,30 @@ function SegmentedControl({
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
             onPress={() => onChange(item.key)}
-            style={styles.tab}>
+            style={[styles.tab, !scrollable && { flex: 1, paddingHorizontal: compact ? 6 : 10 }]}>
             <AppText
               numberOfLines={1}
+              adjustsFontSizeToFit={!scrollable}
+              minimumFontScale={0.82}
               style={{
-                fontSize: 14,
-                lineHeight: 20,
+                fontSize: compact ? 12.5 : 14,
+                lineHeight: compact ? 17 : 20,
                 fontWeight: active ? '700' : '500',
                 color: active ? colors.textPrimary : colors.textSecondary,
               }}>
               {item.label}
             </AppText>
             {active ? (
-              <View style={[styles.indicator, { backgroundColor: colors.accent }]} />
+              <View
+                style={[
+                  styles.indicator,
+                  {
+                    backgroundColor: colors.accent,
+                    left: compact ? 6 : 14,
+                    right: compact ? 6 : 14,
+                  },
+                ]}
+              />
             ) : null}
           </Pressable>
         );

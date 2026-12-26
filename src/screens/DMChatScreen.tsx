@@ -6,7 +6,6 @@ import {
   TextInput,
   TouchableOpacity,
   FlatList,
-  useColorScheme,
   ActivityIndicator,
   InteractionManager,
   ToastAndroid,
@@ -25,6 +24,7 @@ import { markDmInboxDirty } from '../utils/dmCache';
 import ForumImage from '../component/Forum/ForumImage';
 import { AppBar } from '../ui';
 import moment from 'moment';
+import { useAppColorScheme } from '../misc/themeStore';
 
 const DM_MESSAGE_COLUMNS =
   'id, channel_id, user_id, text, media_type, media_metadata, created_at, is_read';
@@ -397,7 +397,7 @@ const DMMessageRow = memo(function DMMessageRow({
 });
 
 function DMChatScreen({ route, navigation }: Props) {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const { channelId, username, receiverId } = route.params;
   const { user, profile } = useAuth();
   const { t } = useLanguage();

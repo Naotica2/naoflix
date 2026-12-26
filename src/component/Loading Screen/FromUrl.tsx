@@ -287,7 +287,8 @@ function FromUrl(props: Props) {
         const isMynimeku = link.includes('mynimeku');
         const isShinigami = link.startsWith('shinigami://');
         const isSoftkomikGoToDetail = isSoftkomik && !link.includes('/chapter/');
-        const isKomikuGoToDetail = isKomiku && link.includes('/manga/');
+        const isKomikuGoToDetail =
+          isKomiku && link.includes('/manga/') && !/chapter[-/]/i.test(link);
         const isKomikindoChapterLike =
           link.includes('-chapter-') ||
           link.includes('-chapte-') ||

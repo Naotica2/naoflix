@@ -8,7 +8,6 @@ import {
   Text,
   ToastAndroid,
   TouchableOpacity,
-  useColorScheme,
   View,
 } from 'react-native';
 import { useLanguage } from '../../misc/LanguageContext';
@@ -32,6 +31,7 @@ import {
 import { getLevelColor } from '../../utils/LevelSystem';
 import ForumImage from './ForumImage';
 import ForumRichText from './ForumRichText';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 interface Props {
   post: ForumPost;
@@ -79,7 +79,7 @@ function PostCard({
   onFilterMedia,
 }: Props) {
   const { t, language } = useLanguage();
-  const systemIsDark = useColorScheme() === 'dark';
+  const systemIsDark = useAppColorScheme() === 'dark';
   const isDark = isDarkProp ?? systemIsDark;
 
   const externalLink = post.external_link || '';

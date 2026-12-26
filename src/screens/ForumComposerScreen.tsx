@@ -12,7 +12,6 @@ import {
   TextInput,
   ToastAndroid,
   TouchableOpacity,
-  useColorScheme,
   View,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
@@ -50,6 +49,7 @@ import {
   uploadForumImages,
 } from '../utils/forumMediaStorage';
 import { awardForumExpWithCap } from '../utils/LevelSystem';
+import { useAppColorScheme } from '../misc/themeStore';
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'ForumComposer'>;
 
@@ -76,7 +76,7 @@ function ForumComposerScreen({ navigation, route }: Props) {
   const { t } = useLanguage();
   const { user, profile } = useAuth();
   const { addExp } = useLevel();
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const insets = useSafeAreaInsets();
 
   const initialNobarId = route.params?.nobarRoomId || '';

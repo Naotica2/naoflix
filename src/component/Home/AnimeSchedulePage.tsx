@@ -7,7 +7,6 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  useColorScheme,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -23,6 +22,7 @@ import ImageLoading from '../misc/ImageLoading';
 import { LinearGradient } from 'expo-linear-gradient';
 import { TranslationKey, useLanguage } from '../../misc/LanguageContext';
 import { AppBar, AppText } from '../../ui';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 interface ScheduleAnimeItem {
   title: string;
@@ -134,7 +134,7 @@ const AnimeScheduleCard = memo(function AnimeScheduleCard({
   currentHourMinute: string;
   onPress: () => void;
 }) {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const { t } = useLanguage();
 
   const isTimePassed = isDayPast || (isToday && currentHourMinute >= item.estimatedTime);
@@ -200,7 +200,7 @@ const AnimeScheduleCard = memo(function AnimeScheduleCard({
 });
 
 export function AnimeSchedulePage() {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const navigation = useNavigation<any>();
   const { width: screenWidth } = useWindowDimensions();
   const { t } = useLanguage();

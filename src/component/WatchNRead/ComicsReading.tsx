@@ -245,7 +245,7 @@ export default function ComicsReading(props: Props) {
             : url.includes('luvyaa') || linkStr.startsWith('luvyaa://')
               ? 'https://v6.luvyaa.co/'
               : url.includes('komiku') || linkStr.includes('komiku')
-                ? 'https://komiku.id/'
+                ? 'https://komiku.to/'
                 : url.includes('komikindo') || linkStr.includes('komikindo')
                   ? 'https://komikindo.sh/'
                   : url.includes('bacakomik') || linkStr.includes('bacakomik')
@@ -619,15 +619,30 @@ export default function ComicsReading(props: Props) {
       comicImages.some(
         u => (u || '').includes('komikcast') || (u || '').includes('berkasdrive.com'),
       );
-    const needsReferrer = linkStr.includes('komiku') || isKomikcast;
+    const needsReferrer =
+      linkStr.includes('komiku') ||
+      isKomikcast ||
+      linkStr.includes('luvyaa') ||
+      linkStr.includes('komikindo') ||
+      linkStr.includes('bacakomik') ||
+      linkStr.includes('mynimeku');
     const referrerMeta = needsReferrer
       ? '<meta name="referrer" content="origin" />'
       : '<meta name="referrer" content="no-referrer" />';
 
     const html = `<head><meta name="viewport" content="width=device-width, initial-scale=1.0" />${referrerMeta}${styles}</head><body>${body}</body>`;
+    let baseUrl = linkStr;
+    if (isKomikcast) baseUrl = `${getKomikcastBase()}/`;
+    else if (linkStr.startsWith('luvyaa://')) baseUrl = 'https://v6.luvyaa.co/';
+    else if (linkStr.startsWith('komikindo://') || linkStr.includes('komikindo'))
+      baseUrl = 'https://komikindo.sh/';
+    else if (linkStr.startsWith('bacakomik://') || linkStr.includes('bacakomik'))
+      baseUrl = 'https://bacakomik.cx/';
+    else if (linkStr.includes('komiku')) baseUrl = 'https://komiku.to/';
+    else if (linkStr.includes('mynimeku')) baseUrl = 'https://www.mynimeku.com/';
     return {
       html,
-      baseUrl: isKomikcast ? `${getKomikcastBase()}/` : linkStr,
+      baseUrl,
     };
   }, [comicImages, props.route.params.link, styles]);
 
@@ -944,6 +959,9 @@ export default function ComicsReading(props: Props) {
           injectedJavaScript={injectedJS}
           onMessage={handleMessage}
           showsVerticalScrollIndicator={false}
+          sharedCookiesEnabled={true}
+          thirdPartyCookiesEnabled={true}
+          domStorageEnabled={true}
           androidLayerType="hardware"
           userAgent="Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
         />

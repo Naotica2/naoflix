@@ -1,6 +1,7 @@
 import React, { memo, useMemo } from 'react';
-import { StyleSheet, Text, TouchableOpacity, useColorScheme, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from '@react-native-vector-icons/fontawesome';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 type EpisodeBoxProps = {
   number: number;
@@ -11,7 +12,7 @@ type EpisodeBoxProps = {
 };
 
 const EpisodeBox = memo(({ number, isActive, isLastWatched, onPress, width }: EpisodeBoxProps) => {
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   const isDark = colorScheme === 'dark';
   const styles = useStyles(isDark);
 

@@ -12,7 +12,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  useColorScheme,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -63,6 +62,7 @@ import {
   SegmentedControl,
   useTheme,
 } from '../../ui';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 type ContentType = 'anime' | 'film' | 'manga' | 'akun';
 
@@ -319,7 +319,7 @@ const LightweightSkeletonList = memo(function LightweightSkeletonList({
 // ============================================================================
 
 function BrowsePage({ navigation }: { navigation: any }) {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const { colors } = useTheme();
   const route = useRoute<any>();
   const { t } = useLanguage();

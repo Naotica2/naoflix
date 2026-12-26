@@ -8,7 +8,6 @@ import {
   ToastAndroid,
   TouchableOpacity,
   View,
-  useColorScheme,
   useWindowDimensions,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -34,6 +33,7 @@ import offlineDownloadManager from '../../utils/offlineDownloadManager';
 import { ActiveDownloadItem } from '../../types/offlineAnime';
 import { normalizeMediaKey } from '../../types/forum';
 import MediaForumSection from '../Forum/MediaForumSection';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 const AnimatedFlatList = Reanimated.createAnimatedComponent(
   FlatList as typeof FlatList<AniDetailEpsList>,
@@ -45,7 +45,7 @@ function AniDetail(props: Props) {
   const styles = useStyles();
   const globalStyles = useGlobalStyles();
   const insets = useSafeAreaInsets();
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   const isDark = colorScheme === 'dark';
   const { t } = useLanguage();
 
@@ -630,7 +630,7 @@ function AniDetail(props: Props) {
 }
 
 function useStyles() {
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   const isDark = colorScheme === 'dark';
   return useMemo(
     () =>

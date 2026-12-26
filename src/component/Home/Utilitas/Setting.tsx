@@ -7,8 +7,6 @@ import { AudioMixingMode } from 'expo-video';
 import moment from 'moment';
 import { memo, useCallback, useMemo, useState } from 'react';
 import {
-  Appearance,
-  ColorSchemeName,
   Linking,
   PermissionsAndroid,
   Platform,
@@ -23,6 +21,7 @@ import { useSharedValue } from 'react-native-reanimated';
 import { createDocument } from 'react-native-saf-x';
 import defaultDatabaseValue from '../../../misc/defaultDatabaseValue.json';
 import { AppLanguage, useLanguage } from '../../../misc/LanguageContext';
+import { setThemePreference } from '../../../misc/themeStore';
 import { HistoryItemKey } from '../../../types/databaseTarget';
 import { HistoryJSON } from '../../../types/historyJSON';
 import { UtilsStackNavigator } from '../../../types/navigation';
@@ -287,10 +286,9 @@ function Setting(_props: Props) {
           const searchItems = safeParseArray<string>(rawField);
           await restoreSearchHistory(searchItems);
         } else if (value === 'colorScheme') {
-          Appearance.setColorScheme(
-            rawField === 'auto' ? undefined : (rawField as ColorSchemeName),
+          setThemePreference(
+            rawField === 'light' || rawField === 'dark' || rawField === 'auto' ? rawField : 'auto',
           );
-          await DatabaseManager.set('colorScheme', rawField);
         } else if (value === 'language') {
           const targetLang: AppLanguage = rawField === 'en' ? 'en' : 'id';
           await setLanguage(targetLang);
@@ -432,7 +430,6 @@ function Setting(_props: Props) {
   }, [modalText, t]);
 
   const languageLabel = dropdownLanguageData.find(d => d.value === language)?.label || language;
-  const themeLabel = dropdownThemeData.find(d => d.value === appThemeValue)?.label || appThemeValue;
   const audioLabel =
     dropdownAudioMixingData.find(d => d.value === audioMixingMode)?.label ||
     dropdownAudioMixingData[0].label;
@@ -498,8 +495,7 @@ function Setting(_props: Props) {
     if (picker === 'language') {
       setLanguage(value as AppLanguage);
     } else if (picker === 'theme') {
-      Appearance.setColorScheme(value === 'auto' ? undefined : (value as ColorSchemeName));
-      DatabaseManager.set('colorScheme', value);
+      setThemePreference(value === 'light' || value === 'dark' ? value : 'auto');
     } else if (picker === 'audio') {
       DatabaseManager.set('audioMixingMode', value);
     }
@@ -542,14 +538,6 @@ function Setting(_props: Props) {
               description: t('settings.languageDesc'),
               trailing: valueTrailing(languageLabel),
               onPress: () => setPicker('language'),
-              showChevron: true,
-            })}
-            {renderRow('theme', {
-              icon: 'theme-light-dark',
-              title: t('settings.colorSchemeLabel'),
-              description: t('settings.colorSchemeDesc'),
-              trailing: valueTrailing(themeLabel),
-              onPress: () => setPicker('theme'),
               showChevron: true,
               style: { borderBottomWidth: 0 },
             })}

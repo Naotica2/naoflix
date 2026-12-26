@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  useColorScheme,
   useWindowDimensions,
   ActivityIndicator,
 } from 'react-native';
@@ -20,6 +19,7 @@ import {
   setWatchHistoryGridCache,
 } from '../../utils/watchHistorySync';
 import { useLanguage } from '../../misc/LanguageContext';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 interface WatchHistoryItem {
   id: string;
@@ -38,7 +38,7 @@ interface Props {
 }
 
 function WatchHistoryGrid({ userId, refreshTrigger }: Props) {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const { t } = useLanguage();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackNavigator>>();
   const { width } = useWindowDimensions();

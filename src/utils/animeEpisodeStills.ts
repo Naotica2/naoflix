@@ -100,7 +100,7 @@ async function fetchAniZipData(anilistId: number): Promise<AnimeStillsData | nul
       {
         headers: {
           Accept: 'application/json',
-          'User-Agent': 'NaoFlix/2.2.1 (Android)',
+          'User-Agent': 'NaoFlix/2.2.2 (Android)',
         },
       },
       9000,

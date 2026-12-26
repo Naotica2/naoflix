@@ -54,7 +54,10 @@ export const AppText = memo(function AppText({
 }: AppTextProps) {
   const { colors, type } = useTheme();
   return (
-    <Text {...rest} style={[type[variant], { color: resolveColor(color, colors) }, style]}>
+    <Text
+      maxFontSizeMultiplier={1.3}
+      {...rest}
+      style={[type[variant], { color: resolveColor(color, colors) }, style]}>
       {children}
     </Text>
   );

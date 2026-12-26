@@ -3,7 +3,7 @@ import { NavigationProp, StackActions, useNavigation } from '@react-navigation/n
 import { FlashList } from '@shopify/flash-list';
 import moment from 'moment';
 import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View, useColorScheme } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import useGlobalStyles from '../../assets/style';
 import { useLanguage } from '../../misc/LanguageContext';
 import { RootStackNavigator } from '../../types/navigation';
@@ -17,6 +17,7 @@ import {
 } from '../../utils/offlineHelpers';
 import ImageLoading from '../misc/ImageLoading';
 import { EmptyState, useTheme } from '../../ui';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 function formatSeconds(seconds: number) {
   const duration = moment.duration(seconds, 'seconds');
@@ -32,7 +33,7 @@ function DownloadsTab() {
   const globalStyles = useGlobalStyles();
   const { colors, spacing, radius } = useTheme();
   const navigation = useNavigation<NavigationProp<RootStackNavigator>>();
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   const isDark = colorScheme === 'dark';
   const { t } = useLanguage();
 

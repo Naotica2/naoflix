@@ -10,15 +10,7 @@ import {
 } from '@react-navigation/native-stack';
 import * as SplashScreen from 'expo-splash-screen';
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Appearance,
-  Linking,
-  StyleSheet,
-  Text,
-  useColorScheme,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
 import { SystemBars } from 'react-native-edge-to-edge';
 import ErrorBoundary from 'react-native-error-boundary';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -55,7 +47,6 @@ import { EpisodeBaruHome, NewAnimeList } from './src/types/anime';
 import { RootStackNavigator } from './src/types/navigation';
 import { cleanCbzDir } from './src/utils/cbzCleaner';
 import { CFBypassIsOpenContext, setWebViewOpen } from './src/utils/CFBypass';
-import { DatabaseManager } from './src/utils/DatabaseManager';
 import DialogManager from './src/utils/dialogManager';
 import ChatForum from './src/component/misc/ChatForum';
 import HeadlessWebViewHost from './src/component/misc/HeadlessWebViewHost';
@@ -75,6 +66,7 @@ import ForumPostDetailScreen from './src/screens/ForumPostDetailScreen';
 import ForumUserFeedScreen from './src/screens/ForumUserFeedScreen';
 import { OneSignal } from 'react-native-onesignal';
 import { ONESIGNAL_APP_ID } from '@env';
+import { initThemeStore, useAppColorScheme } from './src/misc/themeStore';
 
 cleanCbzDir();
 
@@ -424,7 +416,7 @@ function App() {
   const [comicsData, setComicsData] = useState<LatestComicsRelease[] | undefined>(undefined);
   const [novelData, setNovelData] = useState<LatestNovel[] | undefined>(undefined);
 
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   const globalStyles = useGlobalStyles();
 
   useEffect(() => {
@@ -436,13 +428,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    const colorSchemeValue = DatabaseManager.getSync('colorScheme');
-    if (
-      colorSchemeValue !== 'auto' &&
-      (colorSchemeValue === 'light' || colorSchemeValue === 'dark')
-    ) {
-      Appearance.setColorScheme(colorSchemeValue);
-    }
+    initThemeStore();
     SystemBars.setHidden(false);
     SystemNavigationBar.fullScreen(false);
     SystemNavigationBar.navigationShow();

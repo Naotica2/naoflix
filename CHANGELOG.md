@@ -1,5 +1,25 @@
 # Changelog NaoFlix
 
+## [v2.2.2] - Stability, Theme System & Comic Reader Fixes
+### Added
+- **Centralized Theme Store:** Sistem tema aplikasi kini memakai store terpusat (`themeStore`) sehingga pergantian Light/Dark mode langsung diterapkan ke seluruh halaman, komponen, navigasi, dialog, dan pemutar tanpa sisa warna gelap.
+- **Luvyaa Login Shortcut:** Menambahkan tombol **Login Luvyaa** di Extension Manager untuk membuka halaman login/verifikasi kapan saja dan menyimpan cookie sesi untuk scraper serta reader.
+
+### Changed
+- **Responsive Layout Pass:** Menyesuaikan SegmentedControl, ActionRow, AppBar, AppText, dan quick actions Beranda agar tidak overflow atau terpotong di layar kecil (320/360dp) hingga tablet.
+- **Comic Scraper & Cover Loading:** Scraper Komiku dimigrasikan ke situs baru (`komiku.to`) untuk katalog, ranking/populer, pencarian, detail, dan chapter; halaman detail komik memakai `ImageLoading` dengan Referer per source (Komiku, Luvyaa, Komikindo, Bacakomik, MyNimeku, Shinigami, Komikcast).
+- **Comic Reader Reliability:** WebView reader memakai `baseUrl` asli tiap source, meta referrer yang tepat, dan cookie WebView bersama agar gambar chapter tidak gagal dimuat.
+- **Luvyaa Fetch Flow:** Pengambilan halaman Luvyaa memprioritaskan WebView headless untuk cookie login + clearance Cloudflare, dan reader mendekode konfigurasi gambar terenkripsi (`#lv-rc`) untuk mengambil daftar halaman chapter.
+- **Language & Backup Audit:** Semua key terjemahan ID/EN diverifikasi lengkap, restore backup untuk bahasa/tema/search history/extension preferences diperbaiki dan diselaraskan.
+
+### Fixed
+- **Komiku & Comic Detail Covers:** Memperbaiki cover komik yang tampil di Beranda/Pencarian tetapi gagal muncul di halaman detail.
+- **Luvyaa Image Not Found:** Memperbaiki gambar dan chapter Luvyaa yang gagal dimuat pada sesi login/verifikasi.
+- **Light Mode Sticky Dark Surfaces:** Memperbaiki halaman atau komponen yang masih gelap saat mode terang aktif.
+- **Device Responsiveness:** Memperbaiki text/tab/tombol yang meluber di layar sempit.
+- **Backup & Restore Consistency:** Memastikan bahasa, tema, riwayat pencarian lintas source, dan preferensi ekstensi ikut tersimpan serta dipulihkan dengan benar.
+
+---
 ## [v2.2.1] - Cinematic Black Redesign, Komikcast Integration & Push Notifications
 ### Added
 - **Cinematic Black Design System:** Perombakan total UI/UX seluruh aplikasi dengan tema gelap sinematik, aksen biru NaoFlix, tipografi baru, kartu poster/landscape, hero full-bleed, dan dukungan mode terang/gelap yang konsisten di semua halaman.

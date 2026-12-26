@@ -10,7 +10,7 @@ import {
 } from '@shopify/flash-list';
 import moment from 'moment';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useColorScheme } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from 'react-native-paper';
 import Animated, {
   useAnimatedProps,
@@ -33,6 +33,7 @@ import watchLaterJSON from '../../types/watchLaterJSON';
 import controlWatchLater from '../../utils/watchLaterControl';
 import DownloadsTab from './DownloadsTab';
 import offlineDownloadManager from '../../utils/offlineDownloadManager';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 type TabKey = 'history' | 'watchlater' | 'downloads';
 type ContentCategory = 'all' | 'anime' | 'film' | 'comics';
@@ -591,7 +592,7 @@ const HistoryRenderItem = memo(function HistoryRenderItem({
 function useHistoryStyles() {
   const theme = useTheme();
   const globalStyles = useGlobalStyles();
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   const isDark = colorScheme === 'dark';
   return useMemo(
     () =>
@@ -953,7 +954,7 @@ function WatchLaterTab() {
 
 function useWatchLaterStyles() {
   const globalStyles = useGlobalStyles();
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   const isDark = colorScheme === 'dark';
   return useMemo(
     () =>

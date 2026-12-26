@@ -1,4 +1,3 @@
-import { useColorScheme } from 'react-native';
 import {
   colorsFor,
   spacing,
@@ -10,9 +9,10 @@ import {
   shadows,
   ThemeColors,
 } from './tokens';
+import { useAppColorScheme } from '../misc/themeStore';
 
 export function useTheme() {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const colors: ThemeColors = colorsFor(isDark);
   return { isDark, colors, spacing, radius, type, weight, layout, motion, shadows } as const;
 }

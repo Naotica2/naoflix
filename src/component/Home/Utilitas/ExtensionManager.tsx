@@ -284,25 +284,54 @@ function ExtensionManager() {
         {renderSwitch(source.isActive, () => toggleSource(source.id))}
       </View>
       {source.id === 'luvyaa' ? (
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginHorizontal: spacing.lg,
-            marginBottom: spacing.md,
-            padding: spacing.md,
-            borderRadius: 10,
-            backgroundColor: colors.surface2,
-          }}>
-          <View style={{ flex: 1, marginRight: 10 }}>
-            <AppText variant="bodyMedium">{t('utils.extLuvyaaHideAdultTitle')}</AppText>
-            <AppText variant="meta" color="secondary" style={{ marginTop: 2 }}>
-              {t('utils.extLuvyaaHideAdultDesc')}
-            </AppText>
+        <>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginHorizontal: spacing.lg,
+              marginBottom: spacing.sm,
+              padding: spacing.md,
+              borderRadius: 10,
+              backgroundColor: colors.surface2,
+            }}>
+            <View style={{ flex: 1, marginRight: 10 }}>
+              <AppText variant="bodyMedium">{t('utils.extLuvyaaHideAdultTitle')}</AppText>
+              <AppText variant="meta" color="secondary" style={{ marginTop: 2 }}>
+                {t('utils.extLuvyaaHideAdultDesc')}
+              </AppText>
+            </View>
+            {renderSwitch(luvyaaHideAdult, toggleLuvyaaHideAdult)}
           </View>
-          {renderSwitch(luvyaaHideAdult, toggleLuvyaaHideAdult)}
-        </View>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginHorizontal: spacing.lg,
+              marginBottom: spacing.md,
+              padding: spacing.md,
+              borderRadius: 10,
+              backgroundColor: colors.surface2,
+            }}>
+            <View style={{ flex: 1, marginRight: 10 }}>
+              <AppText variant="bodyMedium">{t('utils.extLuvyaaLoginTitle')}</AppText>
+              <AppText variant="meta" color="secondary" style={{ marginTop: 2 }}>
+                {t('utils.extLuvyaaLoginDesc')}
+              </AppText>
+            </View>
+            <MDIcon
+              name="login"
+              size={22}
+              color={colors.accentText}
+              onPress={() =>
+                setWebViewOpen.openWebViewCF(true, 'https://v6.luvyaa.co/login/', true)
+              }
+              style={{ padding: 8 }}
+            />
+          </View>
+        </>
       ) : null}
     </React.Fragment>
   );

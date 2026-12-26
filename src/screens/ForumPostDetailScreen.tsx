@@ -12,7 +12,6 @@ import {
   TextInput,
   ToastAndroid,
   TouchableOpacity,
-  useColorScheme,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -58,6 +57,7 @@ import {
   uploadForumImages,
 } from '../utils/forumMediaStorage';
 import { awardForumExpWithCap } from '../utils/LevelSystem';
+import { useAppColorScheme } from '../misc/themeStore';
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'ForumPostDetail'>;
 
@@ -327,7 +327,7 @@ function ForumPostDetailScreen({ navigation, route }: Props) {
   const { postId, initialPost, focusComment, rootCommentId } = route.params;
   const { t } = useLanguage();
   const { user, profile } = useAuth();
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const isTablet = width >= 720;

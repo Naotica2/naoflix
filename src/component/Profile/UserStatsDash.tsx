@@ -1,22 +1,16 @@
 import React, { memo, useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  useColorScheme,
-  TouchableOpacity,
-  useWindowDimensions,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, useWindowDimensions } from 'react-native';
 import MaterialIcons from '@react-native-vector-icons/material-icons';
 import { getUserStats, UserStats } from '../../utils/UserTracker';
 import moment from 'moment';
 import { useLanguage } from '../../misc/LanguageContext';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 type TabCategory = 'Anime' | 'Film' | 'Komik';
 const TABS: TabCategory[] = ['Anime', 'Film', 'Komik'];
 
 function UserStatsDash() {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const { t } = useLanguage();
   const { width } = useWindowDimensions();
   const isCompact = width < 360;

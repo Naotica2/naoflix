@@ -3,7 +3,6 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { FlashList } from '@shopify/flash-list';
 import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, ToastAndroid, TouchableOpacity, View } from 'react-native';
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HistoryItemKey } from '../../types/databaseTarget';
@@ -12,14 +11,13 @@ import { RootStackNavigator } from '../../types/navigation';
 import watchLaterJSON from '../../types/watchLaterJSON';
 import { DatabaseManager, useModifiedKeyValueIfFocused } from '../../utils/DatabaseManager';
 import { ComicsDetail as ComicsDetailTypeData } from '../../utils/scrapers/comicsv2';
-import { __ALIAS as KomikuAlias, KomikuDetail } from '../../utils/scrapers/komiku';
-import { __ALIAS as MynimekuAlias } from '../../utils/scrapers/mynimeku';
-import { __ALIAS as ShinigamiAlias } from '../../utils/scrapers/shinigami';
+import type { KomikuDetail } from '../../utils/scrapers/komiku';
 import controlWatchLater from '../../utils/watchLaterControl';
 import cleanSynopsis from '../../utils/cleanSynopsis';
 import { tSync, useLanguage } from '../../misc/LanguageContext';
 import { normalizeMediaKey } from '../../types/forum';
 import MediaForumSection from '../Forum/MediaForumSection';
+import ImageLoading from '../misc/ImageLoading';
 import {
   ActionRow,
   AppBar,
@@ -141,36 +139,25 @@ export default function ComicsDetail(props: Props) {
     return match ? parseFloat(match[1]) : -1;
   }, []);
 
+  const sortedChaptersAsc = useMemo(() => {
+    const list = (data.chapters || []).filter(ch => Boolean(ch?.chapterUrl));
+    return [...list].sort((a, b) => {
+      const na = getChapterNum(a.chapter);
+      const nb = getChapterNum(b.chapter);
+      if (na >= 0 && nb >= 0 && na !== nb) return na - nb;
+      return 0;
+    });
+  }, [data.chapters, getChapterNum]);
+
+  const firstChapter = sortedChaptersAsc[0];
+  const latestChapter = sortedChaptersAsc[sortedChaptersAsc.length - 1];
+
   const readComic = useCallback(
     (url: string, fromHistory?: HistoryJSON) => {
-      let link = url;
-      const currentScraper = [
-        KomikuAlias,
-        MynimekuAlias,
-        ShinigamiAlias,
-        'komikcast',
-        'komikindo',
-        'bacakomik',
-        'luvyaa',
-      ].find(alias => link.includes(alias));
-      const isSameScraper = currentScraper && props.route.params.link.includes(currentScraper);
-      if (!isSameScraper && lastReaded?.episode) {
-        const lastReadNum = getChapterNum(lastReaded.episode);
-        const matchedChapter =
-          lastReadNum >= 0
-            ? data.chapters.find(item => getChapterNum(item.chapter) === lastReadNum)
-            : data.chapters.find(
-                item =>
-                  item.chapter.toLowerCase().replace('chapter ', '').trim() ===
-                  lastReaded?.episode?.toLowerCase().replace('chapter ', '').trim(),
-              );
-        if (matchedChapter?.chapterUrl) {
-          link = matchedChapter.chapterUrl;
-        }
-      }
+      if (!url) return;
       props.navigation.navigate('FromUrl', {
         title: props.route.params.data.title,
-        link,
+        link: url,
         type: 'comics',
         thumbnailUrl: data.thumbnailUrl,
         seriesLink: props.route.params.link,
@@ -182,22 +169,15 @@ export default function ComicsDetail(props: Props) {
           : undefined,
       });
     },
-    [
-      data,
-      lastReaded,
-      props.navigation,
-      props.route.params.data.title,
-      props.route.params.link,
-      getChapterNum,
-    ],
+    [data.thumbnailUrl, props.navigation, props.route.params.data.title, props.route.params.link],
   );
 
   const handleReadLater = useCallback(() => {
-    if (!data.chapters[data.chapters.length - 1]) {
+    if (!latestChapter) {
       ToastAndroid.show(tSync('detail.searchChapterTitle'), ToastAndroid.SHORT);
       return;
     }
-    const lastData = data.chapters[data.chapters.length - 1];
+    const lastData = latestChapter;
     const watchLaterJson: watchLaterJSON = {
       title: data.title,
       link: props.route.params.link,
@@ -215,7 +195,7 @@ export default function ComicsDetail(props: Props) {
     };
     controlWatchLater('add', watchLaterJson);
     ToastAndroid.show(tSync('detail.addedReadLaterToast'), ToastAndroid.SHORT);
-  }, [data, props.route.params.link]);
+  }, [data, props.route.params.link, latestChapter]);
 
   const styles = useMemo(
     () =>
@@ -457,12 +437,12 @@ export default function ComicsDetail(props: Props) {
   const ListHeader = (
     <View>
       <View style={{ height: 186 }}>
-        <Image
+        <ImageLoading
           source={{ uri: data.thumbnailUrl }}
+          fallbackSearchTitle={data.title}
           style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-          transition={120}
+          resizeMode="cover"
+          displayLoading={false}
         />
         <LinearGradient
           colors={['rgba(5,6,8,0.15)', 'rgba(5,6,8,0.66)', colors.canvas]}
@@ -472,12 +452,12 @@ export default function ComicsDetail(props: Props) {
         />
       </View>
       <View style={styles.header}>
-        <Image
+        <ImageLoading
           source={{ uri: data.thumbnailUrl }}
+          fallbackSearchTitle={data.title}
           style={styles.cover}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-          transition={120}
+          resizeMode="cover"
+          displayLoading={false}
         />
         <View style={styles.headerInfo}>
           <Text style={styles.title} numberOfLines={3}>
@@ -537,7 +517,7 @@ export default function ComicsDetail(props: Props) {
                 readComic(lastReaded.link, lastReaded);
                 return;
               }
-              const chapterData = data.chapters[data.chapters.length - 1];
+              const chapterData = firstChapter;
               if (!chapterData?.chapterUrl) {
                 ToastAndroid.show(tSync('detail.chapterNotFound'), ToastAndroid.SHORT);
                 return;
@@ -550,7 +530,7 @@ export default function ComicsDetail(props: Props) {
             icon: 'skip-next',
             label: t('detail.readLatestChapter'),
             onPress: () => {
-              const chapterData = data.chapters[0];
+              const chapterData = latestChapter;
               if (!chapterData?.chapterUrl) {
                 ToastAndroid.show(tSync('detail.chapterNotFound'), ToastAndroid.SHORT);
                 return;

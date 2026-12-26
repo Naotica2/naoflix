@@ -11,7 +11,6 @@ import {
   Text,
   ToastAndroid,
   TouchableOpacity,
-  useColorScheme,
   useWindowDimensions,
   View,
   ViewStyle,
@@ -43,6 +42,7 @@ import { TranslationKey, tSync, useLanguage } from '../../misc/LanguageContext';
 import { useLevel } from '../../misc/LevelContext';
 import { EXP_REWARDS } from '../../utils/LevelSystem';
 import NaoFlixLogo from '../misc/NaoFlixLogo';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 export const DonasiSaweria = ({
   buttonColor,
@@ -53,7 +53,7 @@ export const DonasiSaweria = ({
   size?: number;
   style?: ViewStyle;
 }) => {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const styles = useStyles(isDark);
   const { t } = useLanguage();
   return (
@@ -82,7 +82,7 @@ export const Github = ({
   size?: number;
   style?: ViewStyle;
 }) => {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const styles = useStyles(isDark);
   return (
     <TouchableOpacity
@@ -114,7 +114,7 @@ const STEP_LABEL_KEYS: Record<StepKey, TranslationKey> = {
 type Props = NativeStackScreenProps<RootStackNavigator, 'connectToServer'>;
 
 function Loading(props: Props) {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const { t } = useLanguage();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -642,6 +642,7 @@ function useStyles(isDark: boolean) {
       StyleSheet.create({
         screenBg: {
           flex: 1,
+          overflow: 'hidden',
         },
         scrollFill: {
           flex: 1,

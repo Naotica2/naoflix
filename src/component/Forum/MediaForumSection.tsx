@@ -1,13 +1,6 @@
 import MaterialIcons from '@react-native-vector-icons/material-icons';
 import React, { memo, useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  useColorScheme,
-  View,
-} from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useLanguage } from '../../misc/LanguageContext';
 import {
   formatCompactCount,
@@ -17,6 +10,7 @@ import {
   ForumPost,
 } from '../../types/forum';
 import { fetchForumFeed } from '../../utils/forumApi';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 interface Props {
   linkedMedia: ForumLinkedMedia;
@@ -32,7 +26,7 @@ function MediaForumSection({
   horizontalMargin = 16,
 }: Props) {
   const { t, language } = useLanguage();
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
 
   const [posts, setPosts] = useState<ForumPost[]>([]);
   const [loading, setLoading] = useState(true);

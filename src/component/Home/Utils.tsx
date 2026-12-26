@@ -1,6 +1,6 @@
 import { createNativeStackNavigator, NativeStackScreenProps } from '@react-navigation/native-stack';
 import { memo, useMemo } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View, useColorScheme } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Appbar, Surface, Text, TouchableRipple } from 'react-native-paper';
 import MaterialIcons from '@react-native-vector-icons/material-icons';
 import { UtilsStackNavigator, RootStackNavigator } from '../../types/navigation';
@@ -11,6 +11,7 @@ import SearchAnimeByImage from './Utilitas/SearchAnimeByImage';
 import Setting from './Utilitas/Setting';
 import ExtensionManager from './Utilitas/ExtensionManager';
 import HomePreferences from './Utilitas/HomePreferences';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 const Stack = createNativeStackNavigator<UtilsStackNavigator>();
 
@@ -151,7 +152,7 @@ function ChooseScreen(props: NativeStackScreenProps<UtilsStackNavigator, 'Choose
 
 function useStyles() {
   const dimensions = useWindowDimensions();
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   const isDark = colorScheme === 'dark';
   const GAP = 12;
   const devidedWidth = (dimensions.width - GAP * 3) / 2;

@@ -1,4 +1,5 @@
 import * as cheerio from 'cheerio';
+import { Buffer } from 'buffer';
 import { LatestComicsRelease, ComicsDetail, ComicsReading } from './comicsv2';
 import { DatabaseManager } from '../DatabaseManager';
 import { isLuvyaaHideAdultSync } from '../sourcePreferences';
@@ -157,7 +158,43 @@ async function fetchViaWebView(url: string, signal?: AbortSignal): Promise<strin
   return html;
 }
 
+function decodeLuvyaaReaderConfig(html: string): any | null {
+  try {
+    const $ = cheerio.load(html);
+    const el = $('#lv-rc').first();
+    let p = el.attr('data-p') || '';
+    let s = el.attr('data-s') || '';
+    if (!p || !s) {
+      const pm = html.match(
+        /id=["']lv-rc["'][^>]*data-p=["']([^"']+)["'][^>]*data-s=["']([^"']+)["']/i,
+      );
+      const sm = html.match(
+        /id=["']lv-rc["'][^>]*data-s=["']([^"']+)["'][^>]*data-p=["']([^"']+)["']/i,
+      );
+      if (pm) {
+        p = pm[1];
+        s = pm[2];
+      } else if (sm) {
+        p = sm[2];
+        s = sm[1];
+      }
+    }
+    if (!p || !s) return null;
+    const raw = Buffer.from(p.split('').reverse().join(''), 'base64');
+    const key = Buffer.from(s.split('').reverse().join(''), 'base64');
+    if (!raw.length || !key.length) return null;
+    const out = Buffer.alloc(raw.length);
+    for (let i = 0; i < raw.length; i++) {
+      out[i] = raw[i] ^ key[i % key.length] ^ ((i * 31) & 255);
+    }
+    return JSON.parse(out.toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
 async function fetchPage(url: string, signal?: AbortSignal) {
+  // Coba fetch biasa dulu (cepat, HTML mentah masih memuat #lv-rc terenkripsi).
   try {
     const res = await fetch(url, {
       signal,
@@ -403,6 +440,36 @@ export async function getComicsReading(link: string, signal?: AbortSignal): Prom
   let images: string[] = [];
   let nextChapterUrl = '';
   let prevChapterUrl = '';
+
+  const applyReaderCfg = (readerHtml: string) => {
+    const cfg = decodeLuvyaaReaderConfig(readerHtml);
+    if (!cfg) return false;
+    const sources = Array.isArray(cfg.sources) ? cfg.sources : [];
+    const defSource = String(cfg.defaultSource || '');
+    const chosen =
+      sources.find((x: any) => x && x.source === defSource) ||
+      sources.find((x: any) => x && Array.isArray(x.images) && x.images.length > 0) ||
+      sources[0];
+    if (chosen && Array.isArray(chosen.images)) {
+      images = chosen.images
+        .map((u: any) => (typeof u === 'string' ? u.trim() : ''))
+        .filter((u: string) => Boolean(u));
+    }
+    if (cfg.nextUrl) nextChapterUrl = String(cfg.nextUrl);
+    if (cfg.prevUrl) prevChapterUrl = String(cfg.prevUrl);
+    return images.length > 0;
+  };
+
+  let applied = applyReaderCfg(html);
+  if (!applied) {
+    try {
+      const { isWebViewFetchAvailable } = require('../webViewFetcher');
+      if (isWebViewFetchAvailable && isWebViewFetchAvailable()) {
+        const webHtml = await fetchViaWebView(url, signal);
+        if (webHtml) applied = applyReaderCfg(webHtml);
+      }
+    } catch {}
+  }
 
   const scriptRegex = /ts_reader\.run\((.*?)\);/;
   const match = html.match(scriptRegex);

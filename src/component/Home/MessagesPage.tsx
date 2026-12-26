@@ -7,7 +7,6 @@ import {
   FlatList,
   ActivityIndicator,
   InteractionManager,
-  useColorScheme,
   RefreshControl,
 } from 'react-native';
 import MaterialIcons from '@react-native-vector-icons/material-icons';
@@ -27,6 +26,7 @@ import {
   setDmInboxCache,
 } from '../../utils/dmCache';
 import ForumImage from '../Forum/ForumImage';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 let previewRpcUnavailable = false;
 
@@ -184,7 +184,7 @@ const DMChannelRow = memo(function DMChannelRow({
 });
 
 function MessagesPage() {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const navigation = useNavigation<NativeStackNavigationProp<RootStackNavigator>>();
   const isFocused = useIsFocused();
   const { user } = useAuth();

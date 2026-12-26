@@ -12,7 +12,6 @@ import {
   Text,
   ToastAndroid,
   TouchableOpacity,
-  useColorScheme,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -37,6 +36,7 @@ import {
   voteForumPoll,
   voteForumPost,
 } from '../utils/forumApi';
+import { useAppColorScheme } from '../misc/themeStore';
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'ForumUserFeed'>;
 
@@ -82,7 +82,7 @@ function ForumUserFeedScreen({ navigation, route }: Props) {
   const { mode, userId, username } = route.params;
   const { t } = useLanguage();
   const { user, profile } = useAuth();
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
 

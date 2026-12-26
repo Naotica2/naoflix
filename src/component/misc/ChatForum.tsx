@@ -13,7 +13,6 @@ import {
   TextInput,
   ToastAndroid,
   TouchableOpacity,
-  useColorScheme,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -27,6 +26,7 @@ import { tSync, useLanguage } from '../../misc/LanguageContext';
 import { navigationRef } from '../../misc/NavigationService';
 import { DatabaseManager } from '../../utils/DatabaseManager';
 import { RealtimeChannel } from '@supabase/supabase-js';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 type ChatMessage = {
   id: string;
@@ -71,7 +71,7 @@ function hasEmoji(text: string): boolean {
 }
 
 const ChatItem = React.memo(function ChatItem({ msg, isMe }: { msg: ChatMessage; isMe: boolean }) {
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   const isDark = colorScheme === 'dark';
   const emojiOnly = useMemo(
     () => hasEmoji(msg.text) && msg.text.replace(EMOJI_RE, '').trim().length === 0,
@@ -161,7 +161,7 @@ const ChatItem = React.memo(function ChatItem({ msg, isMe }: { msg: ChatMessage;
 });
 
 function ChatForum() {
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
   const isDark = colorScheme === 'dark';
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();

@@ -210,7 +210,9 @@ const ImageLoading = (
       if (uri.includes('.hdslb.com') || uri.includes('bilibili')) {
         computedHeaders.Referer = 'https://www.bilibili.tv/';
       } else if (uri.includes('komiku')) {
-        computedHeaders.Referer = 'https://komiku.id/';
+        computedHeaders.Referer = 'https://komiku.to/';
+      } else if (uri.includes('mynimeku')) {
+        computedHeaders.Referer = 'https://www.mynimeku.com/';
       } else if (uri.includes('komikindo')) {
         computedHeaders.Referer = 'https://komikindo.sh/';
       } else if (uri.includes('bacakomik')) {

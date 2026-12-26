@@ -59,8 +59,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 8,
   },
-  title: { flex: 1, marginLeft: 4, justifyContent: 'center' },
-  right: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  title: { flex: 1, minWidth: 0, marginLeft: 4, justifyContent: 'center' },
+  right: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 0, maxWidth: '48%' },
 });
 
 export default memo(AppBar);

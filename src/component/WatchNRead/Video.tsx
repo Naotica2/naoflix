@@ -9,7 +9,6 @@ import {
   StyleSheet,
   Text,
   ToastAndroid,
-  useColorScheme,
   View,
 } from 'react-native';
 import { KeyboardAwareScrollView, KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -76,11 +75,12 @@ import {
   getEpisodeStillUrl,
   loadAnimeStills,
 } from '../../utils/animeEpisodeStills';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 type Props = NativeStackScreenProps<RootStackNavigator, 'Video'>;
 
 function Video(props: Props) {
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
 
   const styles = useStyles();
   const { user, profile } = useAuth();
@@ -2385,7 +2385,7 @@ function LoadingModal({
 }
 
 function useStyles() {
-  const colorScheme = useColorScheme();
+  const colorScheme = useAppColorScheme();
 
   return useMemo(
     () =>

@@ -36,6 +36,14 @@ function CFBypassWebView() {
           bypassContext.setIsOpen(false);
           ToastAndroid.show(tSync('cf.bypassSuccess'), ToastAndroid.SHORT);
         }
+      } else if (
+        !event.loading &&
+        !lastTitleLang.includes(event.title) &&
+        !/\/login(?:\/|\?|$)/i.test(event.url || '')
+      ) {
+        // Login Luvyaa selesai -> tutup modal, cookie tersimpan untuk WebView scraper.
+        bypassContext.setIsOpen(false);
+        ToastAndroid.show(tSync('cf.bypassSuccess'), ToastAndroid.SHORT);
       }
       if (!event.loading && lastTitleLang.includes(event.title)) {
         lastTitle.current = event.title;

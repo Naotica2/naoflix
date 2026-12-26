@@ -1,6 +1,6 @@
 {
   "name": "naoflix",
-  "version": "v2.2.1",
+  "version": "v2.2.2",
   "OTAJSVersion": "5",
   "private": true,
   "scripts": {

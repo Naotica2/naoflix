@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
-import { Image, StyleSheet, useColorScheme, View, ViewStyle } from 'react-native';
+import { Image, StyleSheet, View, ViewStyle } from 'react-native';
 import { NAOFLIX_LOGO_DATA_URI } from '../../assets/naoflixLogoData';
+import { useAppColorScheme } from '../../misc/themeStore';
 
 interface NaoFlixLogoProps {
   size?: number;
@@ -8,7 +9,7 @@ interface NaoFlixLogoProps {
 }
 
 function NaoFlixLogo({ size = 80, style }: NaoFlixLogoProps) {
-  const isDark = useColorScheme() === 'dark';
+  const isDark = useAppColorScheme() === 'dark';
   const radius = Math.round(size * 0.24);
   const innerImageSize = Math.round(size * 1.38);
 

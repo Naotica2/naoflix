@@ -26,6 +26,50 @@ function cleanTitle(s: string): string {
 function parseKomikindoCards($: cheerio.CheerioAPI): LatestComicsRelease[] {
   const results: LatestComicsRelease[] = [];
 
+  // Tema baru Komikindo (k3-card)
+  $('.k3-card').each((_i, el) => {
+    const $el = $(el);
+    const a = $el.find('a.k3-picture, a[href*="/komik/"]').first();
+    const href = a.attr('href') || '';
+    if (!href.includes('/komik/')) return;
+    const titleRaw =
+      a.attr('title') ||
+      $el.find('.k3-title, .k3-name, h3, h4').first().text().trim() ||
+      $el.find('img').first().attr('alt') ||
+      '';
+    const title = cleanTitle(titleRaw);
+    const slug = href.split('/komik/')[1]?.replace(/\/.*$/, '').replace(/\/$/, '') || '';
+    const detailUrl = `komikindo://detail/${slug}`;
+    const imgEl = $el.find('img').first();
+    let image = imgEl.attr('data-lazy-src') || imgEl.attr('data-src') || imgEl.attr('src') || '';
+    if (image.startsWith('data:')) image = '';
+    if (image.includes('?resize')) image = image.split('?')[0];
+    const typeRaw = [
+      $el.attr('data-kind') || '',
+      $el.find('.k3-pill').first().text() || '',
+      $el.find('.typez, .typeflag').text() || $el.find('.typez, .typeflag').attr('class') || '',
+    ].join(' ');
+    let type: 'Manga' | 'Manhwa' | 'Manhua' = 'Manga';
+    if (/manhwa/i.test(typeRaw)) type = 'Manhwa';
+    else if (/manhua/i.test(typeRaw)) type = 'Manhua';
+    else if (/manga/i.test(typeRaw)) type = 'Manga';
+    const latestChapter = $el.find('.k3-chapter, .lsch a, .epxs').first().text().trim() || '';
+    if (title && slug) {
+      results.push({
+        title,
+        detailUrl,
+        type,
+        latestChapter,
+        thumbnailUrl: image,
+        concept: '',
+        shortDescription: '',
+        additionalInfo: '',
+      });
+    }
+  });
+
+  if (results.length > 0) return results;
+
   $('.animepost').each((_i, el) => {
     const $el = $(el);
     const a = $el.find('a[itemprop="url"]').first().length
